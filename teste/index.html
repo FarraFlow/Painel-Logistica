@@ -700,7 +700,7 @@
   // PREFIXOS DOS BARRIS: para trocar um prefixo, mude so aqui.
   // Beer Flow: a pessoa escolhe entre os prefixos; o codigo e PREFIXO TAMANHO/NUMERO (ex: MC 30/0138).
   const PREFIXO={ farra:'FB', brewteco:'BREW', threeMonkeys:'TM', brahma:'AMBEV' }, PREFIXOS_BF=['MC','OTTO'];
-  let BF_PRE={};   // ultima escolha em cada pedido: vale para os itens ainda vazios
+  let BF_PRE={};   // prefixo escolhido em cada barril, antes de digitar o numero
   let RASCUNHO={}, EDITANDO=new Set(), salvandoTudo=false, barBusca='', barFiltro='todos', barEmpresa=guardado('farraflow_bar_empresa'), barErro={}, barSalvando='';
 
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -720,7 +720,7 @@
     const num=String(a.Numero||'');
     if(ehBeerFlow(a.Empresa)){
       const m=/^(\S+) (.*)$/.exec(num), t=tamBF(a);
-      if(!m||!PREFIXOS_BF.includes(m[1])) return {bf:true,pre:num?'':BF_PRE[a.Pedido]||'',n:num};
+      if(!m||!PREFIXOS_BF.includes(m[1])) return {bf:true,pre:num?'':BF_PRE[a.Chave]||'',n:num};
       return {bf:true,pre:m[1],n:t&&m[2].startsWith(t)?m[2].slice(t.length):m[2]};
     }
     const pre=prefixoDe(a.Descricao,a.Empresa);
@@ -857,7 +857,7 @@
   }
   function cancelarBarril(el){
     const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
-    EDITANDO.delete(k); delete RASCUNHO[k]; barErro[a.Pedido]=''; redesenharBarris(a.Pedido);
+    EDITANDO.delete(k); delete RASCUNHO[k]; delete BF_PRE[k]; barErro[a.Pedido]=''; redesenharBarris(a.Pedido);
   }
   function editarBarril(el){
     const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
@@ -867,11 +867,9 @@
   }
   function escolherPrefixo(el){
     const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
-    const novo=BF_PRE[a.Pedido]=el.dataset.pre;
+    const novo=BF_PRE[k]=el.dataset.pre;
     if(RASCUNHO[k]) RASCUNHO[k].pre=novo;
     else if(a.Numero) RASCUNHO[k]={...separarBarril(a),pre:novo,antes:a.Numero};
-    // Itens do mesmo pedido digitados antes da escolha
-    ALOC.forEach(x=>{ const r=RASCUNHO[x.Chave]; if(x.Pedido===a.Pedido&&r&&r.bf&&!r.pre) r.pre=novo; });
     barErro[a.Pedido]=''; redesenharBarris(a.Pedido);
   }
   function redesenharBarris(ped){
@@ -883,7 +881,7 @@
     if(barSalvando||salvandoTudo) return false;
     if(!Object.keys(RASCUNHO).length){ EDITANDO.clear(); return true; }
     if(!confirm('Há barris digitados e não salvos. Sair e descartar?')) return false;
-    RASCUNHO={}; EDITANDO.clear(); barErro={}; return true;
+    RASCUNHO={}; BF_PRE={}; EDITANDO.clear(); barErro={}; return true;
   }
   window.addEventListener('beforeunload',e=>{ if(Object.keys(RASCUNHO).length) e.preventDefault(); });
   function guardado(k){ try{ return localStorage.getItem(k)||''; }catch(_){ return ''; } }
@@ -907,7 +905,7 @@
     return !ruim;
   }
   function aplicarGravado(ped,itens,alocacao){
-    itens.forEach(i=>{ delete RASCUNHO[i.chave]; EDITANDO.delete(i.chave); });
+    itens.forEach(i=>{ delete RASCUNHO[i.chave]; delete BF_PRE[i.chave]; EDITANDO.delete(i.chave); });
     const i=ALOC.findIndex(a=>a.Pedido===ped);
     ALOC=ALOC.filter(a=>a.Pedido!==ped); ALOC.splice(i,0,...alocacao);
     barErro[ped]='';
