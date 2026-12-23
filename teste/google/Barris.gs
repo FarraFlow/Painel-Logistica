@@ -161,7 +161,10 @@ function montarAlocacao(pedidos, qtds, equips, barris) {
 }
 
 function refazerAlocacao() {
-  var lista = montarAlocacao(lerAba('PEDIDOS'), lerAba('PED_QTD'), lerAba('EQUIP_ALOC'), lerAba('BARRIS'));
+  return escreverAlocacao(montarAlocacao(lerAba('PEDIDOS'), lerAba('PED_QTD'), lerAba('EQUIP_ALOC'), lerAba('BARRIS')));
+}
+
+function escreverAlocacao(lista) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var aba = ss.getSheetByName('ALOCACAO') || ss.insertSheet('ALOCACAO');
   var linhas = [CAB_ALOC].concat(lista.map(function (o) {
@@ -183,10 +186,10 @@ function normalizarBarril(s) {
   return m ? m[1] + ' ' + m[2] : t;
 }
 
-function erro(codigo, msg, extra) {
+function erroObj(codigo, msg, extra) {
   var o = { ok: false, codigo: codigo, mensagem: msg };
   if (extra) o.conflitos = extra;
-  return jsonOut(o);
+  return o;
 }
 
 // Propriedade PINS, um por funcionario: "Ana=4821; Beto=7310"
@@ -204,85 +207,121 @@ function quemGrava(p) {
   return achou ? { nome: achou } : { codigo: 'PIN', mensagem: 'PIN incorreto.' };
 }
 
-/* { acao, pin, quem, pedido, confirmar:true|false,
-     itens:[ {chave, barril, antes} ] }                              */
+/* { acao:"salvar_barris", pin, quem, pedido, confirmar:true|false,
+     itens:[ {chave, barril, antes} ] }                                      */
 function salvarBarris(p) {
-  // Com a propriedade PINS, o nome gravado vem do PIN. Sem ela, do nome digitado.
-  var quem = quemGrava(p);
-  if (quem.codigo) return erro(quem.codigo, quem.mensagem);
+  var r = gravar(p, [p]);
+  if (r.codigo) return jsonOut(r);
+  var x = r.resultados[0];
+  if (x.ok) { x.barris = r.barris; x.mensagem = 'salvo'; }
+  return jsonOut(x);
+}
 
-  var pedido = String(p.pedido || '').trim();
-  var itens = p.itens || [];
-  if (!pedido || !itens.length) return erro('DADOS', 'Pedido ou itens ausentes.');
+/* { acao:"salvar_lote", pin, quem, pedidos:[ {pedido, itens:[...]} ] }
+   Um pedido com erro nao impede os outros.                                  */
+function salvarLote(p) {
+  return jsonOut(gravar(p, p.pedidos || []));
+}
+
+function gravar(p, lista) {
+  var quem = quemGrava(p);
+  if (quem.codigo) return erroObj(quem.codigo, quem.mensagem);
+  if (!lista.length) return erroObj('DADOS', 'Nenhum pedido enviado.');
 
   var trava = LockService.getScriptLock();
-  if (!trava.tryLock(20000)) return erro('OCUPADO', 'Outra gravacao em andamento. Tente de novo.');
+  if (!trava.tryLock(20000)) return erroObj('OCUPADO', 'Outra gravacao em andamento. Tente de novo.');
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var aba = ss.getSheetByName('BARRIS');
-    if (!aba) {
-      aba = ss.insertSheet('BARRIS');
-      aba.getRange(1, 1, 1, CAB_BARRIS.length).setValues([CAB_BARRIS]);
-    }
-    var salvos = lerAba('BARRIS');
-    var posicao = {};
-    salvos.forEach(function (b, i) { posicao[b.Chave] = i; });
-
-    var vagas = {};
-    montarAlocacao(lerAba('PEDIDOS').filter(function (l) { return l.Pedido === pedido; }),
-                   lerAba('PED_QTD'), [], salvos)
-      .forEach(function (v) { if (v.Chave) vagas[v.Chave] = v; });
-
+    // Le cada aba uma vez so: e o que mais demora no Google.
+    var pedidos = lerAba('PEDIDOS'), qtds = lerAba('PED_QTD'), equips = lerAba('EQUIP_ALOC');
+    var barris = lerAba('BARRIS'), nAntes = barris.length;
+    var vagas = {}, posicao = {}, recolhido = {}, mudou = {};
+    montarAlocacao(pedidos, qtds, [], barris).forEach(function (v) { if (v.Chave) vagas[v.Chave] = v; });
+    barris.forEach(function (b, i) { posicao[b.Chave] = i; });
     // Barril volta a ficar livre quando a recolha do pedido e marcada como feita.
-    var recolhido = {};
     lerStatus().forEach(function (s) {
       if (s.operacao === 'RECOLHA' && s.status === 'ok') recolhido[s.pedido] = true;
     });
 
-    var novos = {}, usados = {}, conflitos = [], mesmoPedido = '';
-    for (var i = 0; i < itens.length; i++) {
-      var it = itens[i], chave = String(it.chave || ''), v = vagas[chave];
-      if (!v) return erro('ITEM', 'O pedido mudou. Atualize o painel e tente de novo.');
-      var num = normalizarBarril(it.barril);
-      if (num && !/^[A-Z0-9 ]{1,20}$/.test(num)) return erro('FORMATO', 'Numero invalido: ' + num);
-      if (num && usados[num]) return erro('REPETIDO', num + ' aparece duas vezes neste pedido.');
-      if (num) usados[num] = true;
-      var atual = posicao[chave] === undefined ? '' : salvos[posicao[chave]].Barril;
-      if (atual !== normalizarBarril(it.antes) && atual !== num) {
-        return erro('MUDOU', 'Outra pessoa ja gravou ' + (atual || 'uma alteracao') + ' neste item. Atualize o painel.');
-      }
-      novos[chave] = { num: num, v: v };
-    }
-    salvos.forEach(function (b) {
-      if (!b.Barril || novos[b.Chave] || !usados[b.Barril]) return;
-      if (b.Pedido === pedido) mesmoPedido = b.Barril;
-      else if (!recolhido[b.Pedido]) conflitos.push({ barril: b.Barril, pedido: b.Pedido });
-    });
-    if (mesmoPedido) return erro('REPETIDO', mesmoPedido + ' ja esta em outro item deste pedido.');
-    if (conflitos.length && !p.confirmar) {
-      return erro('CONFLITO', 'Barril ja informado em outro pedido em aberto.', conflitos);
-    }
+    var ctx = { vagas: vagas, barris: barris, posicao: posicao, recolhido: recolhido, mudou: mudou,
+                quem: quem.nome, quando: Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') };
+    var resultados = lista.map(function (x) { return gravarPedido(ctx, x); });
 
-    var quando = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm');
-    Object.keys(novos).forEach(function (chave) {
-      var n = novos[chave], v = n.v, linha;
-      if (posicao[chave] === undefined) {
-        if (!n.num) return;
-        linha = salvos.length + 2; posicao[chave] = salvos.length; salvos.push({});
-      } else {
-        if (salvos[posicao[chave]].Barril === n.num) return;
-        linha = posicao[chave] + 2;
-      }
-      var faixa = aba.getRange(linha, 1, 1, CAB_BARRIS.length);
-      faixa.setNumberFormat('@');
-      faixa.setValues([[chave, pedido, v.Empresa, v.CodProduto, v.Descricao, v.Tamanho,
-                        String(v.Seq), n.num, quem.nome, quando]]);
+    var linhas = Object.keys(mudou).map(Number).sort(function (a, b) { return a - b; });
+    var aloc = montarAlocacao(pedidos, qtds, equips, barris);
+    if (linhas.length) {
+      escreverBarris(barris, linhas, nAntes);
+      escreverAlocacao(aloc);
+    }
+    aloc.forEach(function (a) {
+      resultados.forEach(function (r) { if (r.ok && r.pedido === a.Pedido) r.alocacao.push(a); });
     });
     SpreadsheetApp.flush();
-    var aloc = refazerAlocacao();
-    return jsonOut({ ok: true, mensagem: 'salvo', barris: lerAba('BARRIS'),
-      alocacao: aloc.filter(function (a) { return a.Pedido === pedido; }) });
+    return { ok: true, resultados: resultados, barris: barris };
   } finally {
     trava.releaseLock();
   }
+}
+
+// Confere um pedido e altera ctx.barris na memoria. Com erro, nao altera nada.
+function gravarPedido(ctx, p) {
+  var pedido = String(p.pedido || '').trim(), itens = p.itens || [];
+  function falha(codigo, msg, extra) { var o = erroObj(codigo, msg, extra); o.pedido = pedido; return o; }
+  if (!pedido || !itens.length) return falha('DADOS', 'Pedido ou itens ausentes.');
+
+  var novos = {}, usados = {}, conflitos = [], mesmoPedido = '';
+  for (var i = 0; i < itens.length; i++) {
+    var it = itens[i], chave = String(it.chave || ''), v = ctx.vagas[chave];
+    if (!v || v.Pedido !== pedido) return falha('ITEM', 'O pedido mudou. Atualize o painel e tente de novo.');
+    var num = normalizarBarril(it.barril);
+    if (num && !/^[A-Z0-9 ]{1,20}$/.test(num)) return falha('FORMATO', 'Numero invalido: ' + num);
+    if (num && usados[num]) return falha('REPETIDO', num + ' aparece duas vezes neste pedido.');
+    if (num) usados[num] = true;
+    var atual = ctx.posicao[chave] === undefined ? '' : ctx.barris[ctx.posicao[chave]].Barril;
+    if (atual !== normalizarBarril(it.antes) && atual !== num) {
+      return falha('MUDOU', 'Outra pessoa ja gravou ' + (atual || 'uma alteracao') + ' neste item. Atualize o painel.');
+    }
+    novos[chave] = { num: num, v: v };
+  }
+  ctx.barris.forEach(function (b) {
+    if (!b.Barril || novos[b.Chave] || !usados[b.Barril]) return;
+    if (b.Pedido === pedido) mesmoPedido = b.Barril;
+    else if (!ctx.recolhido[b.Pedido]) conflitos.push({ barril: b.Barril, pedido: b.Pedido });
+  });
+  if (mesmoPedido) return falha('REPETIDO', mesmoPedido + ' ja esta em outro item deste pedido.');
+  if (conflitos.length && !p.confirmar) {
+    return falha('CONFLITO', 'Barril ja informado em outro pedido em aberto.', conflitos);
+  }
+
+  Object.keys(novos).forEach(function (chave) {
+    var n = novos[chave], v = n.v, pos = ctx.posicao[chave];
+    if (pos === undefined) {
+      if (!n.num) return;
+      pos = ctx.posicao[chave] = ctx.barris.length;
+      ctx.barris.push({});
+    } else if (ctx.barris[pos].Barril === n.num) return;
+    ctx.barris[pos] = { Chave: chave, Pedido: pedido, Empresa: v.Empresa, CodProduto: v.CodProduto,
+      Produto: v.Descricao, Tamanho: v.Tamanho, Seq: String(v.Seq), Barril: n.num,
+      Quem: ctx.quem, Quando: ctx.quando };
+    ctx.mudou[pos] = true;
+  });
+  return { ok: true, pedido: pedido, alocacao: [] };
+}
+
+// Grava so as linhas alteradas; as novas vao em um bloco unico no fim.
+function escreverBarris(barris, linhas, nAntes) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var aba = ss.getSheetByName('BARRIS');
+  if (!aba) {
+    aba = ss.insertSheet('BARRIS');
+    aba.getRange(1, 1, 1, CAB_BARRIS.length).setValues([CAB_BARRIS]);
+  }
+  function valores(i) { return CAB_BARRIS.map(function (c) { return barris[i][c]; }); }
+  function por(inicio, dados) {
+    var faixa = aba.getRange(inicio + 2, 1, dados.length, CAB_BARRIS.length);
+    faixa.setNumberFormat('@');
+    faixa.setValues(dados);
+  }
+  linhas.filter(function (i) { return i < nAntes; }).forEach(function (i) { por(i, [valores(i)]); });
+  var novas = linhas.filter(function (i) { return i >= nAntes; });
+  if (novas.length) por(nAntes, novas.map(valores));
 }

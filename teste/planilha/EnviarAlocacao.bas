@@ -7,14 +7,14 @@ Attribute VB_Name = "EnviarAlocacao"
 '      Chopeiras, Extratoras, Cilindros. Nao grava nada na planilha.
 '
 ' COMO USAR
-'   1) Cole em URL_ALOCACAO o endereco /exec do Apps Script de TESTE.
+'   1) URL_ALOCACAO ja aponta para o Apps Script de TESTE.
 '   2) Alt+F8 -> EnviarAlocacaoPainel -> Executar (ou associe a um botao).
 '
 ' Os numeros de barril informados no painel nao sao apagados por este envio.
 '==============================================================================
 Option Explicit
 
-Private Const URL_ALOCACAO As String = "COLE_AQUI_A_URL_DE_TESTE"
+Private Const URL_ALOCACAO As String = "https://script.google.com/macros/s/AKfycbykOwakp2ZMRKsj4q6UzYnLj0wLaZeDZay7y43FqxlxoMW5yiPc47nwun7rfO0tzESE/exec"
 
 Private mSb As String
 

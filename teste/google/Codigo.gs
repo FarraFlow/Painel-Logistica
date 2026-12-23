@@ -65,6 +65,10 @@ function doPost(e) {
     if (payload.acao === 'salvar_barris') {
       return salvarBarris(payload);
     }
+    // Painel: botao "Salvar tudo" (varios pedidos em um envio so)
+    if (payload.acao === 'salvar_lote') {
+      return salvarLote(payload);
+    }
     if (payload.acao) return resposta(false, 'acao desconhecida');
 
     // Macro: publicacao em massa das 3 abas

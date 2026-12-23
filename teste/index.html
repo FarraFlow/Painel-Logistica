@@ -302,7 +302,7 @@
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
   // Vazia = modo demonstracao, com dados ficticios e sem gravar nada fora do aparelho.
-  const APPS_URL = "";
+  const APPS_URL = "https://script.google.com/macros/s/AKfycbykOwakp2ZMRKsj4q6UzYnLj0wLaZeDZay7y43FqxlxoMW5yiPc47nwun7rfO0tzESE/exec";
   const DEMO = APPS_URL === "";
 
   let DADOS = null;
@@ -777,14 +777,14 @@
       <div class="vc-cli">${esc(p.cli)}</div>
       ${p.st==='FATURADO'?'<div class="bar-aviso">Pedido já faturado no Beer Sales. Se alterar um barril aqui, corrija lá também.</div>':''}
       ${p.bar.map(b=>{
-        const r=RASCUNHO[b.Chave]||separarBarril(b.Numero,b.Descricao,b.Empresa), k=esc(b.Chave), trava=barSalvando===p.ped?'disabled':'';
+        const r=RASCUNHO[b.Chave]||separarBarril(b.Numero,b.Descricao,b.Empresa), k=esc(b.Chave), trava=barSalvando===p.ped||barSalvando==='lote'?'disabled':'';
         const fixo=b.Numero&&!RASCUNHO[b.Chave]&&!EDITANDO.has(b.Chave);
         return `<div class="bar-item"><div class="bar-prod"><b>${esc(cervejaCurta(b.Descricao))}</b> · ${b.Tamanho==='?'?'tamanho a conferir':esc(b.Tamanho)}${b.SituacaoItem==='REVISAR'?' <span class="bar-rev">conferir item</span>':''}</div>
           ${fixo?`<div class="bar-fixo"><span>${esc(b.Numero)}</span><button data-k="${k}" ${trava} onclick="alterarBarril(this)">Alterar</button></div>`:`<div class="bar-campos">${r.pre?`<span class="bar-pre">${esc(r.pre)}</span>`:''}
           <input aria-label="Número do barril" data-k="${k}" ${trava} inputmode="${r.pre?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)">${b.Numero?`<button class="bar-cancelar" data-k="${k}" ${trava} onclick="cancelarBarril(this)">Cancelar</button>`:''}</div>${b.Numero?`<div class="bar-antes">Gravado: ${esc(b.Numero)}. Deixe vazio para tirar o barril do pedido.</div>`:''}`}</div>`;
       }).join('')}
       <div class="bar-erro" role="alert">${esc(barErro[p.ped]||'')}</div>
-      <button class="bar-salvar" ${mexeu&&barSalvando!==p.ped?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar este pedido'}</button>`;
+      <button class="bar-salvar" ${mexeu&&!barSalvando?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar este pedido'}</button>`;
   }
   function pedidosRascunho(){ return [...new Set(ALOC.filter(a=>RASCUNHO[a.Chave]).map(a=>a.Pedido))]; }
   function barraTudoHtml(){
@@ -800,6 +800,7 @@
     if(salvandoTudo||barSalvando) return;
     salvandoTudo=true; atualizarTudo();
     const falhas=[];
+    if(!DEMO) await enviarLote();   // grava tudo em um envio; o que sobrar vai pedido a pedido
     for(const ped of pedidosRascunho()){
       const r=await salvarBarris(ped);
       if(r!==true) falhas.push(ped);
@@ -810,6 +811,23 @@
       if(!document.getElementById('bar-'+falhas[0])){ barBusca=falhas[0]; barFiltro='todos'; barEmpresa=''; render(); }
       const el=document.getElementById('bar-'+falhas[0]); if(el) el.scrollIntoView({block:'center'});
     }
+  }
+  // Os pedidos com aviso (conflito, erro) ficam no rascunho e sao tratados em seguida.
+  async function enviarLote(repetiu){
+    const lote=pedidosRascunho().map(ped=>({pedido:ped,itens:itensRascunho(ped)})).filter(x=>numerosOk(x.pedido,x.itens));
+    if(lote.length<2) return;
+    barSalvando='lote'; listarBarris(); atualizarTudo();
+    let r; try{ r=await enviarServidor({acao:'salvar_lote',pin:guardado('farraflow_pin'),quem:guardado('farraflow_quem'),pedidos:lote}); }catch(_){}
+    barSalvando='';
+    if(r&&!repetiu&&(r.codigo==='NOME'||r.codigo==='PIN')){
+      const nome=r.codigo==='NOME', v=(prompt(nome?'Seu nome (fica gravado junto com o barril):':'Seu PIN:')||'').trim();
+      if(v){ guardar(nome?'farraflow_quem':'farraflow_pin',v); return enviarLote(true); }
+    }
+    if(r&&r.ok&&r.resultados){
+      BARRIS=r.barris;
+      r.resultados.forEach(x=>{ if(x.ok) aplicarGravado(x.pedido,lote.find(l=>l.pedido===x.pedido).itens,x.alocacao); });
+    }
+    listarBarris(); atualizarTudo();
   }
   function alterarBarril(el){
     const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
@@ -841,24 +859,35 @@
   function guardado(k){ try{ return localStorage.getItem(k)||''; }catch(_){ return ''; } }
   function guardar(k,v){ try{ localStorage.setItem(k,v); }catch(_){} }
 
-  async function salvarBarris(ped,confirmar){
-    if(barSalvando) return;
-    const itens=ALOC.filter(a=>a.Pedido===ped&&RASCUNHO[a.Chave]).map(a=>{
+  function itensRascunho(ped){
+    return ALOC.filter(a=>a.Pedido===ped&&RASCUNHO[a.Chave]).map(a=>{
       const r=RASCUNHO[a.Chave], n=r.n.trim();
       return {chave:a.Chave,antes:r.antes,barril:n?(r.pre?r.pre+' '+n:n):''};
     });
-    if(!itens.length) return;
+  }
+  function numerosOk(ped,itens){
     const ruim=itens.find(i=>{ const r=RASCUNHO[i.chave]; return r.pre&&i.barril&&!/^\d+$/.test(r.n.trim()); });
-    if(ruim){ barErro[ped]='Use só números depois do prefixo: '+ruim.barril; redesenharBarris(ped); return; }
+    if(ruim){ barErro[ped]='Use só números depois do prefixo: '+ruim.barril; redesenharBarris(ped); }
+    return !ruim;
+  }
+  function aplicarGravado(ped,itens,alocacao){
+    itens.forEach(i=>{ delete RASCUNHO[i.chave]; EDITANDO.delete(i.chave); });
+    const i=ALOC.findIndex(a=>a.Pedido===ped);
+    ALOC=ALOC.filter(a=>a.Pedido!==ped); ALOC.splice(i,0,...alocacao);
+    barErro[ped]='';
+  }
+  async function salvarBarris(ped,confirmar){
+    if(barSalvando) return;
+    const itens=itensRascunho(ped);
+    if(!itens.length) return;
+    if(!numerosOk(ped,itens)) return;
     barSalvando=ped; barErro[ped]=''; redesenharBarris(ped);
     let r;
     try{ r=await enviarServidor({acao:'salvar_barris',pin:guardado('farraflow_pin'),quem:guardado('farraflow_quem'),pedido:ped,confirmar:!!confirmar,itens}); }
     catch(_){ r={ok:false,mensagem:'Não salvou. Verifique a internet e tente de novo.'}; }
     barSalvando='';
     if(r&&r.ok){
-      itens.forEach(i=>{ delete RASCUNHO[i.chave]; EDITANDO.delete(i.chave); });
-      BARRIS=r.barris; const i=ALOC.findIndex(a=>a.Pedido===ped);
-      ALOC=ALOC.filter(a=>a.Pedido!==ped); ALOC.splice(i,0,...r.alocacao);
+      BARRIS=r.barris; aplicarGravado(ped,itens,r.alocacao);
       redesenharBarris(ped); return true;
     }
     if(r&&r.codigo==='NOME'){
