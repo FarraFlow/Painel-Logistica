@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TESTE · Painel Logística · Farra Flow</title>
+<meta name="robots" content="noindex">
+<meta name="twitter:card" content="summary">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Farra Flow">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<style>html,body{margin:0;padding:0;background:#EDE6D9;}  .faixa-teste{background:#8A2BE2;color:#fff;text-align:center;font-weight:700;font-size:11.5px;letter-spacing:0.5px;padding:5px;border-radius:8px;margin-bottom:8px;}
+  .bar-busca{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:11px;border:1px solid var(--line-strong);background:var(--card);font-size:16px;color:var(--ink);margin:0 0 12px;font-family:'IBM Plex Sans',sans-serif;}
+  .bar-data{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--ink-soft);margin:14px 4px 8px;}
+  .bar-cont{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px;color:var(--amber-deep);}
+  .bar-cont.ok{color:var(--op-montagem-fg);}
+  .bar-item{border-top:1px solid var(--line);padding:10px 0;margin-top:8px;}
+  .bar-prod{font-size:13px;margin-bottom:7px;}
+  .bar-rev{color:#C0392B;font-weight:700;font-size:11px;}
+  .bar-campos{display:flex;gap:8px;}
+  .bar-campos select,.bar-campos input{box-sizing:border-box;height:46px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink);font-size:17px;font-weight:600;font-family:'IBM Plex Mono',monospace;padding:0 10px;}
+  .bar-campos select{width:92px;} .bar-campos input{flex:1;min-width:0;}
+  .bar-eq{font-size:12px;color:var(--ink-soft);margin:4px 0 8px;}
+  .bar-aviso,.bar-erro{font-size:12.5px;font-weight:600;color:#C0392B;margin-top:4px;}
+  .bar-erro:not(:empty){margin-bottom:8px;}
+  .bar-salvar{width:100%;height:46px;border:none;border-radius:10px;background:var(--ink);color:var(--paper);font-weight:700;font-size:14.5px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
+  .bar-salvar:disabled{opacity:.35;cursor:default;}
+</style>
+</head>
+<body>
+<!--
+  ============================================================================
+  PAINEL DE ROTAS — PROTÓTIPO v2
+  ----------------------------------------------------------------------------
+  Mudanças v2:
+   - Removido KM total
+   - Removido bairro abaixo do cliente (mantida só REGIÃO + endereço)
+   - "RECARREGAR NA SEDE" corrigido
+   - Data/hora da última atualização
+   - Aba Equipamentos: disponível agora = SEDE (total - alocadas - avariadas - manut)
+   - NOVA aba "Vendedor" (esboço): janela de entrega p/ cliente, sem HR. PRÉVIO,
+     com itens do pedido e botão de compartilhar no WhatsApp.
+  PGTO continua fora desta página (informação restrita).
+  Dados = amostra do print de Sábado. Trocar por Google Sheets na produção.
+  ============================================================================
+-->
+<div id="app-root"></div>
+<div id="eq-modal" class="eqm-back" aria-hidden="true" onclick="if(event.target===this)closeEqModal()">
+  <div class="eqm" role="dialog" aria-modal="true" aria-labelledby="eqm-ped">
+    <div class="eqm-head">
+      <div><div class="eqm-ped">#<span id="eqm-ped"></span></div><div class="eqm-cli" id="eqm-cli"></div></div>
+      <div class="eqm-right"><span id="eqm-badge" class="op"></span><button class="eqm-x" onclick="closeEqModal()" aria-label="Fechar">&times;</button></div>
+    </div>
+    <div class="eqm-body" id="eqm-body"></div>
+  </div>
+</div>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
+
+  :root {
+    --paper: #FAF6EF; --paper-2: #F2EBDF; --ink: #1C1813; --ink-soft: #6B6256;
+    --line: #E3D9C8; --line-strong: #D2C4AC; --amber: #C8761B; --amber-deep: #A85E12;
+    --card: #FFFDF9;
+    --op-montagem-bg:#E8F2E4; --op-montagem-fg:#2F6B2A;
+    --op-recolha-bg:#E2EEF6; --op-recolha-fg:#1F5C86;
+    --op-entrega-bg:#FBEEDC; --op-entrega-fg:#9A5B0E;
+    --op-recarregar-bg:#EFE7F4; --op-recarregar-fg:#6A3E8E;
+    --op-outro-bg:#ECE7DE; --op-outro-fg:#5A5141;
+    /* Tons suaves para tingir a LINHA inteira no quadro Geral (mais claros que o badge,
+       para não competir com ele e manter a tabela legível). */
+    --row-montagem:#DDEEB2; --row-recolha:#BAD6EF; --row-entrega:#FAE6C6;
+    --row-recarregar:#E0CFF1; --row-outro:#EAE3D5;
+    /* Paleta dedicada à FAIXA de cor (coluna fixa). Vívida e categórica —
+       matiz e luminosidade bem separados — porque a faixa não precisa ser
+       legível como texto. Independente das cores de badge (--op-*-fg). */
+    --bar-montagem:#1FA84A; --bar-recolha:#1565C0; --bar-entrega:#F07F09;
+    --bar-recarregar:#9C27B0; --bar-outro:#7A7167;
+    --wpp:#1FA855;
+    font-family:'IBM Plex Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  #app-root{background:radial-gradient(120% 60% at 50% -10%,#FFFCF5 0%,var(--paper) 60%);color:var(--ink);min-height:100vh;padding-bottom:48px;max-width:760px;margin:0 auto;}
+
+  .topbar{position:sticky;top:0;z-index:30;background:rgba(250,246,239,0.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:16px 18px 10px;}
+  .brand{display:flex;align-items:baseline;gap:10px;}
+  .brand h1{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:25px;letter-spacing:-0.5px;line-height:1;}
+  .brand .dot{color:var(--amber);}
+  .brand .sub{font-size:11px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:1.5px;font-weight:600;}
+  .updated{font-size:11px;color:var(--ink-soft);margin-top:4px;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;gap:5px;}
+  .updated .pulse{width:7px;height:7px;border-radius:50%;background:var(--op-montagem-fg);box-shadow:0 0 0 0 rgba(47,107,42,.4);animation:pulse 2.2s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,107,42,.4);}70%{box-shadow:0 0 0 6px rgba(47,107,42,0);}100%{box-shadow:0 0 0 0 rgba(47,107,42,0);}}
+
+  .days{display:flex;gap:6px;margin-top:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
+  .days::-webkit-scrollbar{display:none;}
+  .day{flex:0 0 auto;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px;letter-spacing:0.5px;padding:8px 14px;border-radius:999px;border:1px solid var(--line-strong);background:transparent;color:var(--ink-soft);cursor:pointer;transition:all .15s;white-space:nowrap;}
+  .day:hover{border-color:var(--amber);color:var(--ink);}
+  .day.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .day .badge{display:inline-block;margin-left:6px;font-size:11px;color:var(--amber);}
+  .day.active .badge{color:#F4B468;}
+
+  .views{display:flex;gap:4px;margin-top:12px;}
+  .view-tab{flex:1;text-align:center;padding:9px 0;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-soft);border-bottom:2px solid transparent;transition:all .15s;}
+  .view-tab.active{color:var(--amber-deep);border-color:var(--amber);}
+
+  .content{padding:16px 14px 0;}
+  .subtabs{display:inline-flex;background:var(--paper-2);border-radius:11px;padding:3px;margin:0 0 16px;gap:2px;}
+  .subtab{border:none;background:none;font-family:'IBM Plex Sans';font-size:12.5px;font-weight:600;color:var(--ink-soft);padding:7px 18px;border-radius:9px;cursor:pointer;transition:all .15s;}
+  .subtab.active{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1);}
+  .day-meta{display:flex;justify-content:space-between;align-items:center;margin:4px 4px 14px;}
+  .day-meta .title{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:18px;}
+  .day-meta .count{font-size:12px;color:var(--ink-soft);font-weight:500;}
+
+  .rota{margin-bottom:18px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:0 1px 0 rgba(0,0,0,0.02),0 8px 24px -18px rgba(60,40,10,0.25);}
+  .rota-head{display:flex;align-items:center;gap:12px;padding:13px 15px;cursor:pointer;background:linear-gradient(180deg,#FFFDF8,#FBF4E8);border-bottom:1px solid var(--line);}
+  .rota-num{flex:0 0 auto;width:34px;height:34px;border-radius:10px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:16px;}
+  .rota-info{flex:1;min-width:0;}
+  .rota-info .crew{font-weight:700;font-size:15px;letter-spacing:-0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rota-info .meta{font-size:11.5px;color:var(--ink-soft);margin-top:2px;font-family:'IBM Plex Mono',monospace;}
+  .rota-chev{flex:0 0 auto;color:var(--ink-soft);transition:transform .2s;}
+  .rota.collapsed .rota-chev{transform:rotate(-90deg);}
+  .rota.collapsed .stops,.rota.collapsed .rota-foot{display:none;}
+
+  .stops{padding:6px 0;}
+  .stop{padding:12px 15px;border-bottom:1px dashed var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px;}
+  .stop:last-child{border-bottom:none;}
+  .stop-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;grid-column:1 / -1;}
+  .pedido{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12px;color:var(--ink-soft);background:var(--paper-2);padding:2px 7px;border-radius:6px;}
+  .op{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;padding:3px 8px;border-radius:6px;}
+  .op.MONTAGEM{background:var(--op-montagem-bg);color:var(--op-montagem-fg);}
+  .op.RECOLHA{background:var(--op-recolha-bg);color:var(--op-recolha-fg);}
+  .op.ENTREGA{background:var(--op-entrega-bg);color:var(--op-entrega-fg);}
+  .op.RECARREGAR{background:var(--op-recarregar-bg);color:var(--op-recarregar-fg);}
+  .op.OUTRO{background:var(--op-outro-bg);color:var(--op-outro-fg);}
+  .empresa{font-size:11px;color:var(--ink-soft);font-weight:600;margin-left:auto;}
+  .cliente{font-weight:700;font-size:15.5px;letter-spacing:-0.2px;line-height:1.2;grid-column:1 / -1;}
+  .stop-line{grid-column:1 / -1;font-size:12.5px;color:var(--ink-soft);display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .regiao{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:11px;color:#1F6E62;background:#D8EAE5;padding:3px 8px;border-radius:6px;}
+  .horarios{grid-column:1 / -1;display:flex;gap:14px;margin-top:3px;font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .horarios .h{display:flex;flex-direction:column;}
+  .horarios .h .lbl{font-size:9px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.5px;font-family:'IBM Plex Sans';font-weight:600;}
+  .horarios .h .val{font-weight:600;}
+  .horarios .h.evento .val{color:var(--amber-deep);}
+  .endereco{grid-column:1 / -1;font-size:12px;color:var(--ink);margin-top:4px;display:flex;align-items:flex-start;gap:6px;}
+  .endereco a{color:var(--amber-deep);text-decoration:none;font-weight:600;}
+  .endereco svg{flex:0 0 auto;margin-top:1px;opacity:.6;}
+
+  .rota-foot{display:flex;gap:10px;padding:11px 15px;background:var(--paper-2);border-top:1px solid var(--line);}
+
+  .det-btn{grid-column:1 / -1;margin-top:9px;background:none;border:1px solid var(--line-strong);border-radius:8px;padding:7px 11px;font-family:'IBM Plex Sans';font-size:12px;font-weight:600;color:var(--ink-soft);cursor:pointer;display:inline-flex;align-items:center;gap:6px;width:fit-content;transition:all .15s;}
+  .det-btn:hover{border-color:var(--amber);color:var(--ink);}
+  .det-btn .cv{display:inline-block;transition:transform .2s;font-size:10px;}
+  .det-btn.open{border-color:var(--amber);color:var(--amber-deep);}
+  .det-btn.open .cv{transform:rotate(180deg);}
+  .det-panel{grid-column:1 / -1;display:none;margin-top:9px;padding:11px 12px;background:var(--paper-2);border-radius:11px;border:1px solid var(--line);}
+  .det-panel.open{display:block;animation:slideIn .18s ease;}
+  .det-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:start;}
+  .det-col>.det-grupo:last-child{margin-bottom:0;}
+  @keyframes slideIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+  .det-head{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--amber-deep);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid var(--line);}
+  .det-grupo{margin-bottom:8px;}
+  .det-grupo:last-child{margin-bottom:0;}
+  .det-lbl{display:block;font-size:9px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;}
+  .det-nums{display:flex;flex-wrap:wrap;gap:5px;}
+  .det-num{background:var(--card);border:1px solid var(--line-strong);border-radius:7px;padding:4px 8px;display:flex;flex-direction:column;line-height:1.25;}
+  .det-num b{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink);}
+  .det-meta{font-size:9px;color:var(--ink-soft);}
+  /* Pedido clicável na aba Geral (abre o detalhamento de equipamentos) */
+  .ped-eq{background:none;border:none;padding:0;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:inherit;color:var(--ink);border-bottom:1.5px solid var(--amber);display:inline-flex;align-items:center;gap:5px;}
+  .ped-eq:hover{border-bottom-color:var(--amber-deep);}
+  .ped-eq-ic{font-size:11px;color:var(--amber-deep);line-height:1;}
+  /* Modal de equipamentos (reusa o layout em 2 colunas da Detalhada) */
+  .eqm-back{display:none;position:fixed;inset:0;background:rgba(28,24,19,.45);z-index:50;align-items:flex-end;justify-content:center;}
+  .eqm-back.on{display:flex;}
+  .eqm{background:var(--card);border-radius:18px 18px 0 0;width:100%;max-width:480px;max-height:85vh;overflow:auto;box-shadow:0 -8px 40px rgba(0,0,0,.25);animation:eqmUp .2s ease;}
+  @keyframes eqmUp{from{transform:translateY(28px);opacity:.5;}to{transform:none;opacity:1;}}
+  @media(min-width:560px){.eqm-back{align-items:center;}.eqm{border-radius:18px;}}
+  .eqm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 17px 11px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);}
+  .eqm-ped{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:16px;color:var(--ink);}
+  .eqm-cli{font-size:12.5px;color:var(--ink-soft);margin-top:1px;}
+  .eqm-right{display:flex;align-items:center;gap:9px;flex-shrink:0;}
+  .eqm-x{background:none;border:none;font-size:22px;line-height:1;color:var(--ink-soft);cursor:pointer;padding:0 2px;}
+  .eqm-body{padding:14px 17px 18px;background:var(--paper-2);}
+  .eqm-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px;}
+  .eqm-chip{font-size:11px;font-weight:600;padding:2px 9px;border-radius:6px;background:var(--card);color:var(--ink-soft);border:1px solid var(--line);}
+  .eqm-line{font-size:12.5px;color:var(--ink);margin-bottom:10px;}
+  .eqm-line .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);font-weight:700;margin-right:7px;}
+  .eqm-hor{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 12px;}
+  .eqm-h{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px;}
+  .eqm-h .l{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);font-weight:700;}
+  .eqm-h .v{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:14px;color:var(--ink);}
+  .eqm-h.ev .v{color:var(--amber-deep);}
+  .eqm-end{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:var(--amber-deep);margin-bottom:14px;}
+  .eqm-end a{color:inherit;text-decoration:none;font-weight:600;}
+  .eqm-eqt{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-soft);font-weight:700;margin-bottom:9px;}
+  .rota-foot a{flex:1;text-align:center;text-decoration:none;font-size:13px;font-weight:700;padding:9px;border-radius:9px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;gap:7px;}
+
+  .q-hint{font-size:11.5px;color:var(--ink-soft);margin:0 4px 12px;}
+  .q-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch;background:var(--card);}
+  .q-table{border-collapse:collapse;width:100%;font-size:11.5px;white-space:nowrap;}
+  .q-table th{background:var(--ink);color:var(--paper);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:0.4px;padding:8px 11px;text-align:left;}
+  .q-head td{background:var(--ink);color:var(--paper);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:0.4px;padding:7px 11px;border-bottom:none;}
+  .q-table td{padding:7px 11px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  .q-table tbody tr:last-child td{border-bottom:none;}
+  .q-mono{font-family:'IBM Plex Mono',monospace;}
+  .q-cli{font-weight:600;}
+  .q-ev{color:var(--amber-deep);font-weight:600;}
+  .q-rota td{background:var(--paper-2);font-weight:700;font-size:11px;letter-spacing:0.3px;color:var(--ink);border-top:2px solid var(--line-strong);font-family:'IBM Plex Mono',monospace;padding:0!important;}
+  .q-rota-label{position:sticky;left:0;display:inline-block;padding:7px 14px 7px 11px;background:var(--paper-2);}
+  .cli-st{font-size:14px;margin-left:6px;vertical-align:middle;}
+  .q-maprow td{background:var(--card);padding:0!important;border-bottom:7px solid var(--paper-2);}
+  .q-maplink{position:sticky;left:0;display:inline-block;padding:7px 11px 9px;font-size:11px;color:var(--amber-deep);font-weight:600;text-decoration:none;font-family:'IBM Plex Mono',monospace;letter-spacing:0.2px;}
+  .q-maplink:active{color:var(--amber);}
+  .q-table .op{font-size:10px;padding:2px 7px;}
+  .q-st{position:sticky;left:10px;z-index:2;background:var(--card);text-align:center;padding:4px 6px!important;box-shadow:1px 0 0 var(--line);box-sizing:border-box;width:40px;min-width:40px;}
+  .q-st-head{position:sticky;left:10px;z-index:3;background:var(--ink);box-shadow:1px 0 0 var(--ink);box-sizing:border-box;width:40px;min-width:40px;}
+  .q-bar-head{position:sticky;left:0;z-index:3;background:var(--ink);box-sizing:border-box;width:10px;min-width:10px;padding:0!important;}
+  .q-st-off{color:var(--line-strong);font-family:'IBM Plex Mono',monospace;}
+  .st-btn{border:none;background:transparent;font-size:16px;line-height:1;cursor:pointer;padding:3px 5px;border-radius:6px;}
+  .st-btn:active{background:var(--paper-2);}
+
+  /* ── Coluna de faixa de cor (fixa, antes do Status) ──────────────────────
+     Uma coluna estreita (10px) preenchida com a cor cheia da operação fica
+     fixa na borda esquerda, ANTES da coluna de status. Junto com o status
+     (também fixo), ela nunca sai da tela ao rolar para o lado — então a cor
+     da operação está sempre visível, mesmo quando a coluna "Operação" some.
+     As linhas ficam quase brancas; o sinal de cor vive só nessa faixa. */
+  .q-bar{position:sticky;left:0;z-index:2;width:10px;min-width:10px;max-width:10px;padding:0!important;box-sizing:border-box;border-bottom:none!important;background:var(--line-strong);}
+  tr.op-row-MONTAGEM   .q-bar{background:var(--bar-montagem);}
+  tr.op-row-RECOLHA    .q-bar{background:var(--bar-recolha);}
+  tr.op-row-ENTREGA    .q-bar{background:var(--bar-entrega);}
+  tr.op-row-RECARREGAR .q-bar{background:var(--bar-recarregar);}
+  tr.op-row-OUTRO      .q-bar{background:var(--bar-outro);}
+  .empty{text-align:center;padding:70px 20px;color:var(--ink-soft);}
+  .empty .big{font-family:'Bricolage Grotesque',sans-serif;font-size:40px;color:var(--line-strong);margin-bottom:8px;}
+
+  .equip-intro,.vend-intro{font-size:12.5px;color:var(--ink-soft);margin:0 4px 14px;line-height:1.5;}
+  .equip-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 15px;margin-bottom:9px;}
+  .equip-row{display:flex;justify-content:space-between;align-items:center;}
+  .equip-card .tipo{font-weight:600;font-size:14px;}
+  .equip-big{display:flex;gap:18px;align-items:baseline;}
+  .equip-big .b{text-align:right;font-family:'IBM Plex Mono',monospace;}
+  .equip-big .b .n{font-weight:600;font-size:19px;}
+  .equip-big .b .l{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;color:var(--ink-soft);display:block;}
+  .equip-big .b.disp .n{color:var(--op-montagem-fg);}
+  .equip-big .b.disp.low .n{color:#C0392B;}
+  .equip-big .b.d1 .n{color:var(--amber-deep);}
+  .vend-lbl{font-size:9px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;color:var(--ink-soft);background:var(--paper-2);padding:2px 6px;border-radius:5px;margin-right:7px;}
+  .equip-sub{font-size:10.5px;color:var(--ink-soft);margin-top:7px;font-family:'IBM Plex Mono',monospace;}
+
+  .vend-select{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line-strong);background:var(--card);font-size:14px;font-weight:600;color:var(--ink);margin:0 0 16px;font-family:'IBM Plex Sans';}
+  .vcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:11px;}
+  .vcard .vc-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .vcard .vc-cli{font-weight:700;font-size:15.5px;letter-spacing:-0.2px;margin-top:2px;}
+  .vcard .vc-emp{font-size:11px;color:var(--ink-soft);font-weight:600;margin-top:3px;text-transform:uppercase;letter-spacing:0.3px;}
+  .vc-crew{font-size:12.5px;color:var(--ink-soft);margin-top:5px;}
+  .vc-crew b{color:var(--ink);}
+  .vcard .vc-reg{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:11px;color:var(--amber-deep);border:1px solid var(--line-strong);padding:1px 6px;border-radius:5px;margin-left:auto;}
+  .vc-janela{background:var(--op-entrega-bg);border-radius:10px;padding:9px 12px;margin:8px 0;}
+  .vc-janela .l{font-size:9.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--op-entrega-fg);font-weight:700;}
+  .vc-janela .v{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:18px;color:var(--op-entrega-fg);}
+  .vc-janela.rec{background:var(--op-recolha-bg);}
+  .vc-janela.rec .l{color:var(--op-recolha-fg);}
+  .vc-janela.rec .v{color:var(--op-recolha-fg);}
+  .vc-itens{font-size:12.5px;color:var(--ink);line-height:1.6;margin:8px 0;}
+  .vc-itens-lbl{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;color:var(--ink-soft);margin-bottom:5px;}
+  .vc-itens .it{display:inline-block;background:var(--paper-2);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:11.5px;font-weight:500;}
+  .vc-pick{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:2px 0 12px;padding:10px 12px;background:var(--paper-2);border-radius:10px;}
+  .vc-pick-lbl{font-size:11px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.4px;width:100%;}
+  .vc-chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;}
+  .vc-chk input{width:17px;height:17px;accent-color:var(--amber);cursor:pointer;}
+  .vc-actions{display:flex;gap:8px;}
+  .vc-share{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;padding:11px;border-radius:10px;border:none;background:var(--wpp);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;font-family:'IBM Plex Sans';}
+  .vc-copy{flex:1;padding:11px;border-radius:10px;border:1.5px solid var(--amber);background:transparent;color:var(--amber-deep);font-weight:700;font-size:13.5px;cursor:pointer;font-family:'IBM Plex Sans';}
+  .vc-copy:active{background:var(--paper-2);}
+  .vc-copy.copied{background:var(--amber);color:#fff;border-color:var(--amber);}
+  .sketch-tag{display:inline-block;background:#FFF3CD;color:#8A6D1B;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;padding:3px 8px;border-radius:6px;margin-left:8px;vertical-align:middle;}
+
+  .footnote{text-align:center;font-size:11px;color:var(--ink-soft);margin-top:22px;padding:0 20px;line-height:1.5;}
+  .loadscr{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:70vh;color:var(--ink-soft);font-size:14px;text-align:center;padding:0 24px;}
+  .loadscr small{font-size:11px;opacity:.8;max-width:300px;word-break:break-word;}
+  .ld-dot{width:26px;height:26px;border-radius:50%;border:3px solid var(--line-strong);border-top-color:var(--amber);animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .ld-x{width:34px;height:34px;border-radius:50%;background:#FBEAEA;color:#C0392B;display:grid;place-items:center;font-family:'Bricolage Grotesque';font-weight:800;font-size:20px;}
+  .ld-btn{margin-top:6px;border:none;background:var(--ink);color:var(--paper);font-weight:600;font-size:13px;padding:9px 18px;border-radius:9px;cursor:pointer;}
+  @media (orientation:landscape) and (max-height:520px){
+    .brand,.updated{display:none;}
+    .topbar{padding:8px 14px 4px;}
+    .days{margin-top:0;}
+    .day{padding:5px 11px;font-size:12px;}
+    .views{margin-top:8px;}
+    .view-tab{padding:6px 0;}
+  }
+</style>
+
+<script>
+  // ====== AMBIENTE DE TESTE ======
+  // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
+  // Vazia = modo demonstracao, com dados ficticios e sem gravar nada fora do aparelho.
+  const APPS_URL = "";
+  const DEMO = APPS_URL === "";
+
+  let DADOS = null;
+  let DETALHES = {};
+  let BARRIS = [];   // numeros gravados (aba BARRIS)
+  let ALOC = [];     // itens de cada pedido (aba ALOCACAO)
+  let STATUS_MAP = {};   // chave "pedido|OPERACAO" -> "ok" | "nao"
+  let ULTIMA_ATUALIZACAO = "";
+  let estadoCarga = "carregando";
+  let mensagemErro = "";
+
+  const DIAS_FULL={SEG:"Segunda",TER:"Terça",QUA:"Quarta",QUI:"Quinta",SEX:"Sexta",SAB:"Sábado",DOM:"Domingo"};
+  const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+
+  // ---- Leitor de CSV (respeita aspas/virgulas dentro de campos) ----
+  function parseCSV(text){
+    const rows=[]; let row=[],cur='',q=false;
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(q){ if(ch==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else{
+        if(ch==='"') q=true;
+        else if(ch===',') { row.push(cur); cur=''; }
+        else if(ch==='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
+        else if(ch==='\r'){}
+        else cur+=ch;
+      }
+    }
+    if(cur!==''||row.length){ row.push(cur); rows.push(row); }
+    return rows;
+  }
+  function toObjects(text){
+    const rows=parseCSV(text).filter(r=>r.length>1||(r.length===1&&r[0]!==''));
+    if(!rows.length) return [];
+    const head=rows[0].map(h=>h.trim());
+    return rows.slice(1).map(r=>{const o={};head.forEach((h,i)=>o[h]=(r[i]||'').trim());return o;});
+  }
+  function formatTipo(s){
+    if(!s) return '';
+    let t=s.trim().toLowerCase();
+    t=t.charAt(0).toUpperCase()+t.slice(1);
+    return t.replace(/110v/g,'110V').replace(/220v/g,'220V').replace(/co²/gi,'CO²');
+  }
+  function realPedido(ped){ const s=String(ped||'').trim(); return s!=='' && s!=='0'; }
+  function barrisItens(p){
+    const out=[];
+    (p.barris||[]).forEach(b=>{ if(b.q>0) out.push(`${b.q} ${b.q>1?'barris':'barril'} de ${b.tam}`); });
+    return out;
+  }
+  function itensFromDet(d){
+    if(!d) return [];
+    const out=[],byT={};
+    d.chop.forEach(c=>{byT[c.t]=(byT[c.t]||0)+1;});
+    Object.keys(byT).forEach(t=>out.push(`${byT[t]} ${t}`));
+    if(d.extr.length) out.push(`${d.extr.length} ${d.extr.length>1?'extratoras':'extratora'}`);
+    if(d.cil.length) out.push(`${d.cil.length} ${d.cil.length>1?'cilindros CO²':'cilindro CO²'}`);
+    return out;
+  }
+  function normHora(s){
+    s=String(s||'').trim();
+    if(!s) return '';
+    const m=/^(\d{1,2}):(\d{2})/.exec(s);
+    if(m) return `${m[1].padStart(2,'0')}:${m[2]}`;
+    // Caso venha como fração de dia do Excel (ex.: "0,375" = 09:00)
+    const f=parseFloat(s.replace(',','.'));
+    if(!isNaN(f)&&f>0&&f<1){
+      const mins=Math.round(f*24*60);
+      return `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+    }
+    return s;
+  }
+  // Uma parada so vale se tem pedido real (>0), ou endereco, ou e recarga na base.
+  function paradaValida(r){
+    const ped=parseInt(r.Pedido,10);
+    if(!isNaN(ped)&&ped>0) return true;
+    if((r.Endereco||'').trim()!=='') return true;
+    const op=(r.Operacao||'').toUpperCase().trim();
+    return op==='RECARREGAR'||op==='CARREGAR';
+  }
+  function buildDADOS(rotasRows, detRows, equipRows){
+    const dias={SEG:[],TER:[],QUA:[],QUI:[],SEX:[],SAB:[],DOM:[]};
+    const rotaMap={};
+    rotasRows.forEach(r=>{
+      if(!paradaValida(r)) return;
+      const key=r.Dia+'|'+r.RotaNum;
+      if(!rotaMap[key]){
+        const obj={num:r.RotaNum,motorista:r.Motorista,ajudante:r.Ajudante,link_maps:r.LinkMaps,paradas:[]};
+        rotaMap[key]=obj; (dias[r.Dia]=dias[r.Dia]||[]).push(obj);
+      }
+      rotaMap[key].paradas.push({pedido:r.Pedido,vendedor:r.Vendedor,op:r.Operacao,empresa:r.Empresa,
+        local:r.Local,regiao:r.Regiao,cliente:r.Cliente,previo:normHora(r.HrPrevio),partir:r.APartirDe,
+        evento:r.Evento,endereco:r.Endereco,telefone:r.Telefone||'',
+        barris:[{tam:'10L',q:Number(r.B10)||0},{tam:'20L',q:Number(r.B20)||0},{tam:'30L',q:Number(r.B30)||0},{tam:'50L',q:Number(r.B50)||0}]});
+    });
+    const DET={};
+    detRows.forEach(d=>{
+      if(!DET[d.Pedido]) DET[d.Pedido]={chop:[],extr:[],cil:[]};
+      if(d.Categoria==='CHOPEIRA') DET[d.Pedido].chop.push({n:d.Numero,t:formatTipo(d.Descricao)});
+      else if(d.Categoria==='EXTRATORA') DET[d.Pedido].extr.push(d.Numero);
+      else if(d.Categoria==='CILINDRO') DET[d.Pedido].cil.push({n:d.Numero,cap:d.Descricao});
+    });
+    Object.values(dias).forEach(rs=>rs.forEach(rt=>rt.paradas.forEach(p=>{
+      p.itensEquip=(realPedido(p.pedido)?itensFromDet(DET[p.pedido]):[]);
+      Object.defineProperty(p,'itens',{enumerable:true,get(){return itensBarris(this).concat(this.itensEquip);}});
+    })));
+    // mapa pedido -> {entrega, recolha} cruzando TODOS os dias (pernas podem estar em dias diferentes)
+    const pedidoMap={};
+    Object.entries(dias).forEach(([dia,rs])=>rs.forEach(rt=>rt.paradas.forEach(p=>{
+      if(!realPedido(p.pedido)) return;
+      const op=(p.op||'').toUpperCase().trim();
+      const side = op==='RECOLHA' ? 'recolha' : ((op==='MONTAGEM'||op==='ENTREGA')?'entrega':null);
+      if(!side) return;
+      if(!pedidoMap[p.pedido]) pedidoMap[p.pedido]={};
+      if(!pedidoMap[p.pedido][side]){
+        pedidoMap[p.pedido][side]={dia,op:p.op,previo:p.previo,endereco:p.endereco,
+          motorista:rt.motorista,ajudante:rt.ajudante,cliente:p.cliente,regiao:p.regiao,get itens(){return p.itens;}};
+      }
+    })));
+    const equipDia={},diaData={};
+    equipRows.forEach(e=>{
+      (equipDia[e.Dia]=equipDia[e.Dia]||[]).push({tipo:e.Equipamento,sede:Number(e.SEDE)||0,d1:Number(e.D1)||0,reap:Number(e.REAP)||0,ret:Number(e.RET)||0});
+      diaData[e.Dia]=e.Data;
+    });
+    return {dias,DETALHES:DET,equip_por_dia:equipDia,diaData,pedidoMap};
+  }
+  function tituloDia(dia){
+    const dt=(DADOS&&DADOS.diaData)?DADOS.diaData[dia]:'';
+    if(!dt) return DIAS_FULL[dia]||dia;
+    const p=dt.split('/');
+    return `${DIAS_FULL[dia]||dia}, ${parseInt(p[0],10)} de ${MESES[parseInt(p[1],10)-1]||''}`;
+  }
+  function dataExtenso(dia){
+    const dt=(DADOS&&DADOS.diaData)?DADOS.diaData[dia]:'';
+    if(!dt) return '';
+    const p=dt.split('/');
+    return `${parseInt(p[0],10)} de ${MESES[parseInt(p[1],10)-1]||''}`;
+  }
+  async function carregarDados(){
+    estadoCarga="carregando"; render();
+    try{
+      const t=await lerServidor();
+      const rObjs=t.rotas||[];
+      BARRIS=t.barris||[]; ALOC=t.alocacao||[];
+      const built=buildDADOS(rObjs,t.equip_det||[],t.equip||[]);
+      DADOS=built; DETALHES=built.DETALHES;
+      ULTIMA_ATUALIZACAO=(rObjs[0]&&rObjs[0].PublicadoEm)?rObjs[0].PublicadoEm:'—';
+      aplicarStatus(t.status);
+      estadoCarga="ok";
+    }catch(err){ estadoCarga="erro"; mensagemErro=String(err.message||err); }
+    render();
+  }
+
+  async function lerServidor(){
+    if(DEMO) return demoDados();
+    const x=await fetch(APPS_URL+'?acao=dados&t='+Date.now());
+    if(!x.ok) throw new Error('Google '+x.status);
+    const t=await x.json();
+    if(!t.ok) throw new Error(t.mensagem||'Resposta inválida do Google');
+    return t;
+  }
+  async function enviarServidor(corpo){
+    if(DEMO) return demoGravar(corpo);
+    return fetch(APPS_URL,{method:'POST',body:JSON.stringify(corpo)}).then(x=>x.json());
+  }
+  function aplicarStatus(lista){
+    STATUS_MAP={};
+    (lista||[]).forEach(s=>{
+      if(s && s.pedido && s.status) STATUS_MAP[String(s.dia||'').toUpperCase().trim()+'|'+s.pedido+'|'+String(s.operacao||'').toUpperCase()]=s.status;
+    });
+  }
+
+  // Só faz sentido marcar status quando há pedido real E operação.
+  function statusAtivo(p){ return realPedido(p.pedido) && String(p.op||'').trim()!==''; }
+  // A tabela exibida é sempre do dia selecionado (estado.dia), então a chave
+  // do status carrega esse dia. Marcar num dia não reflete em outro.
+  function statusKey(p){ return estado.dia+'|'+p.pedido+'|'+String(p.op||'').toUpperCase().trim(); }
+
+  function iconStatus(st){ return st==='ok'?'✅':(st==='nao'?'❌':'⬜'); }
+
+  // Alterna ⬜ -> ✅ -> ❌ -> ⬜. Atualiza só o botão (preserva a rolagem da tabela).
+  // O status é vinculado ao DIA: marcar num dia não afeta o mesmo pedido em outro dia.
+  async function toggleStatus(el, dia, pedido, operacao){
+    const key=dia+'|'+pedido+'|'+operacao;
+    const atual=STATUS_MAP[key]||'';
+    const prox = atual===''?'ok':(atual==='ok'?'nao':'');
+    if(prox==='') delete STATUS_MAP[key]; else STATUS_MAP[key]=prox;
+    el.textContent=iconStatus(prox);
+    try{
+      const r=await enviarServidor({acao:'salvar_status',dia:dia,pedido:pedido,operacao:operacao,status:prox});
+      if(!r||!r.ok) throw new Error((r&&r.mensagem)||'falhou');
+    }catch(e){
+      if(atual==='') delete STATUS_MAP[key]; else STATUS_MAP[key]=atual;
+      el.textContent=iconStatus(atual);
+      alert('Não consegui salvar o status. Verifique a internet e tente de novo.');
+    }
+  }
+
+  function statusCell(p){
+    if(!statusAtivo(p)) return `<td class="q-st q-st-off">·</td>`;
+    const st=STATUS_MAP[statusKey(p)]||'';
+    return `<td class="q-st"><button class="st-btn" onclick="toggleStatus(this,'${estado.dia}','${p.pedido}','${String(p.op||'').toUpperCase().trim()}')">${iconStatus(st)}</button></td>`;
+  }
+  // Emblema só-leitura para a Detalhada (em branco quando não marcado).
+  function statusBadge(p){
+    if(!statusAtivo(p)) return '';
+    const st=STATUS_MAP[statusKey(p)]||'';
+    if(st!=='ok' && st!=='nao') return '';
+    return ` <span class="cli-st">${st==='ok'?'✅':'❌'}</span>`;
+  }
+  const DIAS_LABEL={SEG:"Seg",TER:"Ter",QUA:"Qua",QUI:"Qui",SEX:"Sex",SAB:"Sáb",DOM:"Dom"};
+  const SEDE="RUA MAXWELL, 418 - ANDARAÍ, RIO DE JANEIRO";  // origem das rotas
+  // Grupo de COR de cada operação (define badge + faixa + linha no quadro).
+  // CARREGAR e DESCARREGAR usam o mesmo roxo do RECARREGAR.
+  // Operação desconhecida cai em OUTRO (cinza).
+  const OP_COLOR_GROUP={
+    MONTAGEM:"MONTAGEM",
+    RECOLHA:"RECOLHA",
+    ENTREGA:"ENTREGA",
+    RECARREGAR:"RECARREGAR",
+    CARREGAR:"RECARREGAR",
+    DESCARREGAR:"RECARREGAR",
+  };
+  const DOW=["DOM","SEG","TER","QUA","QUI","SEX","SAB"];
+  const ESTADO_KEY="farraflow_estado";
+  function salvarEstado(){ try{ localStorage.setItem(ESTADO_KEY, JSON.stringify(estado)); }catch(_){} }
+  function carregarEstadoSalvo(){
+    try{ const s=localStorage.getItem(ESTADO_KEY); if(s){ const e=JSON.parse(s); if(e&&e.dia) return e; } }catch(_){}
+    return null;
+  }
+  let estado = carregarEstadoSalvo() || {dia:DOW[new Date().getDay()],view:"rotas",rotasView:"detalhada",vendedor:""};
+
+  function opClass(op){return OP_COLOR_GROUP[String(op||'').toUpperCase().trim()]||"OUTRO";}
+  // Operações de recarga na base — não recebem atalho de detalhe na Geral (decisão 2).
+  const OPS_RECARGA=["CARREGAR","DESCARREGAR","RECARREGAR"];
+  function isRecarga(op){ return OPS_RECARGA.includes(String(op||'').toUpperCase().trim()); }
+  // Trata 0 e vazio como "sem valor". dash() devolve traço; zero() é o teste.
+  function zero(v){ const s=String(v==null?'':v).trim(); return s===''||s==='0'; }
+  function dash(v){ return zero(v)?'\u2014':String(v).trim(); }
+  function mapsLink(end){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(end);}
+  const pinSvg='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+
+  function janela(previo){
+    const m=/^(\d{1,2}):(\d{2})$/.exec(previo||"");
+    if(!m) return null;
+    let h=+m[1],min=+m[2];
+    const fmt=(hh,mm)=>String((hh+24)%24).padStart(2,'0')+":"+String(mm).padStart(2,'0');
+    return fmt(h-1,min)+" – "+fmt(h+1,min);
+  }
+
+  function render(){
+    const app=document.getElementById("app-root");
+    if(estadoCarga==="carregando"||!DADOS){
+      app.innerHTML=`<div class="loadscr"><div class="ld-dot"></div>Carregando o painel…</div>`;
+      return;
+    }
+    if(estadoCarga==="erro"){
+      app.innerHTML=`<div class="loadscr"><div class="ld-x">!</div>Não consegui carregar os dados.<br><small>${mensagemErro}</small><br><button class="ld-btn" onclick="carregarDados()">Tentar de novo</button></div>`;
+      return;
+    }
+    const rotas=DADOS.dias[estado.dia]||[];
+    const totalParadas=rotas.reduce((s,r)=>s+r.paradas.length,0);
+    const dayBtns=Object.keys(DIAS_LABEL).map(d=>{
+      const n=(DADOS.dias[d]||[]).length;
+      return `<button class="day ${d===estado.dia?'active':''}" onclick="setDia('${d}')">${DIAS_LABEL[d]}${n?`<span class="badge">${n}</span>`:''}</button>`;
+    }).join("");
+
+    let body="";
+    if(estado.view==="rotas"){
+      if(rotas.length===0){
+        body=renderRotas(rotas,totalParadas);
+      }else{
+        const ger=estado.rotasView==="geral";
+        const sub=`<div class="subtabs">
+          <button class="subtab ${ger?'':'active'}" onclick="setRotasView('detalhada')">Detalhada</button>
+          <button class="subtab ${ger?'active':''}" onclick="setRotasView('geral')">Geral</button>
+        </div>`;
+        body=sub+(ger?renderQuadro(rotas):renderRotas(rotas,totalParadas));
+      }
+    }else if(estado.view==="equip"){
+      body=renderEquip();
+    }else{
+      body=renderVendedor(rotas);
+    }
+
+    document.getElementById("app-root").innerHTML=`
+      <div class="topbar">
+        <div class="faixa-teste">AMBIENTE DE TESTE${DEMO?' · dados fictícios':''}</div>
+        <div class="brand"><h1>Painel Logística<span class="dot">.</span></h1><span class="sub">Farra Flow · Operação</span></div>
+        <div class="updated"><span class="pulse"></span> Atualizado em ${ULTIMA_ATUALIZACAO}</div>
+        <div class="days">${dayBtns}</div>
+        <div class="views">
+          <div class="view-tab ${estado.view==='rotas'?'active':''}" onclick="setView('rotas')">Rotas</div>
+          <div class="view-tab ${estado.view==='equip'?'active':''}" onclick="setView('equip')">Barris</div>
+          <div class="view-tab ${estado.view==='vend'?'active':''}" onclick="setView('vend')">Vendedor</div>
+        </div>
+      </div>
+      <div class="content">${body}</div>`;
+  }
+
+  function renderRotas(rotas,totalParadas){
+    if(rotas.length===0){
+      return `<div class="empty"><div class="big">∅</div>Sem rotas para ${DIAS_LABEL[estado.dia]}.</div>`;
+    }
+    return `<div class="day-meta"><span class="title">${tituloDia(estado.dia)}</span><span class="count">${rotas.length} rotas · ${totalParadas} paradas</span></div>`+
+      rotas.map((r,i)=>{
+        const crew=r.ajudante?`${r.motorista} <span style="color:var(--ink-soft);font-weight:500">/ ${r.ajudante}</span>`:r.motorista;
+        const stops=r.paradas.map((p,si)=>{
+          const detId=`det-${i}-${si}`;
+          const temDet=temEquip(p);
+          return `<div class="stop">
+            <div class="stop-top">
+              ${p.pedido&&p.pedido!=="—"?`<span class="pedido">#${p.pedido}</span>`:''}
+              <span class="op ${opClass(p.op)}">${p.op}</span>
+              ${!zero(p.regiao)?`<span class="regiao">${dash(p.regiao)}</span>`:''}
+              ${!zero(p.empresa)?`<span class="empresa">${dash(p.empresa)}</span>`:''}
+            </div>
+            <div class="cliente">${dash(p.cliente)}${statusBadge(p)}</div>
+            ${temVendedor(p.vendedor)?`<div class="stop-line"><span class="vend-lbl">Vendedor</span>${dash(p.vendedor)}</div>`:''}
+            <div class="horarios">
+              <div class="h"><span class="lbl">Hr. Prévio</span><span class="val">${dash(p.previo)}</span></div>
+              <div class="h"><span class="lbl">A partir de</span><span class="val">${dash(p.partir)}</span></div>
+              <div class="h evento"><span class="lbl">Evento</span><span class="val">${dash(p.evento)}</span></div>
+            </div>
+            ${p.endereco?`<div class="endereco">${pinSvg}<a href="${mapsLink(p.endereco)}" target="_blank" rel="noopener">${p.endereco}</a></div>`:''}
+            ${temDet?`<button class="det-btn" onclick="toggleDet('${detId}')"><span class="cv">▾</span> Detalhe dos equipamentos</button>
+            <div class="det-panel" id="${detId}">${detPanelHtml(p)}</div>`:''}
+          </div>`;
+        }).join("");
+        // Produção: usar r.link_maps (célula "LINK MAPA:" do bloco, já começa na sede).
+        // Fallback do protótipo: montar a rota a partir da SEDE.
+        const mapAll = r.link_maps || ("https://www.google.com/maps/dir/"+[SEDE,...r.paradas.filter(p=>p.endereco).map(p=>p.endereco)].map(e=>encodeURIComponent(e)).join("/"));
+        return `<div class="rota collapsed" id="rota-${i}">
+          <div class="rota-head" onclick="toggle(${i})">
+            <div class="rota-num">${r.num}</div>
+            <div class="rota-info"><div class="crew">${crew}</div><div class="meta">ROTA ${r.num} · ${r.paradas.length} paradas</div></div>
+            <div class="rota-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></div>
+          </div>
+          <div class="stops">${stops}</div>
+          <div class="rota-foot"><a href="${mapAll}" target="_blank" rel="noopener">${pinSvg} Abrir rota no Maps</a></div>
+        </div>`;
+      }).join("");
+  }
+
+  let PED_REG={}, PED_SEQ=0;
+  function renderQuadro(rotas){
+    PED_REG={}; PED_SEQ=0;
+    if(rotas.length===0) return `<div class="empty"><div class="big">\u2205</div>Sem rotas para ${DIAS_LABEL[estado.dia]}.</div>`;
+    const cols=['','\u2713','Pedido','Opera\u00e7\u00e3o','Vendedor','Cliente','Hr. Pr\u00e9vio','A partir','Evento','Empresa','Local','Regi\u00e3o'];
+    let rows='';
+    rotas.forEach(r=>{
+      const crew=r.ajudante?`${r.motorista} / ${r.ajudante}`:r.motorista;
+      rows+=`<tr class="q-rota"><td colspan="${cols.length}"><span class="q-rota-label">ROTA ${r.num} \u00b7 ${crew}</span></td></tr>`;
+      rows+=`<tr class="q-head">${cols.map((c,i)=>`<td class="${i===0?'q-bar-head':(i===1?'q-st-head':'')}">${c}</td>`).join('')}</tr>`;
+      r.paradas.forEach(p=>{
+        const ped = realPedido(p.pedido) ? p.pedido : '\u2014';
+        let pedCell = ped;
+        // Clicável para ver detalhe: pedido real e que NÃO seja recarga (decisão 2).
+        // Ícone ▤ só quando há equipamento dentro.
+        if(realPedido(p.pedido) && !isRecarga(p.op)){
+          const pid='pd'+(PED_SEQ++); PED_REG[pid]=p;
+          const ic = temEquip(p) ? '<span class="ped-eq-ic">\u25a4</span>' : '';
+          pedCell=`<button class="ped-eq" onclick="openPedidoModal('${pid}')" title="Ver detalhe do pedido">${ped}${ic}</button>`;
+        }
+        rows+=`<tr class="op-row-${opClass(p.op)}">
+          <td class="q-bar"></td>
+          ${statusCell(p)}
+          <td class="q-mono">${pedCell}</td>
+          <td><span class="op ${opClass(p.op)}">${p.op}</span></td>
+          <td>${dash(p.vendedor)}</td>
+          <td class="q-cli">${dash(p.cliente)}</td>
+          <td class="q-mono">${dash(p.previo)}</td>
+          <td class="q-mono">${dash(p.partir)}</td>
+          <td class="q-mono q-ev">${dash(p.evento)}</td>
+          <td>${dash(p.empresa)}</td>
+          <td>${dash(p.local)}</td>
+          <td class="q-mono">${dash(p.regiao)}</td>
+        </tr>`;
+      });
+      if(r.link_maps && /^https?:/.test(r.link_maps)){
+        rows+=`<tr class="q-maprow"><td colspan="${cols.length}"><a class="q-maplink" href="${r.link_maps}" target="_blank" rel="noopener">Ver rota no Maps \u2197</a></td></tr>`;
+      }
+    });
+    return `<p class="q-hint">\u2194 Arraste para o lado para ver todas as colunas \u00b7 gire o celular para ver mais.</p>
+      <div class="q-wrap"><table class="q-table">
+        <tbody>${rows}</tbody>
+      </table></div>`;
+  }
+
+  // ================= BARRIS =================
+  // Prefixo sugerido pela marca da cerveja. Confirmado: Farra e Chopp In = FB,
+  // Brewteco = BREW, Three Monkeys = TM. Demais marcas: a pessoa escolhe.
+  const PREFIXOS=['FB','BREW','TM'];
+  let RASCUNHO={}, barBusca='', barFiltro='todos', barErro={}, barSalvando='';
+
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function prefixoSugerido(produto){
+    const s=String(produto||'').toUpperCase();
+    if(s.includes('BREWTECO')) return 'BREW';
+    if(s.includes('THREE MONKEYS')) return 'TM';
+    if(s.includes('FARRA')||s.includes('CHOPP IN')) return 'FB';
+    return '';
+  }
+  function separarBarril(num,produto){
+    const m=/^(FB|BREW|TM) (.+)$/.exec(num||'');
+    return m?{pre:m[1],n:m[2]}:{pre:num?'':prefixoSugerido(produto),n:num||''};
+  }
+  function cervejaCurta(p){
+    return String(p||'').replace(/^CHOPE (DE )?/i,'').replace(/\s*\d+\s*L$/i,'').trim();
+  }
+  // Barris de um pedido: itens esperados; se o pedido ja saiu da lista, o que foi gravado.
+  function barrisDoPedido(ped){
+    if(!realPedido(ped)) return [];
+    const its=ALOC.filter(a=>a.Pedido===String(ped)&&a.Tipo==='BARRIL');
+    if(its.length) return its.map(a=>({num:a.Numero,produto:a.Descricao,tam:a.Tamanho}));
+    return BARRIS.filter(b=>b.Pedido===String(ped)&&b.Barril).map(b=>({num:b.Barril,produto:b.Produto,tam:b.Tamanho}));
+  }
+  // Texto da mensagem ao cliente. Sem numero gravado, mantem o texto de hoje.
+  function itensBarris(p){
+    const bs=barrisDoPedido(p.pedido);
+    if(!bs.some(b=>b.num)) return barrisItens(p);
+    const g={};
+    bs.forEach(b=>{ const k=cervejaCurta(b.produto)+'|'+b.tam; (g[k]=g[k]||{b,q:0,n:[]}).q++; if(b.num) g[k].n.push(b.num); });
+    return Object.values(g).map(x=>`${x.q} ${x.q>1?'barris':'barril'}${x.b.tam==='?'?'':' de '+x.b.tam} ${cervejaCurta(x.b.produto)}${x.n.length?` (nº ${x.n.join(', ')})`:''}`);
+  }
+
+  const DIA_SEM=d=>DOW[new Date(d+'T12:00:00').getDay()];
+  const dataBR=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(8)+'/'+d.slice(5,7):'sem data';
+  function pedidosBarris(){
+    const m=new Map();
+    ALOC.forEach(a=>{
+      if(!m.has(a.Pedido)) m.set(a.Pedido,{ped:a.Pedido,cli:a.Cliente,emp:a.Empresa,ent:a.Entrega,st:a.StatusPedido,bar:[],eq:[]});
+      m.get(a.Pedido)[a.Tipo==='BARRIL'?'bar':'eq'].push(a);
+    });
+    return [...m.values()].filter(p=>p.bar.length).sort((a,b)=>a.ent.localeCompare(b.ent)||a.ped.localeCompare(b.ped));
+  }
+  function renderEquip(){
+    return `<input class="bar-busca" type="search" placeholder="Buscar pedido ou cliente em todos os dias" value="${esc(barBusca)}" oninput="barBusca=this.value;listarBarris()">
+      <div class="subtabs">
+        <button class="subtab ${barFiltro==='todos'?'active':''}" onclick="setFiltroBarris('todos')">Todos</button>
+        <button class="subtab ${barFiltro==='pend'?'active':''}" onclick="setFiltroBarris('pend')">Pendentes</button>
+      </div><div id="bar-lista">${listaBarrisHtml()}</div>`;
+  }
+  function setFiltroBarris(f){ barFiltro=f; render(); }
+  function listarBarris(){ const el=document.getElementById('bar-lista'); if(el) el.innerHTML=listaBarrisHtml(); }
+  function listaBarrisHtml(){
+    const q=barBusca.trim().toLowerCase();
+    let l=pedidosBarris().filter(p=>q?(p.ped.includes(q)||p.cli.toLowerCase().includes(q)):(/^\d{4}-/.test(p.ent)&&DIA_SEM(p.ent)===estado.dia));
+    const total=l.reduce((s,p)=>s+p.bar.length,0), feitos=l.reduce((s,p)=>s+p.bar.filter(b=>b.Numero).length,0);
+    if(barFiltro==='pend') l=l.filter(p=>p.bar.some(b=>b.SituacaoItem!=='OK'));
+    if(!l.length) return `<div class="empty"><div class="big">∅</div>${q?'Nenhum pedido encontrado.':(barFiltro==='pend'&&total?'Todos os barris do dia foram informados.':'Sem pedidos com barril em '+DIAS_LABEL[estado.dia]+'.')}</div>`;
+    let ult='';
+    return `<div class="day-meta"><span class="title">${feitos} de ${total} barris informados</span></div>`+l.map(p=>{
+      const cab=p.ent!==ult?`<div class="bar-data">Entrega ${dataBR(p.ent)}</div>`:''; ult=p.ent;
+      return cab+`<div class="vcard" id="bar-${esc(p.ped)}">${cartaoBarris(p)}</div>`;
+    }).join('');
+  }
+  function cartaoBarris(p){
+    const n=p.bar.filter(b=>b.Numero).length;
+    const mexeu=p.bar.some(b=>RASCUNHO[b.Chave]);
+    return `<div class="stop-top"><span class="pedido">#${esc(p.ped)}</span><span class="empresa">${esc(p.emp)}</span>
+        <span class="bar-cont ${n===p.bar.length?'ok':''}">${n}/${p.bar.length}</span></div>
+      <div class="vc-cli">${esc(p.cli)}</div>
+      ${p.st==='FATURADO'?'<div class="bar-aviso">Pedido já faturado no Beer Sales.</div>':''}
+      ${p.bar.map(b=>{
+        const r=RASCUNHO[b.Chave]||separarBarril(b.Numero,b.Descricao), k=esc(b.Chave);
+        return `<div class="bar-item"><div class="bar-prod"><b>${esc(cervejaCurta(b.Descricao))}</b> · ${b.Tamanho==='?'?'tamanho a conferir':esc(b.Tamanho)}${b.SituacaoItem==='REVISAR'?' <span class="bar-rev">conferir item</span>':''}</div>
+          <div class="bar-campos"><select aria-label="Prefixo do barril" data-k="${k}" data-c="pre" onchange="editarBarril(this)">${PREFIXOS.map(x=>`<option ${x===r.pre?'selected':''}>${x}</option>`).join('')}<option value="" ${r.pre===''?'selected':''}>Outro</option></select>
+          <input aria-label="Número do barril" data-k="${k}" data-c="n" inputmode="${r.pre?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)"></div></div>`;
+      }).join('')}
+      ${p.eq.length?`<div class="bar-eq">${p.eq.map(e=>`${esc(formatTipo(e.Tipo))} ${e.Numero?esc(e.Numero):'pendente'}`).join(' · ')}</div>`:''}
+      <div class="bar-erro" role="alert">${esc(barErro[p.ped]||'')}</div>
+      <button class="bar-salvar" ${mexeu&&barSalvando!==p.ped?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar barris'}</button>`;
+  }
+  function editarBarril(el){
+    const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
+    const r=RASCUNHO[k]=RASCUNHO[k]||{...separarBarril(a.Numero,a.Descricao),antes:a.Numero};
+    r[el.dataset.c]=el.value;
+    if(el.dataset.c==='pre'){ redesenharBarris(a.Pedido); return; }
+    const b=document.querySelector(`[id="bar-${a.Pedido}"] .bar-salvar`); if(b) b.disabled=false;
+  }
+  function redesenharBarris(ped){
+    const el=document.getElementById('bar-'+ped), p=pedidosBarris().find(x=>x.ped===ped);
+    if(el&&p) el.innerHTML=cartaoBarris(p);
+  }
+  function podeSair(){
+    if(!Object.keys(RASCUNHO).length) return true;
+    if(!confirm('Há barris digitados e não salvos. Sair e descartar?')) return false;
+    RASCUNHO={}; barErro={}; return true;
+  }
+  window.addEventListener('beforeunload',e=>{ if(Object.keys(RASCUNHO).length) e.preventDefault(); });
+  function guardado(k){ try{ return localStorage.getItem(k)||''; }catch(_){ return ''; } }
+  function guardar(k,v){ try{ localStorage.setItem(k,v); }catch(_){} }
+
+  async function salvarBarris(ped,confirmar){
+    if(barSalvando) return;
+    const itens=ALOC.filter(a=>a.Pedido===ped&&RASCUNHO[a.Chave]).map(a=>{
+      const r=RASCUNHO[a.Chave], n=r.n.trim();
+      return {chave:a.Chave,antes:r.antes,barril:n?(r.pre?r.pre+' '+n:n):''};
+    });
+    if(!itens.length) return;
+    const ruim=itens.find(i=>/^(FB|BREW|TM) /.test(i.barril)&&!/^\w+ \d+$/.test(i.barril));
+    if(ruim){ barErro[ped]='Use só números depois do prefixo: '+ruim.barril; redesenharBarris(ped); return; }
+    barSalvando=ped; barErro[ped]=''; redesenharBarris(ped);
+    let r;
+    try{ r=await enviarServidor({acao:'salvar_barris',pin:guardado('farraflow_pin'),quem:guardado('farraflow_quem'),pedido:ped,confirmar:!!confirmar,itens}); }
+    catch(_){ r={ok:false,mensagem:'Não salvou. Verifique a internet e tente de novo.'}; }
+    barSalvando='';
+    if(r&&r.ok){
+      itens.forEach(i=>delete RASCUNHO[i.chave]);
+      BARRIS=r.barris; const i=ALOC.findIndex(a=>a.Pedido===ped);
+      ALOC=ALOC.filter(a=>a.Pedido!==ped); ALOC.splice(i,0,...r.alocacao);
+      redesenharBarris(ped); return;
+    }
+    if(r&&r.codigo==='NOME'){
+      const nome=(prompt('Seu nome (fica gravado junto com o barril):')||'').trim(); redesenharBarris(ped);
+      if(nome){ guardar('farraflow_quem',nome); return salvarBarris(ped,confirmar); }
+      r.mensagem='Não salvou: nome não informado.';
+    }
+    if(r&&r.codigo==='PIN'){
+      const pin=prompt('Seu PIN:'); redesenharBarris(ped);
+      if(pin){ guardar('farraflow_pin',pin.trim()); return salvarBarris(ped,confirmar); }
+      r.mensagem='Não salvou: PIN não informado.';
+    }
+    if(r&&r.codigo==='CONFLITO'){
+      redesenharBarris(ped);
+      const t=r.conflitos.map(c=>`${c.barril} está no pedido ${c.pedido}`).join('\n');
+      if(confirm(t+'\n\nEsse pedido ainda não consta como recolhido. Gravar mesmo assim?')) return salvarBarris(ped,true);
+      r.mensagem='Não salvou: '+t.replace(/\n/g,'; ')+'.';
+    }
+    barErro[ped]=(r&&r.mensagem)||'Não salvou. Tente de novo.'; redesenharBarris(ped);
+  }
+
+  // ---------- Demonstração (só quando APPS_URL está vazia) ----------
+  const DEMO_ST=[]; let DEMO_BD=null;
+  function demoDados(){
+    if(!DEMO_BD){
+      const hoje=new Date(), iso=n=>{const d=new Date(hoje);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+      const base=[['90001','FARRA IND RJ','BAR EXEMPLO','CHOPP IN','CHOPP IN PREMIUM 50L','50L',2],['90001','FARRA IND RJ','BAR EXEMPLO','CHOPP IN','CHOPE FARRA ALL IN IPA 30L','30L',1],
+        ['90002','FARRA IND RJ','CLIENTE FICTÍCIO A','BREWTECO','CHOPE BREWTECO PILSENZINHA 30L','30L',1],['80003','BEER FLOW RJ','CLIENTE FICTÍCIO B','MISTURA','CHOPE PILSEN PREMIUM','50L',1]];
+      const aloc=[],rotas=[],eq=[];
+      base.forEach(([p,e,c,m,d,t,q])=>{ for(let i=1;i<=q;i++) aloc.push({Empresa:e,Pedido:p,Cliente:c,Entrega:iso(0),Recolha:iso(1),StatusPedido:'A ENTREGAR',Tipo:'BARRIL',Descricao:d,CodProduto:d,Tamanho:t,Seq:i,Numero:'',SituacaoItem:'PENDENTE',Chave:p+'|'+d+'|'+i}); });
+      ['90001','90002','80003'].forEach((p,n)=>{ const b=base.filter(x=>x[0]===p), g='G9'+n;
+        aloc.push({Empresa:b[0][1],Pedido:p,Cliente:b[0][2],Entrega:iso(0),StatusPedido:'A ENTREGAR',Tipo:'CHOPEIRA',Descricao:'CHOPEIRA A GELO 1 VIA',Numero:g,SituacaoItem:'OK',Chave:''});
+        eq.push({Pedido:p,Categoria:'CHOPEIRA',Numero:g,Descricao:'CHOPEIRA A GELO 1 VIA'});
+        [0,1].forEach(k=>{ const s=t=>String(b.filter(x=>x[5]===t).reduce((a,x)=>a+x[6],0));
+          rotas.push({Dia:DIA_SEM(iso(k)),RotaNum:'1',Motorista:'MOTORISTA',Ajudante:'AJUDANTE',LinkMaps:'',Pedido:p,Vendedor:'VENDEDOR TESTE',Operacao:k?'RECOLHA':'MONTAGEM',Empresa:b[0][3],Local:'CENTRO',Regiao:'CENTRO',Cliente:b[0][2],HrPrevio:(9+n)+':00',APartirDe:'08H',Evento:'13H',Endereco:'RUA EXEMPLO, '+(n+1),B10:'0',B20:'0',B30:s('30L'),B50:s('50L'),PublicadoEm:'demonstração'}); }); });
+      const equip=[0,1].map(k=>({Dia:DIA_SEM(iso(k)),Data:iso(k).split('-').reverse().join('/'),Equipamento:'-'}));
+      DEMO_BD={ok:true,rotas,equip_det:eq,equip,status:DEMO_ST,barris:[],alocacao:aloc};
+    }
+    return JSON.parse(JSON.stringify(DEMO_BD));
+  }
+  function demoGravar(c){
+    if(c.acao!=='salvar_barris') return {ok:true};
+    if(!c.quem) return {ok:false,codigo:'NOME'};
+    const bd=DEMO_BD, conf=bd.alocacao.filter(a=>a.Pedido!==c.pedido&&a.Tipo==='BARRIL'&&a.Numero&&c.itens.some(i=>i.barril===a.Numero)).map(a=>({barril:a.Numero,pedido:a.Pedido}));
+    if(conf.length&&!c.confirmar) return {ok:false,codigo:'CONFLITO',conflitos:conf};
+    const nums=bd.alocacao.filter(a=>a.Pedido===c.pedido&&a.Tipo==='BARRIL').map(a=>{const i=c.itens.find(x=>x.chave===a.Chave);return i?i.barril:a.Numero;}).filter(Boolean);
+    if(new Set(nums).size<nums.length) return {ok:false,codigo:'REPETIDO',mensagem:'O mesmo barril aparece duas vezes neste pedido.'};
+    c.itens.forEach(i=>{ const a=bd.alocacao.find(x=>x.Chave===i.chave); a.Numero=i.barril; a.SituacaoItem=i.barril?'OK':'PENDENTE'; });
+    bd.barris=bd.alocacao.filter(a=>a.Tipo==='BARRIL'&&a.Numero).map(a=>({Pedido:a.Pedido,Produto:a.Descricao,Tamanho:a.Tamanho,Barril:a.Numero}));
+    return JSON.parse(JSON.stringify({ok:true,barris:bd.barris,alocacao:bd.alocacao.filter(a=>a.Pedido===c.pedido)}));
+  }
+
+  function temVendedor(v){
+    const s=String(v||'').trim();
+    return s!=='' && s!=='0';
+  }
+  function renderVendedor(rotas){
+    const paradas=[];
+    rotas.forEach(r=>r.paradas.forEach(p=>{
+      if(!temVendedor(p.vendedor)) return;   // sem vendedor real -> fora do Vendedor
+      paradas.push({...p,itens:p.itens,motorista:r.motorista,ajudante:r.ajudante});
+    }));
+    const vendedores=[...new Set(paradas.map(p=>p.vendedor))].sort();
+    if(!estado.vendedor||!vendedores.includes(estado.vendedor)) estado.vendedor=vendedores[0]||"";
+    if(vendedores.length===0) return `<div class="empty"><div class="big">∅</div>Sem pedidos neste dia.</div>`;
+
+    const opts=vendedores.map(v=>`<option value="${v}" ${v===estado.vendedor?'selected':''}>${v}</option>`).join("");
+    const lista=paradas.filter(p=>p.vendedor===estado.vendedor);
+
+    const cards=lista.map((p,idx)=>{
+      const j=janela(p.previo);
+      const isRec=p.op==="RECOLHA";
+      const labelJ=isRec?"Janela de recolha":"Janela de entrega";
+      const itens=(p.itens||[]).map(it=>`<span class="it">${esc(it)}</span>`).join("");
+      const equipe=p.motorista?`${p.motorista}${p.ajudante?` / ${p.ajudante}`:''}`:'';
+      const entry=(DADOS.pedidoMap&&DADOS.pedidoMap[p.pedido])||{};
+      const cardSide=p.op==='RECOLHA'?'recolha':'entrega';
+      const both=!!entry.entrega && !!entry.recolha && cardSide==='entrega';
+      const pickHtml = both ? `<div class="vc-pick"><span class="vc-pick-lbl">Incluir na mensagem:</span><label class="vc-chk"><input type="checkbox" id="chk-ent-${idx}" ${cardSide==='entrega'?'checked':''}><span>Entrega</span></label><label class="vc-chk"><input type="checkbox" id="chk-rec-${idx}" ${cardSide==='recolha'?'checked':''}><span>Recolha</span></label></div>` : '';
+      return `<div class="vcard">
+        <div class="stop-top">
+          ${p.pedido&&p.pedido!=='—'?`<span class="pedido">#${p.pedido}</span>`:''}
+          <span class="op ${opClass(p.op)}">${p.op}</span>
+          ${!zero(p.regiao)?`<span class="regiao">${dash(p.regiao)}</span>`:''}
+          ${!zero(p.empresa)?`<span class="empresa">${dash(p.empresa)}</span>`:''}
+        </div>
+        <div class="vc-cli">${dash(p.cliente)}</div>
+        ${equipe?`<div class="vc-crew">🚚 ${isRec?'Recolha':'Entrega'} por <b>${equipe}</b></div>`:''}
+        ${j?`<div class="vc-janela ${isRec?'rec':''}"><span class="l">${labelJ}</span><br><span class="v">${j}</span></div>`:''}
+        ${itens?`<div class="vc-itens"><span class="vc-itens-lbl">${isRec?'Equipamentos a recolher':'Itens do pedido'}</span>${itens}</div>`:''}
+        ${pickHtml}
+        <div class="vc-actions">
+          <button class="vc-share" onclick="shareWhats(${idx})">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5 0a6.5 6.5 0 0 1-1.9-1.2 7.3 7.3 0 0 1-1.3-1.7c-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.4c0-.1-.5-1.3-.7-1.8s-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11 11 0 0 0 4.3 3.8c.6.3 1.1.4 1.5.5a3.5 3.5 0 0 0 1.6.1c.5-.1 1.4-.6 1.6-1.1s.2-1 .1-1.1z"/></svg>
+            WhatsApp
+          </button>
+          <button class="vc-copy" onclick="copyMsg(${idx}, this)">Copiar mensagem</button>
+        </div>
+      </div>`;
+    }).join("");
+
+    window.__vendList=lista;
+    return `<p class="vend-intro">Janela = 1h antes a 1h depois do Hr. Prévio (o prévio em si não aparece).</p>
+      <select class="vend-select" onchange="setVendedor(this.value)">${opts}</select>
+      ${cards||'<div class="empty">Sem pedidos para este vendedor.</div>'}`;
+  }
+
+  function selectedSides(idx,p){
+    const ent=document.getElementById('chk-ent-'+idx);
+    const rec=document.getElementById('chk-rec-'+idx);
+    if(ent||rec){
+      const s=[];
+      if(ent&&ent.checked) s.push('entrega');
+      if(rec&&rec.checked) s.push('recolha');
+      if(s.length===0) s.push(p.op==='RECOLHA'?'recolha':'entrega');
+      return s;
+    }
+    return [ p.op==='RECOLHA'?'recolha':'entrega' ];
+  }
+
+  function buildMsgVendedor(idx){
+    const p=window.__vendList[idx];
+    const entry=(DADOS.pedidoMap&&DADOS.pedidoMap[p.pedido])||{};
+    const sides=selectedSides(idx,p);
+    const cardSide=p.op==='RECOLHA'?'recolha':'entrega';
+    const getSide=(side)=>{
+      let s=entry[side];
+      if(!s && cardSide===side){
+        s={dia:estado.dia,op:p.op,previo:p.previo,endereco:p.endereco,
+           motorista:p.motorista,ajudante:p.ajudante,cliente:p.cliente,regiao:p.regiao,get itens(){return p.itens;}};
+      }
+      return s||null;
+    };
+    const ent = sides.includes('entrega') ? getSide('entrega') : null;
+    const rec = sides.includes('recolha') ? getSide('recolha') : null;
+
+    const equipeStr=(s)=> s&&s.motorista ? `${s.motorista}${s.ajudante?` e ${s.ajudante}`:''}` : '';
+    const jan=(s)=> s ? (janela(s.previo)||'a combinar') : '';
+    const diaMsg=(s)=> s ? tituloDia(s.dia) : '';
+
+    // Caso combinado: entrega + recolha numa única mensagem (sem duplicar)
+    if(ent && rec){
+      const sameAddr=(ent.endereco||'')===(rec.endereco||'');
+      const sameCrew=equipeStr(ent)===equipeStr(rec);
+      let m=`Olá! Sobre o seu pedido 🍻\n\n*${p.cliente}*\n`;
+      if(sameAddr && ent.endereco) m+=`\n📍 ${ent.endereco}\n`;
+
+      m+=`\n🗓️ Entrega: ${diaMsg(ent)} — *${jan(ent)}*`;
+      if(!sameAddr && ent.endereco) m+=`\n📍 ${ent.endereco}`;
+      if(!sameCrew && equipeStr(ent)) m+=`\n🚚 ${equipeStr(ent)}`;
+
+      m+=`\n\n🗓️ Recolha: ${diaMsg(rec)} — *${jan(rec)}*`;
+      if(!sameAddr && rec.endereco) m+=`\n📍 ${rec.endereco}`;
+      if(!sameCrew && equipeStr(rec)) m+=`\n🚚 ${equipeStr(rec)}`;
+
+      if(sameCrew && equipeStr(ent)) m+=`\n\n🚚 Equipe: ${equipeStr(ent)}`;
+
+      const itensArr=(ent.itens&&ent.itens.length)?ent.itens:(rec.itens||[]);
+      const itensTxt=itensArr.map(i=>'• '+i).join('\n');
+      if(itensTxt) m+=`\n\n*Itens do pedido:*\n${itensTxt}`;
+      m+=`\n\nQualquer dúvida, estou à disposição!`;
+      return m;
+    }
+
+    // Caso simples: uma única perna
+    const s=ent||rec;
+    if(!s) return '';
+    const isRec=!!rec && !ent;
+    const acao=isRec?"a recolha dos seus equipamentos":"a sua entrega";
+    const labelJ=isRec?"Janela de recolha":"Janela de entrega";
+    const itensLbl=isRec?"Equipamentos a recolher":"Itens do pedido";
+    const eq=equipeStr(s);
+    const itens=(s.itens||[]).map(i=>'• '+i).join('\n');
+    return `Olá! Confirmada ${acao} para ${diaMsg(s)} 🍻\n\n*${p.cliente}*\n\n📍 ${s.endereco}\n\n🕐 ${labelJ}: *${jan(s)}*\n\n${eq?`🚚 Equipe responsável: ${eq}\n\n`:''}*${itensLbl}:*\n${itens}\n\nQualquer dúvida, estou à disposição!`;
+  }
+
+  function shareWhats(idx){
+    const p=(window.__vendList||[])[idx];
+    const tel=p&&p.telefone?p.telefone.replace(/\D/g,''):'';
+    const msg=encodeURIComponent(buildMsgVendedor(idx));
+    const base=tel?('https://wa.me/55'+tel):'https://wa.me/';
+    window.open(base+'?text='+msg,'_blank');
+  }
+
+  async function copyMsg(idx, btn){
+    const txt=buildMsgVendedor(idx);
+    try{
+      await navigator.clipboard.writeText(txt);
+    }catch(_){
+      const ta=document.createElement('textarea');
+      ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      ta.remove();
+    }
+    if(btn){
+      const orig=btn.innerHTML;
+      btn.innerHTML='Copiado!'; btn.classList.add('copied');
+      setTimeout(()=>{ btn.innerHTML=orig; btn.classList.remove('copied'); },1600);
+    }
+  }
+
+  function setDia(d){if(!podeSair())return;estado.dia=d;salvarEstado();render();}
+  function setView(v){if(!podeSair())return;estado.view=v;salvarEstado();render();}
+  function setRotasView(v){estado.rotasView=v;salvarEstado();render();}
+  function setVendedor(v){estado.vendedor=v;salvarEstado();render();}
+  function temEquip(p){
+    const op=(p.op||'').toUpperCase().trim();
+    if(op==='RECARREGAR'||op==='CARREGAR') return false;  // recarga na base nao detalha
+    const d=realPedido(p.pedido)?DETALHES[p.pedido]:null;
+    const temDet=d&&((d.chop&&d.chop.length)||(d.extr&&d.extr.length)||(d.cil&&d.cil.length));
+    const temBarris=(p.barris||[]).some(b=>b.q>0);
+    return !!(temDet||temBarris||barrisDoPedido(p.pedido).length);
+  }
+  function detPanelHtml(p){
+    const d=(realPedido(p.pedido)?DETALHES[p.pedido]:null)||{chop:[],extr:[],cil:[]};
+    const grupo=(label,arr)=>arr.length?`<div class="det-grupo"><span class="det-lbl">${label}</span><div class="det-nums">${arr.join('')}</div></div>`:'';
+    const nums=barrisDoPedido(p.pedido);
+    const barris=nums.length?nums.map(b=>`<span class="det-num"><b>${b.num?esc(b.num):'—'}</b><span class="det-meta">${esc(cervejaCurta(b.produto))} · ${esc(b.tam)}${b.num?'':' · pendente'}</span></span>`):(p.barris||[]).filter(b=>b.q>0).map(b=>`<span class="det-num"><b>${b.q}×</b><span class="det-meta">${b.tam}</span></span>`);
+    const chop=(d.chop||[]).map(c=>`<span class="det-num"><b>${c.n}</b><span class="det-meta">${c.t}</span></span>`);
+    const extr=(d.extr||[]).map(e=>`<span class="det-num"><b>${e}</b></span>`);
+    const cil=(d.cil||[]).map(c=>`<span class="det-num"><b>${c.n}</b>${c.cap?`<span class="det-meta">${c.cap} L</span>`:''}</span>`);
+    return `<div class="det-cols">
+      <div class="det-col">${grupo('Chopeira',chop)}${grupo('Barris',barris)}</div>
+      <div class="det-col">${grupo('Extratora',extr)}${grupo('Cilindro CO²',cil)}</div>
+    </div>`;
+  }
+  function toggleDet(id){document.getElementById(id).classList.toggle("open");
+    const b=document.querySelector(`[onclick="toggleDet('${id}')"]`); if(b)b.classList.toggle("open");}
+
+  // Conteúdo do modal: detalhe completo do pedido (mesmas infos da Detalhada).
+  // Equipamento aparece já aberto quando há; sem equipamento, só as infos.
+  function pedidoDetalheHtml(p){
+    let h='';
+    const chips=[];
+    if(!zero(p.regiao)) chips.push(`<span class="regiao">${dash(p.regiao)}</span>`);
+    if(!zero(p.empresa)) chips.push(`<span class="eqm-chip">${dash(p.empresa)}</span>`);
+    if(chips.length) h+=`<div class="eqm-chips">${chips.join('')}</div>`;
+    if(temVendedor(p.vendedor)) h+=`<div class="eqm-line"><span class="lbl">Vendedor</span>${dash(p.vendedor)}</div>`;
+    h+=`<div class="eqm-hor">
+          <div class="eqm-h"><span class="l">Hr. Pr\u00e9vio</span><span class="v">${dash(p.previo)}</span></div>
+          <div class="eqm-h"><span class="l">A partir</span><span class="v">${dash(p.partir)}</span></div>
+          <div class="eqm-h ev"><span class="l">Evento</span><span class="v">${dash(p.evento)}</span></div>
+        </div>`;
+    if(p.endereco) h+=`<div class="eqm-end">${pinSvg}<a href="${mapsLink(p.endereco)}" target="_blank" rel="noopener">${p.endereco}</a></div>`;
+    if(temEquip(p)) h+=`<div class="eqm-eqt">Equipamentos</div>${detPanelHtml(p)}`;
+    return h;
+  }
+  function openPedidoModal(id){
+    const p=PED_REG[id]; if(!p) return;
+    document.getElementById('eqm-ped').textContent = p.pedido;
+    document.getElementById('eqm-cli').textContent = dash(p.cliente);
+    const b=document.getElementById('eqm-badge'); b.className='op '+opClass(p.op); b.textContent=p.op;
+    document.getElementById('eqm-body').innerHTML = pedidoDetalheHtml(p);
+    const back=document.getElementById('eq-modal');
+    back.classList.add('on'); back.setAttribute('aria-hidden','false');
+    document.body.style.overflow='hidden';
+  }
+  function closeEqModal(){
+    const back=document.getElementById('eq-modal');
+    back.classList.remove('on'); back.setAttribute('aria-hidden','true');
+    document.body.style.overflow='';
+  }
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeEqModal(); });
+  function toggle(i){document.getElementById("rota-"+i).classList.toggle("collapsed");}
+  carregarDados();
+</script>
+</body>
+</html>
