@@ -148,10 +148,86 @@ Private Sub LerQuantidades(ByVal nome As String, ByVal pedidos As Object)
 End Sub
 
 ' Mesmas colunas usadas pelo PublicarPainel; so entra STATUS = ALOCADO.
+' Equipamento reaproveitado: Chopeiras, Extratoras e Cilindros guardam so o pedido
+' atual, e o pedido anterior some de la. Aqui o que falta e completado pela aba
+' Equipamentos (R:X chopeiras, Y extratoras, Z cilindros). O cadastro tem prioridade:
+' se houve troca manual do numero, vale o que esta nele.
+Private Function FaltantesEquip(ByVal ws As Worksheet, ByVal primeira As Long, ByVal categoria As String, _
+                                ByVal cPed As Long, ByVal cNum As Long, ByVal cDesc As Long, _
+                                ByVal cSta As Long, ByVal peds As Object) As Collection
+    Dim res As New Collection, we As Worksheet, wx As Worksheet
+    Dim tem As Object, qtd As Object, emUso As Object, descr As Object
+    Dim r As Long, c As Long, c1 As Long, c2 As Long, i As Long, passo As Long, falta As Long
+    Dim ped As String, num As String, nums As String, partes As Variant, d As String
+    Set FaltantesEquip = res
+    For Each wx In ThisWorkbook.Worksheets
+        If wx.Name = "Equipamentos" Then Set we = wx
+    Next wx
+    If we Is Nothing Then Exit Function
+
+    Set tem = CreateObject("Scripting.Dictionary")
+    Set qtd = CreateObject("Scripting.Dictionary")
+    Set emUso = CreateObject("Scripting.Dictionary")
+    Set descr = CreateObject("Scripting.Dictionary")
+    For r = primeira To ws.Cells(ws.Rows.Count, cNum).End(xlUp).Row
+        num = UCase$(Texto(ws.Cells(r, cNum).Value))
+        ped = Texto(ws.Cells(r, cPed).Value)
+        If num <> "" And num <> "0" Then
+            If cDesc > 0 Then descr(num) = Texto(ws.Cells(r, cDesc).Value)
+            If ped <> "" And ped <> "0" And UCase$(Texto(ws.Cells(r, cSta).Value)) = "ALOCADO" Then
+                emUso(num) = True
+                If Not tem.Exists(ped & "|" & num) Then
+                    tem(ped & "|" & num) = True
+                    qtd(ped) = qtd(ped) + 1
+                End If
+            End If
+        End If
+    Next r
+
+    Select Case categoria
+        Case "CHOPEIRA": c1 = 18: c2 = 24
+        Case "EXTRATORA": c1 = 25: c2 = 25
+        Case Else: c1 = 26: c2 = 26
+    End Select
+    For r = 9 To we.Cells(we.Rows.Count, 1).End(xlUp).Row
+        ped = Texto(we.Cells(r, 1).Value)
+        If ped <> "" Then
+            If peds.Exists(ped) Then
+                nums = ""
+                For c = c1 To c2
+                    d = Texto(we.Cells(r, c).Value)
+                    If d <> "" And d <> "0" Then nums = nums & " / " & d
+                Next c
+                partes = Split(Mid$(nums, 4), " / ")
+                falta = 0
+                For i = LBound(partes) To UBound(partes)
+                    If Trim$(partes(i)) <> "" Then falta = falta + 1
+                Next i
+                If qtd.Exists(ped) Then falta = falta - qtd(ped)
+                ' 1a volta: numeros que hoje estao em outro pedido; 2a volta: os demais
+                For passo = 1 To 2
+                    For i = LBound(partes) To UBound(partes)
+                        num = UCase$(Trim$(partes(i)))
+                        If falta > 0 And num <> "" Then
+                            If Not tem.Exists(ped & "|" & num) And (passo = 2 Or emUso.Exists(num)) Then
+                                d = ""
+                                If descr.Exists(num) Then d = descr(num)
+                                res.Add Array(ped, num, d)
+                                tem(ped & "|" & num) = True
+                                falta = falta - 1
+                            End If
+                        End If
+                    Next i
+                Next passo
+            End If
+        End If
+    Next r
+End Function
+
 Private Function LerAlocados(ByVal nome As String, ByVal primeira As Long, ByVal categoria As String, _
                              ByVal cPed As Long, ByVal cNum As Long, ByVal cDesc As Long, _
                              ByVal cSta As Long, ByVal pedidos As Object) As Long
-    Dim ws As Worksheet, r As Long, ult As Long, n As Long, ped As String, desc As String
+    Dim ws As Worksheet, r As Long, ult As Long, n As Long, ped As String, desc As String, x As Variant
     Set ws = ThisWorkbook.Worksheets(nome)
     ult = ws.Cells(ws.Rows.Count, cPed).End(xlUp).Row
     For r = primeira To ult
@@ -163,6 +239,10 @@ Private Function LerAlocados(ByVal nome As String, ByVal primeira As Long, ByVal
             n = n + 1
         End If
     Next r
+    For Each x In FaltantesEquip(ws, primeira, categoria, cPed, cNum, cDesc, cSta, pedidos)
+        mSb = mSb & "," & LinhaJson(Array(x(0), categoria, x(1), x(2)))
+        n = n + 1
+    Next x
     LerAlocados = n
 End Function
 

@@ -170,6 +170,7 @@
   .det-num{background:var(--card);border:1px solid var(--line-strong);border-radius:7px;padding:4px 8px;display:flex;flex-direction:column;line-height:1.25;}
   .det-num b{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink);}
   .det-meta{font-size:9px;color:var(--ink-soft);}
+  .det-barril{gap:2px;}
   /* Pedido clicável na aba Geral (abre o detalhamento de equipamentos) */
   .ped-eq{background:none;border:none;padding:0;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:inherit;color:var(--ink);border-bottom:1.5px solid var(--amber);display:inline-flex;align-items:center;gap:5px;}
   .ped-eq:hover{border-bottom-color:var(--amber-deep);}
@@ -1107,7 +1108,12 @@
     const d=(realPedido(p.pedido)?DETALHES[p.pedido]:null)||{chop:[],extr:[],cil:[]};
     const grupo=(label,arr)=>arr.length?`<div class="det-grupo"><span class="det-lbl">${label}</span><div class="det-nums">${arr.join('')}</div></div>`:'';
     const nums=barrisDoPedido(p.pedido);
-    const barris=nums.length?nums.map(b=>`<span class="det-num"><b>${b.num?esc(b.num):'—'}</b><span class="det-meta">${esc(cervejaCurta(b.produto))} · ${esc(b.tam)}${b.num?'':' · pendente'}</span></span>`):(p.barris||[]).filter(b=>b.q>0).map(b=>`<span class="det-num"><b>${b.q}×</b><span class="det-meta">${b.tam}</span></span>`);
+    // Um cartao por cerveja e tamanho, com os numeros embaixo do nome.
+    const g={};
+    nums.forEach(b=>{ const k=cervejaCurta(b.produto)+'|'+b.tam; (g[k]=g[k]||{b,q:0,n:[]}).q++; if(b.num) g[k].n.push(b.num); });
+    const barris=nums.length?Object.values(g).map(x=>{ const f=x.q-x.n.length;
+      return `<span class="det-num det-barril"><span class="det-meta">${x.q}× ${esc(cervejaCurta(x.b.produto))} · ${esc(x.b.tam)}</span>${x.n.map(n=>`<b>${esc(n)}</b>`).join('')}${f?`<span class="det-meta">${f} ${f>1?'pendentes':'pendente'}</span>`:''}</span>`;
+    }):(p.barris||[]).filter(b=>b.q>0).map(b=>`<span class="det-num"><b>${b.q}×</b><span class="det-meta">${b.tam}</span></span>`);
     const chop=(d.chop||[]).map(c=>`<span class="det-num"><b>${c.n}</b><span class="det-meta">${c.t}</span></span>`);
     const extr=(d.extr||[]).map(e=>`<span class="det-num"><b>${e}</b></span>`);
     const cil=(d.cil||[]).map(c=>`<span class="det-num"><b>${c.n}</b>${c.cap?`<span class="det-meta">${c.cap} L</span>`:''}</span>`);
