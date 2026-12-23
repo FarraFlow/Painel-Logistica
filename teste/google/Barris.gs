@@ -316,7 +316,7 @@ function gravarPedido(ctx, p) {
     var it = itens[i], chave = String(it.chave || ''), v = ctx.vagas[chave];
     if (!v || v.Pedido !== pedido) return falha('ITEM', 'O pedido mudou. Atualize o painel e tente de novo.');
     var num = normalizarBarril(it.barril);
-    if (num && !/^[A-Z0-9 ]{1,20}$/.test(num)) return falha('FORMATO', 'Numero invalido: ' + num);
+    if (num && !/^[A-Z0-9 \/]{1,20}$/.test(num)) return falha('FORMATO', 'Numero invalido: ' + num);
     if (num && usados[num]) return falha('REPETIDO', num + ' aparece duas vezes neste pedido.');
     if (num) usados[num] = true;
     var atual = ctx.posicao[chave] === undefined ? '' : ctx.barris[ctx.posicao[chave]].Barril;
