@@ -723,13 +723,14 @@
     if(its.length) return its.map(a=>({num:a.Numero,produto:a.Descricao,tam:a.Tamanho}));
     return BARRIS.filter(b=>b.Pedido===String(ped)&&b.Barril).map(b=>({num:b.Barril,produto:b.Produto,tam:b.Tamanho}));
   }
-  // Texto da mensagem ao cliente. Sem numero gravado, mantem o texto de hoje.
+  // Texto da mensagem ao cliente: quantidade e cerveja, sem o numero do barril.
+  // Se a lista tiver menos barris que a rota, vale a quantidade da rota.
   function itensBarris(p){
-    const bs=barrisDoPedido(p.pedido);
-    if(!bs.some(b=>b.num)) return barrisItens(p);
+    const bs=barrisDoPedido(p.pedido), naRota=(p.barris||[]).reduce((t,b)=>t+(+b.q||0),0);
+    if(!bs.length||bs.length<naRota) return barrisItens(p);
     const g={};
-    bs.forEach(b=>{ const k=cervejaCurta(b.produto)+'|'+b.tam; (g[k]=g[k]||{b,q:0,n:[]}).q++; if(b.num) g[k].n.push(b.num); });
-    return Object.values(g).map(x=>`${x.q} ${x.q>1?'barris':'barril'}${x.b.tam==='?'?'':' de '+x.b.tam} ${cervejaCurta(x.b.produto)}${x.n.length?` (nº ${x.n.join(', ')})`:''}`);
+    bs.forEach(b=>{ const k=cervejaCurta(b.produto)+'|'+b.tam; (g[k]=g[k]||{b,q:0}).q++; });
+    return Object.values(g).map(x=>`${x.q} ${x.q>1?'barris':'barril'}${x.b.tam==='?'?'':' de '+x.b.tam} ${cervejaCurta(x.b.produto)}`);
   }
 
   const DIA_SEM=d=>DOW[new Date(d+'T12:00:00').getDay()];
