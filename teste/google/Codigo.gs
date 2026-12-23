@@ -18,7 +18,7 @@
  *     -> { "ok":true, "status":[ {pedido, operacao, dia, status, quando}, ... ] }
  *
  *  4) BARRIS (novo):
- *     POST { PEDIDOS, PED_QTD, EQUIP_ALOC }  -> macro do mapa
+ *     POST { acao:"enviar_dias", DIAS, ... }  -> macro do mapa
  *     POST { acao:"salvar_barris", ... }     -> aba Barris do painel
  *     GET  ?acao=dados                       -> tudo que o painel le
  *     A aba BARRIS nunca e apagada pela macro. A aba ALOCACAO e refeita
@@ -68,6 +68,10 @@ function doPost(e) {
     // Painel: botao "Salvar tudo" (varios pedidos em um envio so)
     if (payload.acao === 'salvar_lote') {
       return salvarLote(payload);
+    }
+    // Macro EnviarAlocacao: pedidos dos dias marcados
+    if (payload.acao === 'enviar_dias') {
+      return receberDias(payload);
     }
     if (payload.acao) return resposta(false, 'acao desconhecida');
 

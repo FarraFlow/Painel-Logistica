@@ -178,6 +178,49 @@ function escreverAlocacao(lista) {
 }
 
 // ---------------------------------------------------------------------------
+// Envio por dia (macro EnviarAlocacao)
+// ---------------------------------------------------------------------------
+var DIAS_GUARDADOS = 7;   // dias nao enviados e mais antigos que isso saem da lista
+
+function diaDaData(iso) {                       // "2026-12-24" -> "QUI"
+  var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);
+  if (!m) return '';
+  return ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'][new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).getUTCDay()];
+}
+
+/* Troca so os dias enviados. Os outros dias ficam como estavam, e a aba
+   BARRIS nao e tocada: se o pedido voltar, os numeros dele reaparecem.      */
+function receberDias(p) {
+  var dias = {};
+  (p.DIAS || []).forEach(function (d) { dias[String(d)] = true; });
+  if (!Object.keys(dias).length || !p.PEDIDOS || p.PEDIDOS.length < 2) {
+    return resposta(false, 'Dias ou pedidos ausentes.');
+  }
+  var trava = LockService.getScriptLock();
+  trava.waitLock(30000);
+  try {
+    var cab = p.PEDIDOS[0], cPed = cab.indexOf('Pedido'), novos = {}, ficam = {};
+    p.PEDIDOS.slice(1).forEach(function (l) { novos[String(l[cPed])] = true; });
+    var limite = Utilities.formatDate(new Date(Date.now() - DIAS_GUARDADOS * 86400000), TZ, 'yyyy-MM-dd');
+
+    lerAba('PEDIDOS').forEach(function (l) {
+      if (!novos[l.Pedido] && !dias[diaDaData(l.Entrega)] && l.Entrega > limite) ficam[l.Pedido] = true;
+    });
+    var dados = {};
+    ['PEDIDOS', 'PED_QTD', 'EQUIP_ALOC'].forEach(function (nome) {
+      var novo = p[nome] || [], c = novo[0] || [];
+      if (!c.length) throw new Error('Aba ausente no envio: ' + nome);
+      var antigos = lerAba(nome).filter(function (l) { return ficam[l.Pedido]; })
+        .map(function (l) { return c.map(function (h) { return l[h] == null ? '' : l[h]; }); });
+      dados[nome] = [c].concat(antigos, novo.slice(1));
+    });
+    return publicarComTrava(dados);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gravacao dos barris
 // ---------------------------------------------------------------------------
 function normalizarBarril(s) {
