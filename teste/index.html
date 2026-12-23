@@ -21,7 +21,10 @@
   .bar-campos{display:flex;gap:8px;}
   .bar-campos select,.bar-campos input{box-sizing:border-box;height:46px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink);font-size:17px;font-weight:600;font-family:'IBM Plex Mono',monospace;padding:0 10px;}
   .bar-campos select{width:92px;} .bar-campos input{flex:1;min-width:0;}
-  .bar-eq{font-size:12px;color:var(--ink-soft);margin:4px 0 8px;}
+  .bar-fixo{display:flex;align-items:center;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;}
+  .bar-fixo button,.bar-cancelar{height:46px;padding:0 14px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;}
+  .bar-antes{font-size:11.5px;color:var(--ink-soft);margin-top:6px;}
+  .bar-tudo{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--paper);z-index:5;}
   .bar-aviso,.bar-erro{font-size:12.5px;font-weight:600;color:#C0392B;margin-top:4px;}
   .bar-erro:not(:empty){margin-bottom:8px;}
   .bar-salvar{width:100%;height:46px;border:none;border-radius:10px;background:var(--ink);color:var(--paper);font-weight:700;font-size:14.5px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
@@ -691,19 +694,20 @@
   // Prefixo sugerido pela marca da cerveja. Confirmado: Farra e Chopp In = FB,
   // Brewteco = BREW, Three Monkeys = TM. Demais marcas: a pessoa escolhe.
   const PREFIXOS=['FB','BREW','TM'];
-  let RASCUNHO={}, barBusca='', barFiltro='todos', barErro={}, barSalvando='';
+  let RASCUNHO={}, EDITANDO=new Set(), salvandoTudo=false, barBusca='', barFiltro='todos', barErro={}, barSalvando='';
 
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  function prefixoSugerido(produto){
+  function prefixoSugerido(produto,empresa){
     const s=String(produto||'').toUpperCase();
     if(s.includes('BREWTECO')) return 'BREW';
     if(s.includes('THREE MONKEYS')) return 'TM';
     if(s.includes('FARRA')||s.includes('CHOPP IN')) return 'FB';
+    if(s.includes('VINHO')&&/^FARRA/i.test(empresa||'')) return 'FB';   // vinho segue a empresa
     return '';
   }
-  function separarBarril(num,produto){
+  function separarBarril(num,produto,empresa){
     const m=/^(FB|BREW|TM) (.+)$/.exec(num||'');
-    return m?{pre:m[1],n:m[2]}:{pre:num?'':prefixoSugerido(produto),n:num||''};
+    return m?{pre:m[1],n:m[2]}:{pre:num?'':prefixoSugerido(produto,empresa),n:num||''};
   }
   function cervejaCurta(p){
     return String(p||'').replace(/^CHOPE (DE )?/i,'').replace(/\s*\d+\s*L$/i,'').trim();
@@ -729,17 +733,19 @@
   function pedidosBarris(){
     const m=new Map();
     ALOC.forEach(a=>{
-      if(!m.has(a.Pedido)) m.set(a.Pedido,{ped:a.Pedido,cli:a.Cliente,emp:a.Empresa,ent:a.Entrega,st:a.StatusPedido,bar:[],eq:[]});
-      m.get(a.Pedido)[a.Tipo==='BARRIL'?'bar':'eq'].push(a);
+      if(a.Tipo!=='BARRIL') return;   // outros equipamentos ficam so na tabela ALOCACAO
+      if(!m.has(a.Pedido)) m.set(a.Pedido,{ped:a.Pedido,cli:a.Cliente,emp:a.Empresa,ent:a.Entrega,st:a.StatusPedido,bar:[]});
+      m.get(a.Pedido).bar.push(a);
     });
-    return [...m.values()].filter(p=>p.bar.length).sort((a,b)=>a.ent.localeCompare(b.ent)||a.ped.localeCompare(b.ped));
+    return [...m.values()].sort((a,b)=>a.ent.localeCompare(b.ent)||a.ped.localeCompare(b.ped));
   }
   function renderEquip(){
     return `<input class="bar-busca" type="search" placeholder="Buscar pedido ou cliente em todos os dias" value="${esc(barBusca)}" oninput="barBusca=this.value;listarBarris()">
       <div class="subtabs">
         <button class="subtab ${barFiltro==='todos'?'active':''}" onclick="setFiltroBarris('todos')">Todos</button>
         <button class="subtab ${barFiltro==='pend'?'active':''}" onclick="setFiltroBarris('pend')">Pendentes</button>
-      </div><div id="bar-lista">${listaBarrisHtml()}</div>`;
+      </div><div id="bar-lista">${listaBarrisHtml()}</div>
+      <div class="bar-tudo" id="bar-tudo" ${pedidosRascunho().length?'':'hidden'}>${barraTudoHtml()}</div>`;
   }
   function setFiltroBarris(f){ barFiltro=f; render(); }
   function listarBarris(){ const el=document.getElementById('bar-lista'); if(el) el.innerHTML=listaBarrisHtml(); }
@@ -761,32 +767,68 @@
     return `<div class="stop-top"><span class="pedido">#${esc(p.ped)}</span><span class="empresa">${esc(p.emp)}</span>
         <span class="bar-cont ${n===p.bar.length?'ok':''}">${n}/${p.bar.length}</span></div>
       <div class="vc-cli">${esc(p.cli)}</div>
-      ${p.st==='FATURADO'?'<div class="bar-aviso">Pedido já faturado no Beer Sales.</div>':''}
+      ${p.st==='FATURADO'?'<div class="bar-aviso">Pedido já faturado no Beer Sales. Se alterar um barril aqui, corrija lá também.</div>':''}
       ${p.bar.map(b=>{
-        const r=RASCUNHO[b.Chave]||separarBarril(b.Numero,b.Descricao), k=esc(b.Chave);
+        const r=RASCUNHO[b.Chave]||separarBarril(b.Numero,b.Descricao,b.Empresa), k=esc(b.Chave), trava=barSalvando===p.ped?'disabled':'';
+        const fixo=b.Numero&&!RASCUNHO[b.Chave]&&!EDITANDO.has(b.Chave);
         return `<div class="bar-item"><div class="bar-prod"><b>${esc(cervejaCurta(b.Descricao))}</b> · ${b.Tamanho==='?'?'tamanho a conferir':esc(b.Tamanho)}${b.SituacaoItem==='REVISAR'?' <span class="bar-rev">conferir item</span>':''}</div>
-          <div class="bar-campos"><select aria-label="Prefixo do barril" data-k="${k}" data-c="pre" onchange="editarBarril(this)">${PREFIXOS.map(x=>`<option ${x===r.pre?'selected':''}>${x}</option>`).join('')}<option value="" ${r.pre===''?'selected':''}>Outro</option></select>
-          <input aria-label="Número do barril" data-k="${k}" data-c="n" inputmode="${r.pre?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)"></div></div>`;
+          ${fixo?`<div class="bar-fixo"><span>${esc(b.Numero)}</span><button data-k="${k}" ${trava} onclick="alterarBarril(this)">Alterar</button></div>`:`<div class="bar-campos"><select ${trava} aria-label="Prefixo do barril" data-k="${k}" data-c="pre" onchange="editarBarril(this)">${PREFIXOS.map(x=>`<option ${x===r.pre?'selected':''}>${x}</option>`).join('')}<option value="" ${r.pre===''?'selected':''}>Outro</option></select>
+          <input aria-label="Número do barril" data-k="${k}" data-c="n" ${trava} inputmode="${r.pre?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)">${b.Numero?`<button class="bar-cancelar" data-k="${k}" ${trava} onclick="cancelarBarril(this)">Cancelar</button>`:''}</div>${b.Numero?`<div class="bar-antes">Gravado: ${esc(b.Numero)}. Deixe vazio para tirar o barril do pedido.</div>`:''}`}</div>`;
       }).join('')}
-      ${p.eq.length?`<div class="bar-eq">${p.eq.map(e=>`${esc(formatTipo(e.Tipo))} ${e.Numero?esc(e.Numero):'pendente'}`).join(' · ')}</div>`:''}
       <div class="bar-erro" role="alert">${esc(barErro[p.ped]||'')}</div>
-      <button class="bar-salvar" ${mexeu&&barSalvando!==p.ped?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar barris'}</button>`;
+      <button class="bar-salvar" ${mexeu&&barSalvando!==p.ped?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar este pedido'}</button>`;
+  }
+  function pedidosRascunho(){ return [...new Set(ALOC.filter(a=>RASCUNHO[a.Chave]).map(a=>a.Pedido))]; }
+  function barraTudoHtml(){
+    const n=Object.keys(RASCUNHO).length, q=pedidosRascunho().length;
+    return `<button class="bar-salvar" ${salvandoTudo||barSalvando?'disabled':''} onclick="salvarTudo()">${salvandoTudo?'Salvando…':`Salvar tudo · ${n} ${n>1?'barris':'barril'} em ${q} ${q>1?'pedidos':'pedido'}`}</button>`;
+  }
+  function atualizarTudo(){
+    const el=document.getElementById('bar-tudo'); if(!el) return;
+    el.hidden=!pedidosRascunho().length; el.innerHTML=barraTudoHtml();
+  }
+  // Grava pedido a pedido: se um falhar, os outros continuam e o erro aparece no cartao dele.
+  async function salvarTudo(){
+    if(salvandoTudo||barSalvando) return;
+    salvandoTudo=true; atualizarTudo();
+    const falhas=[];
+    for(const ped of pedidosRascunho()){
+      const r=await salvarBarris(ped);
+      if(r!==true) falhas.push(ped);
+      if(r==='parar') break;
+    }
+    salvandoTudo=false; atualizarTudo();
+    if(falhas.length){
+      if(!document.getElementById('bar-'+falhas[0])){ barBusca=falhas[0]; barFiltro='todos'; render(); }
+      const el=document.getElementById('bar-'+falhas[0]); if(el) el.scrollIntoView({block:'center'});
+    }
+  }
+  function alterarBarril(el){
+    const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
+    EDITANDO.add(k); redesenharBarris(a.Pedido);
+    const i=[...document.querySelectorAll('.bar-campos input')].find(x=>x.dataset.k===k); if(i){ i.focus(); i.select(); }
+  }
+  function cancelarBarril(el){
+    const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
+    EDITANDO.delete(k); delete RASCUNHO[k]; barErro[a.Pedido]=''; redesenharBarris(a.Pedido);
   }
   function editarBarril(el){
     const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
-    const r=RASCUNHO[k]=RASCUNHO[k]||{...separarBarril(a.Numero,a.Descricao),antes:a.Numero};
+    const r=RASCUNHO[k]=RASCUNHO[k]||{...separarBarril(a.Numero,a.Descricao,a.Empresa),antes:a.Numero};
     r[el.dataset.c]=el.value;
     if(el.dataset.c==='pre'){ redesenharBarris(a.Pedido); return; }
-    const b=document.querySelector(`[id="bar-${a.Pedido}"] .bar-salvar`); if(b) b.disabled=false;
+    const b=document.querySelector(`[id="bar-${a.Pedido}"] .bar-salvar`); if(b) b.disabled=!!barSalvando; atualizarTudo();
   }
   function redesenharBarris(ped){
     const el=document.getElementById('bar-'+ped), p=pedidosBarris().find(x=>x.ped===ped);
     if(el&&p) el.innerHTML=cartaoBarris(p);
+    atualizarTudo();
   }
   function podeSair(){
-    if(!Object.keys(RASCUNHO).length) return true;
+    if(barSalvando||salvandoTudo) return false;
+    if(!Object.keys(RASCUNHO).length){ EDITANDO.clear(); return true; }
     if(!confirm('Há barris digitados e não salvos. Sair e descartar?')) return false;
-    RASCUNHO={}; barErro={}; return true;
+    RASCUNHO={}; EDITANDO.clear(); barErro={}; return true;
   }
   window.addEventListener('beforeunload',e=>{ if(Object.keys(RASCUNHO).length) e.preventDefault(); });
   function guardado(k){ try{ return localStorage.getItem(k)||''; }catch(_){ return ''; } }
@@ -807,10 +849,10 @@
     catch(_){ r={ok:false,mensagem:'Não salvou. Verifique a internet e tente de novo.'}; }
     barSalvando='';
     if(r&&r.ok){
-      itens.forEach(i=>delete RASCUNHO[i.chave]);
+      itens.forEach(i=>{ delete RASCUNHO[i.chave]; EDITANDO.delete(i.chave); });
       BARRIS=r.barris; const i=ALOC.findIndex(a=>a.Pedido===ped);
       ALOC=ALOC.filter(a=>a.Pedido!==ped); ALOC.splice(i,0,...r.alocacao);
-      redesenharBarris(ped); return;
+      redesenharBarris(ped); return true;
     }
     if(r&&r.codigo==='NOME'){
       const nome=(prompt('Seu nome (fica gravado junto com o barril):')||'').trim(); redesenharBarris(ped);
@@ -829,6 +871,7 @@
       r.mensagem='Não salvou: '+t.replace(/\n/g,'; ')+'.';
     }
     barErro[ped]=(r&&r.mensagem)||'Não salvou. Tente de novo.'; redesenharBarris(ped);
+    return r&&['NOME','PIN'].includes(r.codigo)?'parar':false;
   }
 
   // ---------- Demonstração (só quando APPS_URL está vazia) ----------
