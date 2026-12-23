@@ -305,6 +305,13 @@
   const APPS_URL = "https://script.google.com/macros/s/AKfycbykOwakp2ZMRKsj4q6UzYnLj0wLaZeDZay7y43FqxlxoMW5yiPc47nwun7rfO0tzESE/exec";
   const DEMO = APPS_URL === "";
 
+  // Rotas publicadas no painel em uso. SO LEITURA: o teste nunca grava la.
+  const CONFIG = {
+    ROTAS:     "https://docs.google.com/spreadsheets/d/e/2PACX-1vSZo0ZtER_L9aJ8iGMSwobojYO_uL5GRvXILN93bY6disXQ63lE1c9qwCnwNTkNURix2yK-MNBKWxF_/pub?gid=0&single=true&output=csv",
+    EQUIP_DET: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSZo0ZtER_L9aJ8iGMSwobojYO_uL5GRvXILN93bY6disXQ63lE1c9qwCnwNTkNURix2yK-MNBKWxF_/pub?gid=1591888103&single=true&output=csv",
+    EQUIP:     "https://docs.google.com/spreadsheets/d/e/2PACX-1vSZo0ZtER_L9aJ8iGMSwobojYO_uL5GRvXILN93bY6disXQ63lE1c9qwCnwNTkNURix2yK-MNBKWxF_/pub?gid=1502468656&single=true&output=csv"
+  };
+
   let DADOS = null;
   let DETALHES = {};
   let BARRIS = [];   // numeros gravados (aba BARRIS)
@@ -455,12 +462,23 @@
     render();
   }
 
+  async function lerRotasEmUso(){
+    try{
+      const [rotas,equip_det,equip]=await Promise.all([CONFIG.ROTAS,CONFIG.EQUIP_DET,CONFIG.EQUIP].map(async u=>{
+        const x=await fetch(u); if(!x.ok) throw new Error('CSV '+x.status); return toObjects(await x.text());
+      }));
+      return rotas.length&&rotas[0].Dia?{rotas,equip_det,equip}:null;
+    }catch(_){ return null; }
+  }
   async function lerServidor(){
     if(DEMO) return demoDados();
+    const rotasEmUso=lerRotasEmUso();
     const x=await fetch(APPS_URL+'?acao=dados&t='+Date.now());
     if(!x.ok) throw new Error('Google '+x.status);
     const t=await x.json();
     if(!t.ok) throw new Error(t.mensagem||'Resposta inválida do Google');
+    const rotas=await rotasEmUso;
+    if(rotas) Object.assign(t,rotas);   // sem elas, ficam as rotas da copia de teste
     return t;
   }
   async function enviarServidor(corpo){
