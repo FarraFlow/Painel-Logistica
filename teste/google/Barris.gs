@@ -1,0 +1,327 @@
+/**********************************************************************
+ * BARRIS e ALOCACAO  -  segundo arquivo do mesmo projeto Apps Script.
+ *
+ * Abas:
+ *   PEDIDOS     uma linha por item de pedido            (macro)
+ *   PED_QTD     quantidades por pedido                  (macro)
+ *   EQUIP_ALOC  chopeiras, extratoras e cilindros       (macro)
+ *   BARRIS      numeros informados no painel            (so o painel grava)
+ *   ALOCACAO    tabela unica, refeita automaticamente   (o agente le)
+ **********************************************************************/
+
+var CAB_BARRIS = ['Chave', 'Pedido', 'Empresa', 'CodProduto', 'Produto', 'Tamanho', 'Seq',
+                  'Barril', 'Quem', 'Quando'];
+var CAB_ALOC = ['Empresa', 'Pedido', 'Cliente', 'Entrega', 'Recolha', 'StatusPedido', 'Tipo',
+                'CodProduto', 'Descricao', 'Tamanho', 'Seq', 'Numero', 'SituacaoItem',
+                'SituacaoPedido', 'AtualizadoEm'];
+var TAMANHOS = [50, 30, 20, 10];
+
+// ---------------------------------------------------------------------------
+// Leitura
+// ---------------------------------------------------------------------------
+function lerAba(nome) {
+  var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nome);
+  if (!aba || aba.getLastRow() < 2) return [];
+  var v = aba.getRange(1, 1, aba.getLastRow(), aba.getLastColumn()).getValues();
+  var cab = v[0].map(function (h) { return String(h).trim(); });
+  return v.slice(1).map(function (linha) {
+    var o = {};
+    cab.forEach(function (h, i) { o[h] = String(linha[i] == null ? '' : linha[i]).trim(); });
+    return o;
+  });
+}
+
+function lerTudo() {
+  var barris = lerAba('BARRIS');
+  return {
+    ok: true,
+    rotas: lerAba('ROTAS'), equip_det: lerAba('EQUIP_DET'), equip: lerAba('EQUIP'),
+    status: lerStatus(),
+    barris: barris,
+    alocacao: montarAlocacao(lerAba('PEDIDOS'), lerAba('PED_QTD'), lerAba('EQUIP_ALOC'), barris)
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Regra: quais barris cada pedido precisa (cerveja + tamanho)
+// ---------------------------------------------------------------------------
+
+// Distribui os barris do pedido (pool, ex.: [50,30]) entre as cervejas vendidas
+// em litros. Devolve {partes:[[50],[30]], unica:true} ou null se nao fechar.
+function distribuir(litros, pool) {
+  var achadas = {}, primeira = null, passos = 0;
+  var partes = litros.map(function () { return []; });
+  function passo(i, resta) {
+    if (++passos > 50000) return;
+    if (i === pool.length) {
+      if (!resta.every(function (r) { return Math.abs(r) < 0.1; })) return;
+      var chave = JSON.stringify(partes);
+      if (!achadas[chave]) { achadas[chave] = 1; if (!primeira) primeira = JSON.parse(chave); }
+      return;
+    }
+    for (var j = 0; j < litros.length; j++) {
+      if (resta[j] + 0.1 < pool[i]) continue;
+      resta[j] -= pool[i]; partes[j].push(pool[i]);
+      passo(i + 1, resta);
+      resta[j] += pool[i]; partes[j].pop();
+    }
+  }
+  passo(0, litros.slice());
+  if (!primeira) return null;
+  return { partes: primeira, unica: Object.keys(achadas).length === 1 && passos <= 50000 };
+}
+
+function barrisDoPedido(linhas, qtd) {
+  var vagas = [], seqs = {};
+  function vaga(l, tam, conferir) {
+    var base = [l.Pedido, l.CodProduto, tam].join('|');
+    seqs[base] = (seqs[base] || 0) + 1;
+    vagas.push({ chave: base + '|' + seqs[base], cod: l.CodProduto, produto: l.Produto,
+                 tam: tam, seq: seqs[base], conferir: !!conferir });
+  }
+  var emLitros = [];
+  linhas.forEach(function (l) {
+    var grupo = l.Grupo.toUpperCase();
+    if (grupo === 'BARRIL') {                       // Farra: tamanho no nome
+      var m = /(\d+)\s*L\b/i.exec(l.Produto);
+      for (var i = 0; i < Math.round(Number(l.Qtde) || 0); i++) vaga(l, m ? m[1] + 'L' : '?', !m);
+    } else if (grupo === 'CHOPP' && l.Unidade.toUpperCase() === 'L') {   // Beer Flow: litros
+      emLitros.push(l);
+    }
+  });
+  if (!emLitros.length) return vagas;
+
+  var pool = [];
+  TAMANHOS.forEach(function (t) {
+    for (var i = 0; i < (Number(qtd['B' + t]) || 0); i++) pool.push(t);
+  });
+  var litros = emLitros.map(function (l) { return Number(l.Qtde) || 0; });
+  var d = pool.length ? distribuir(litros, pool) : null;
+  emLitros.forEach(function (l, j) {
+    if (d) { d.partes[j].forEach(function (t) { vaga(l, t + 'L', !d.unica); }); return; }
+    // As quantidades nao fecham: sugere pelo volume e pede conferencia.
+    var resta = litros[j], sug = [];
+    TAMANHOS.forEach(function (t) { while (resta >= t) { sug.push(t); resta -= t; } });
+    if (resta > 0.1 || !sug.length) vaga(l, '?', true);
+    else sug.forEach(function (t) { vaga(l, t + 'L', true); });
+  });
+  return vagas;
+}
+
+// ---------------------------------------------------------------------------
+// ALOCACAO: uma linha por barril ou equipamento
+// ---------------------------------------------------------------------------
+function agrupar(lista, campo) {
+  var m = {};
+  lista.forEach(function (x) { (m[x[campo]] = m[x[campo]] || []).push(x); });
+  return m;
+}
+
+function montarAlocacao(pedidos, qtds, equips, barris) {
+  var porPedido = agrupar(pedidos, 'Pedido'), qtdPor = agrupar(qtds, 'Pedido');
+  var eqPor = agrupar(equips, 'Pedido'), barPor = agrupar(barris, 'Pedido');
+  var agora = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm');
+  var saida = [];
+
+  Object.keys(porPedido).forEach(function (ped) {
+    var linhas = porPedido[ped], p = linhas[0], qtd = (qtdPor[ped] || [{}])[0], itens = [];
+    function item(tipo, cod, desc, tam, seq, num, sit, chave) {
+      itens.push({ Empresa: p.Empresa, Pedido: ped, Cliente: p.Cliente, Entrega: p.Entrega,
+        Recolha: p.Recolha, StatusPedido: p.Status, Tipo: tipo, CodProduto: cod, Descricao: desc,
+        Tamanho: tam, Seq: seq, Numero: num, SituacaoItem: sit, SituacaoPedido: '',
+        AtualizadoEm: agora, Chave: chave || '' });
+    }
+
+    var salvos = {};
+    (barPor[ped] || []).forEach(function (b) { salvos[b.Chave] = b; });
+    barrisDoPedido(linhas, qtd).forEach(function (v) {
+      var b = salvos[v.chave]; delete salvos[v.chave];
+      var num = b ? b.Barril : '';
+      item('BARRIL', v.cod, v.produto, v.tam, v.seq, num,
+           !num ? 'PENDENTE' : (v.conferir ? 'REVISAR' : 'OK'), v.chave);
+    });
+    // Barril salvo cujo item mudou ou saiu do pedido.
+    Object.keys(salvos).forEach(function (k) {
+      var b = salvos[k];
+      item('BARRIL', b.CodProduto, b.Produto, b.Tamanho, b.Seq, b.Barril, 'REVISAR', k);
+    });
+
+    ['CHOPEIRA', 'EXTRATORA', 'CILINDRO'].forEach(function (cat) {
+      var tem = (eqPor[ped] || []).filter(function (e) { return e.Categoria === cat; });
+      tem.forEach(function (e, i) { item(cat, '', e.Descricao || cat, '', i + 1, e.Numero, 'OK'); });
+      for (var i = tem.length; i < (Number(qtd[cat]) || 0); i++) {
+        item(cat, '', cat, '', i + 1, '', 'PENDENTE');
+      }
+    });
+
+    var completo = itens.every(function (i) { return i.SituacaoItem === 'OK'; });
+    itens.forEach(function (i) { i.SituacaoPedido = completo ? 'COMPLETO' : 'PENDENTE'; saida.push(i); });
+  });
+  return saida;
+}
+
+function refazerAlocacao() {
+  return escreverAlocacao(montarAlocacao(lerAba('PEDIDOS'), lerAba('PED_QTD'), lerAba('EQUIP_ALOC'), lerAba('BARRIS')));
+}
+
+function escreverAlocacao(lista) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var aba = ss.getSheetByName('ALOCACAO') || ss.insertSheet('ALOCACAO');
+  var linhas = [CAB_ALOC].concat(lista.map(function (o) {
+    return CAB_ALOC.map(function (c) { return String(o[c]); });
+  }));
+  aba.clearContents();
+  var faixa = aba.getRange(1, 1, linhas.length, CAB_ALOC.length);
+  faixa.setNumberFormat('@');
+  faixa.setValues(linhas);
+  return lista;
+}
+
+// ---------------------------------------------------------------------------
+// Gravacao dos barris
+// ---------------------------------------------------------------------------
+function normalizarBarril(s) {
+  var t = String(s || '').trim().toUpperCase().replace(/[\s\-.]+/g, ' ');
+  var m = /^([A-Z]+) ?(\d+)$/.exec(t);
+  return m ? m[1] + ' ' + m[2] : t;
+}
+
+function erroObj(codigo, msg, extra) {
+  var o = { ok: false, codigo: codigo, mensagem: msg };
+  if (extra) o.conflitos = extra;
+  return o;
+}
+
+// Propriedade PINS, um por funcionario: "Ana=4821; Beto=7310"
+function quemGrava(p) {
+  var pins = PropertiesService.getScriptProperties().getProperty('PINS');
+  if (!pins) {
+    var nome = String(p.quem || '').replace(/[^\wÀ-ÿ .]/g, '').trim().slice(0, 40);
+    return nome ? { nome: nome } : { codigo: 'NOME', mensagem: 'Informe seu nome.' };
+  }
+  var dado = String(p.pin || '').trim(), achou = '';
+  pins.split(';').forEach(function (par) {
+    var x = par.split('=');
+    if (dado && x.length === 2 && x[1].trim() === dado) achou = x[0].trim();
+  });
+  return achou ? { nome: achou } : { codigo: 'PIN', mensagem: 'PIN incorreto.' };
+}
+
+/* { acao:"salvar_barris", pin, quem, pedido, confirmar:true|false,
+     itens:[ {chave, barril, antes} ] }                                      */
+function salvarBarris(p) {
+  var r = gravar(p, [p]);
+  if (r.codigo) return jsonOut(r);
+  var x = r.resultados[0];
+  if (x.ok) { x.barris = r.barris; x.mensagem = 'salvo'; }
+  return jsonOut(x);
+}
+
+/* { acao:"salvar_lote", pin, quem, pedidos:[ {pedido, itens:[...]} ] }
+   Um pedido com erro nao impede os outros.                                  */
+function salvarLote(p) {
+  return jsonOut(gravar(p, p.pedidos || []));
+}
+
+function gravar(p, lista) {
+  var quem = quemGrava(p);
+  if (quem.codigo) return erroObj(quem.codigo, quem.mensagem);
+  if (!lista.length) return erroObj('DADOS', 'Nenhum pedido enviado.');
+
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(20000)) return erroObj('OCUPADO', 'Outra gravacao em andamento. Tente de novo.');
+  try {
+    // Le cada aba uma vez so: e o que mais demora no Google.
+    var pedidos = lerAba('PEDIDOS'), qtds = lerAba('PED_QTD'), equips = lerAba('EQUIP_ALOC');
+    var barris = lerAba('BARRIS'), nAntes = barris.length;
+    var vagas = {}, posicao = {}, recolhido = {}, mudou = {};
+    montarAlocacao(pedidos, qtds, [], barris).forEach(function (v) { if (v.Chave) vagas[v.Chave] = v; });
+    barris.forEach(function (b, i) { posicao[b.Chave] = i; });
+    // Barril volta a ficar livre quando a recolha do pedido e marcada como feita.
+    lerStatus().forEach(function (s) {
+      if (s.operacao === 'RECOLHA' && s.status === 'ok') recolhido[s.pedido] = true;
+    });
+
+    var ctx = { vagas: vagas, barris: barris, posicao: posicao, recolhido: recolhido, mudou: mudou,
+                quem: quem.nome, quando: Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') };
+    var resultados = lista.map(function (x) { return gravarPedido(ctx, x); });
+
+    var linhas = Object.keys(mudou).map(Number).sort(function (a, b) { return a - b; });
+    var aloc = montarAlocacao(pedidos, qtds, equips, barris);
+    if (linhas.length) {
+      escreverBarris(barris, linhas, nAntes);
+      escreverAlocacao(aloc);
+    }
+    aloc.forEach(function (a) {
+      resultados.forEach(function (r) { if (r.ok && r.pedido === a.Pedido) r.alocacao.push(a); });
+    });
+    SpreadsheetApp.flush();
+    return { ok: true, resultados: resultados, barris: barris };
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+// Confere um pedido e altera ctx.barris na memoria. Com erro, nao altera nada.
+function gravarPedido(ctx, p) {
+  var pedido = String(p.pedido || '').trim(), itens = p.itens || [];
+  function falha(codigo, msg, extra) { var o = erroObj(codigo, msg, extra); o.pedido = pedido; return o; }
+  if (!pedido || !itens.length) return falha('DADOS', 'Pedido ou itens ausentes.');
+
+  var novos = {}, usados = {}, conflitos = [], mesmoPedido = '';
+  for (var i = 0; i < itens.length; i++) {
+    var it = itens[i], chave = String(it.chave || ''), v = ctx.vagas[chave];
+    if (!v || v.Pedido !== pedido) return falha('ITEM', 'O pedido mudou. Atualize o painel e tente de novo.');
+    var num = normalizarBarril(it.barril);
+    if (num && !/^[A-Z0-9 ]{1,20}$/.test(num)) return falha('FORMATO', 'Numero invalido: ' + num);
+    if (num && usados[num]) return falha('REPETIDO', num + ' aparece duas vezes neste pedido.');
+    if (num) usados[num] = true;
+    var atual = ctx.posicao[chave] === undefined ? '' : ctx.barris[ctx.posicao[chave]].Barril;
+    if (atual !== normalizarBarril(it.antes) && atual !== num) {
+      return falha('MUDOU', 'Outra pessoa ja gravou ' + (atual || 'uma alteracao') + ' neste item. Atualize o painel.');
+    }
+    novos[chave] = { num: num, v: v };
+  }
+  ctx.barris.forEach(function (b) {
+    if (!b.Barril || novos[b.Chave] || !usados[b.Barril]) return;
+    if (b.Pedido === pedido) mesmoPedido = b.Barril;
+    else if (!ctx.recolhido[b.Pedido]) conflitos.push({ barril: b.Barril, pedido: b.Pedido });
+  });
+  if (mesmoPedido) return falha('REPETIDO', mesmoPedido + ' ja esta em outro item deste pedido.');
+  if (conflitos.length && !p.confirmar) {
+    return falha('CONFLITO', 'Barril ja informado em outro pedido em aberto.', conflitos);
+  }
+
+  Object.keys(novos).forEach(function (chave) {
+    var n = novos[chave], v = n.v, pos = ctx.posicao[chave];
+    if (pos === undefined) {
+      if (!n.num) return;
+      pos = ctx.posicao[chave] = ctx.barris.length;
+      ctx.barris.push({});
+    } else if (ctx.barris[pos].Barril === n.num) return;
+    ctx.barris[pos] = { Chave: chave, Pedido: pedido, Empresa: v.Empresa, CodProduto: v.CodProduto,
+      Produto: v.Descricao, Tamanho: v.Tamanho, Seq: String(v.Seq), Barril: n.num,
+      Quem: ctx.quem, Quando: ctx.quando };
+    ctx.mudou[pos] = true;
+  });
+  return { ok: true, pedido: pedido, alocacao: [] };
+}
+
+// Grava so as linhas alteradas; as novas vao em um bloco unico no fim.
+function escreverBarris(barris, linhas, nAntes) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var aba = ss.getSheetByName('BARRIS');
+  if (!aba) {
+    aba = ss.insertSheet('BARRIS');
+    aba.getRange(1, 1, 1, CAB_BARRIS.length).setValues([CAB_BARRIS]);
+  }
+  function valores(i) { return CAB_BARRIS.map(function (c) { return barris[i][c]; }); }
+  function por(inicio, dados) {
+    var faixa = aba.getRange(inicio + 2, 1, dados.length, CAB_BARRIS.length);
+    faixa.setNumberFormat('@');
+    faixa.setValues(dados);
+  }
+  linhas.filter(function (i) { return i < nAntes; }).forEach(function (i) { por(i, [valores(i)]); });
+  var novas = linhas.filter(function (i) { return i >= nAntes; });
+  if (novas.length) por(nAntes, novas.map(valores));
+}
