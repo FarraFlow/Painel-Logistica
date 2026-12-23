@@ -22,7 +22,6 @@
   .bar-campos input{box-sizing:border-box;height:46px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink);font-size:17px;font-weight:600;font-family:'IBM Plex Mono',monospace;padding:0 10px;}
   .bar-pre{display:flex;align-items:center;font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:700;min-width:56px;}
   .bar-campos input{flex:1;min-width:0;}
-  .bar-tam{min-width:0;}
   .bar-bf{display:flex;gap:8px;margin-bottom:8px;}
   .bar-bf button{flex:1;height:44px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;color:var(--ink);font-size:15px;font-weight:700;font-family:'IBM Plex Mono',monospace;cursor:pointer;}
   .bar-bf button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink);}
@@ -698,7 +697,7 @@
 
   // ================= BARRIS =================
   // PREFIXOS DOS BARRIS: para trocar um prefixo, mude so aqui.
-  // Beer Flow: a pessoa escolhe entre os prefixos; o codigo e PREFIXO TAMANHO/NUMERO (ex: MC 30/0138).
+  // Beer Flow: a pessoa escolhe o prefixo e digita o numero completo, com o tamanho (ex: MC 30/0138).
   const PREFIXO={ farra:'FB', brewteco:'BREW', threeMonkeys:'TM', brahma:'AMBEV' }, PREFIXOS_BF=['MC','OTTO'];
   let BF_PRE={};   // ultima escolha em cada pedido: vale para os itens ainda vazios
   let RASCUNHO={}, EDITANDO=new Set(), salvandoTudo=false, barBusca='', barFiltro='todos', barEmpresa=guardado('farraflow_bar_empresa'), barErro={}, barSalvando='';
@@ -714,23 +713,22 @@
     if(s.includes('FARRA')||s.includes('CHOPP IN')||s.includes('VINHO')) return PREFIXO.farra;
     return '';
   }
-  // Tamanho que ja entra no codigo da Beer Flow: '30/' ou '' quando nao se sabe.
-  function tamBF(a){ const t=parseInt(a.Tamanho,10); return t?t+'/':''; }
+  // Teclado numerico nao tem barra: ela entra sozinha depois dos 2 digitos do tamanho (300138 -> 30/0138).
+  function comBarra(v){ const d=String(v).replace(/\D/g,''); return d.length>2?d.slice(0,2)+'/'+d.slice(2):d; }
   function separarBarril(a){
     const num=String(a.Numero||'');
     if(ehBeerFlow(a.Empresa)){
-      const m=/^(\S+) (.*)$/.exec(num), t=tamBF(a);
+      const m=/^(\S+) (.*)$/.exec(num);
       if(!m||!PREFIXOS_BF.includes(m[1])) return {bf:true,pre:num?'':BF_PRE[a.Pedido]||'',n:num};
-      return {bf:true,pre:m[1],n:t&&m[2].startsWith(t)?m[2].slice(t.length):m[2]};
+      return {bf:true,pre:m[1],n:m[2]};
     }
     const pre=prefixoDe(a.Descricao,a.Empresa);
     return {pre,n:pre?num.replace(/^[A-Z]+ /,''):num};
   }
-  // Codigo completo. Na Beer Flow, se a pessoa digitar a barra, vale o que ela digitou.
-  function codigoBarril(a,r){
+  function codigoBarril(r){
     const n=r.n.trim();
     if(!n) return '';
-    return (r.pre?r.pre+' ':'')+(r.bf&&!n.includes('/')?tamBF(a):'')+n;
+    return (r.pre?r.pre+' ':'')+n;
   }
   function cervejaCurta(p){
     return String(p||'').replace(/^CHOPE (DE )?/i,'').replace(/\s*\d+\s*L$/i,'').trim();
@@ -801,8 +799,8 @@
         const r=RASCUNHO[b.Chave]||separarBarril(b), k=esc(b.Chave), trava=barSalvando===p.ped||barSalvando==='lote'?'disabled':'';
         const fixo=b.Numero&&!RASCUNHO[b.Chave]&&!EDITANDO.has(b.Chave);
         return `<div class="bar-item"><div class="bar-prod"><b>${esc(cervejaCurta(b.Descricao))}</b> · ${b.Tamanho==='?'?'tamanho a conferir':esc(b.Tamanho)}${b.SituacaoItem==='REVISAR'?' <span class="bar-rev">conferir item</span>':''}</div>
-          ${fixo?`<div class="bar-fixo"><span>${esc(b.Numero)}</span><button data-k="${k}" ${trava} onclick="alterarBarril(this)">Alterar</button></div>`:`${r.bf?`<div class="bar-bf" role="group" aria-label="Prefixo do barril">${PREFIXOS_BF.map(x=>`<button data-k="${k}" data-pre="${x}" ${trava} aria-pressed="${r.pre===x}" onclick="escolherPrefixo(this)">${x}</button>`).join('')}</div>`:''}<div class="bar-campos">${r.bf?(tamBF(b)?`<span class="bar-pre bar-tam">${tamBF(b)}</span>`:''):r.pre?`<span class="bar-pre">${esc(r.pre)}</span>`:''}
-          <input aria-label="Número do barril" data-k="${k}" ${trava} inputmode="${r.pre&&!r.bf||r.bf&&tamBF(b)?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.bf?(tamBF(b)?'Nº do barril':'Ex: 30/0138'):r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)">${b.Numero?`<button class="bar-cancelar" data-k="${k}" ${trava} onclick="cancelarBarril(this)">Cancelar</button>`:''}</div>${b.Numero?`<div class="bar-antes">Gravado: ${esc(b.Numero)}. Deixe vazio para tirar o barril do pedido.</div>`:''}`}</div>`;
+          ${fixo?`<div class="bar-fixo"><span>${esc(b.Numero)}</span><button data-k="${k}" ${trava} onclick="alterarBarril(this)">Alterar</button></div>`:`${r.bf?`<div class="bar-bf" role="group" aria-label="Prefixo do barril">${PREFIXOS_BF.map(x=>`<button data-k="${k}" data-pre="${x}" ${trava} aria-pressed="${r.pre===x}" onclick="escolherPrefixo(this)">${x}</button>`).join('')}</div>`:''}<div class="bar-campos">${!r.bf&&r.pre?`<span class="bar-pre">${esc(r.pre)}</span>`:''}
+          <input aria-label="Número do barril" data-k="${k}" ${trava} inputmode="${r.pre||r.bf?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.bf?'Ex: 30/0138':r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)">${b.Numero?`<button class="bar-cancelar" data-k="${k}" ${trava} onclick="cancelarBarril(this)">Cancelar</button>`:''}</div>${b.Numero?`<div class="bar-antes">Gravado: ${esc(b.Numero)}. Deixe vazio para tirar o barril do pedido.</div>`:''}`}</div>`;
       }).join('')}
       <div class="bar-erro" role="alert">${esc(barErro[p.ped]||'')}</div>
       <button class="bar-salvar" ${mexeu&&!barSalvando?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar este pedido'}</button>`;
@@ -862,6 +860,7 @@
   function editarBarril(el){
     const k=el.dataset.k, a=ALOC.find(x=>x.Chave===k); if(!a) return;
     const r=RASCUNHO[k]=RASCUNHO[k]||{...separarBarril(a),antes:a.Numero};
+    if(r.bf){ const v=comBarra(el.value); if(v!==el.value) el.value=v; }
     r.n=el.value;
     const b=document.querySelector(`[id="bar-${a.Pedido}"] .bar-salvar`); if(b) b.disabled=!!barSalvando; atualizarTudo();
   }
@@ -892,7 +891,7 @@
   function itensRascunho(ped){
     return ALOC.filter(a=>a.Pedido===ped&&RASCUNHO[a.Chave]).map(a=>{
       const r=RASCUNHO[a.Chave];
-      return {chave:a.Chave,antes:r.antes,barril:codigoBarril(a,r)};
+      return {chave:a.Chave,antes:r.antes,barril:codigoBarril(r)};
     });
   }
   function numerosOk(ped,itens){
@@ -901,7 +900,7 @@
       const r=RASCUNHO[i.chave]; if(!i.barril) return false;
       if(!r.bf){ msg='Use só números depois do prefixo: '; return r.pre&&!/^\d+$/.test(r.n.trim()); }
       if(!r.pre){ msg='Escolha '+PREFIXOS_BF.join(' ou ')+' para o barril '; return true; }
-      msg='O número deve ficar como MC 30/0138. Confira: '; return !/^\S+ \d+\/\d+$/.test(i.barril);
+      msg='O número deve ficar como MC 30/0138. Confira: '; return !/^\S+ \d{2}\/\d+$/.test(i.barril);
     });
     if(ruim){ barErro[ped]=msg+ruim.barril; redesenharBarris(ped); }
     return !ruim;
