@@ -1,41 +1,56 @@
 Attribute VB_Name = "EnviarAlocacao"
 '==============================================================================
-' ENVIAR ALOCACAO  -  modulo independente (nao altera o PublicarPainel)
+' ENVIAR ALOCACAO  -  modulo independente
 '------------------------------------------------------------------------------
-' Envia ao Google os pedidos e os equipamentos ja alocados, SEM publicar as
-' rotas. Le: Pedidos Farra, Pedidos BF, Entregas Farra, Entregas BF,
-'      Chopeiras, Extratoras, Cilindros. Nao grava nada na planilha.
+' Abre a mesma tela de dias do Publicar Painel e envia a aba Barris do painel
+' os pedidos com entrega nos dias marcados, com os equipamentos ja alocados.
+' Vao tambem os pedidos sem chopeira, extratora ou cilindro.
 '
-' COMO USAR
-'   1) URL_ALOCACAO ja aponta para o Apps Script de TESTE.
-'   2) Alt+F8 -> EnviarAlocacaoPainel -> Executar (ou associe a um botao).
+'  - Nao publica rotas e nao grava nada na planilha.
+'  - Os dias nao marcados continuam no painel como estavam.
+'  - Numeros de barril ja informados no painel nao sao apagados.
+'  - Se um pedido mudou de dia, envie os dois dias.
 '
-' Os numeros de barril informados no painel nao sao apagados por este envio.
+' COMO USAR: Alt+F8 -> EnviarAlocacaoPainel (ou associe a um botao).
+'
+' DEPENDENCIAS (ja existem na planilha): frmRotasDiarias, gRotasSelecionadas
+' e gRotasConfirmado.
 '==============================================================================
 Option Explicit
 
+' Apps Script que recebe as alocacoes (hoje: ambiente de TESTE).
 Private Const URL_ALOCACAO As String = "https://script.google.com/macros/s/AKfycbykOwakp2ZMRKsj4q6UzYnLj0wLaZeDZay7y43FqxlxoMW5yiPc47nwun7rfO0tzESE/exec"
 
 Private mSb As String
 
 Public Sub EnviarAlocacaoPainel()
+    Dim dias As Object, pedidos As Object
     Dim jPed As String, jQtd As String, jEq As String
-    Dim nPed As Long, nEq As Long, resp As String
-    Dim pedidos As Object
+    Dim nEq As Long, resp As String, txtDias As String
 
-    If Left$(URL_ALOCACAO, 8) <> "https://" Then
-        MsgBox "Cole a URL do Apps Script de teste em URL_ALOCACAO.", vbExclamation, "Enviar alocacao"
-        Exit Sub
-    End If
     On Error GoTo Falha
-    Set pedidos = CreateObject("Scripting.Dictionary")
 
+    ' --- 1) Escolha dos dias ---
+    gRotasConfirmado = False
+    frmRotasDiarias.Caption = "Enviar pedidos para a aba Barris"
+    frmRotasDiarias.Show
+    Dim confirmado As Boolean: confirmado = gRotasConfirmado
+    Unload frmRotasDiarias
+    If Not confirmado Then Exit Sub
+    Set dias = DiasMarcados()
+    If dias.Count = 0 Then Exit Sub
+    txtDias = Join(dias.Keys, ", ")
+
+    ' --- 2) Leitura ---
+    Set pedidos = CreateObject("Scripting.Dictionary")
     mSb = LinhaJson(Array("Empresa", "Pedido", "Cliente", "Entrega", "Recolha", "Status", _
                           "CodProduto", "Produto", "Grupo", "Qtde", "Unidade"))
-    nPed = LerPedidos("Pedidos Farra", pedidos) + LerPedidos("Pedidos BF", pedidos)
+    LerPedidos "Pedidos Farra", dias, pedidos
+    LerPedidos "Pedidos BF", dias, pedidos
     jPed = "[" & mSb & "]"
-    If nPed = 0 Then
-        MsgBox "Nenhum pedido encontrado. Nada foi enviado.", vbExclamation, "Enviar alocacao"
+    If pedidos.Count = 0 Then
+        MsgBox "Nenhum pedido com entrega em: " & txtDias & "." & vbCrLf & _
+               "Nada foi enviado.", vbExclamation, "Enviar alocacao"
         Exit Sub
     End If
 
@@ -50,35 +65,58 @@ Public Sub EnviarAlocacaoPainel()
     nEq = nEq + LerAlocados("Cilindros", 3, "CILINDRO", 4, 6, 0, 1, pedidos)
     jEq = "[" & mSb & "]"
 
-    resp = Enviar("{""PEDIDOS"":" & jPed & ",""PED_QTD"":" & jQtd & ",""EQUIP_ALOC"":" & jEq & "}")
+    ' --- 3) Envio ---
+    Application.StatusBar = "Enviando pedidos ao painel..."
+    resp = Enviar("{""acao"":""enviar_dias"",""DIAS"":" & LinhaJson(dias.Keys) & _
+                  ",""PEDIDOS"":" & jPed & ",""PED_QTD"":" & jQtd & ",""EQUIP_ALOC"":" & jEq & "}")
+    Application.StatusBar = False
+
     If InStr(resp, """ok"":true") > 0 Then
-        MsgBox "Alocacao enviada." & vbCrLf & vbCrLf & _
+        MsgBox "Pedidos enviados ao painel." & vbCrLf & vbCrLf & _
+               "Dias: " & txtDias & vbCrLf & _
                "Pedidos: " & pedidos.Count & vbCrLf & _
                "Equipamentos alocados: " & nEq, vbInformation, "Enviar alocacao"
+    ElseIf InStr(resp, "acao desconhecida") > 0 Then
+        MsgBox "O Apps Script esta em uma versao antiga. Atualize Codigo.gs e Barris.gs " & _
+               "e implante uma nova versao.", vbExclamation, "Enviar alocacao"
     Else
         MsgBox "O envio falhou. Resposta do Google:" & vbCrLf & Left$(resp, 300), vbExclamation, "Enviar alocacao"
     End If
     Exit Sub
 Falha:
+    Application.StatusBar = False
     MsgBox "Erro ao enviar: " & Err.Description, vbExclamation, "Enviar alocacao"
 End Sub
 
+' "seg", "ter", ... "sab" (com ou sem acento) -> SEG..DOM
+Private Function DiasMarcados() As Object
+    Dim d As Object, i As Long, k As String
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(gRotasSelecionadas) To UBound(gRotasSelecionadas)
+        k = UCase$(Trim$(gRotasSelecionadas(i)))
+        If Left$(k, 1) = "S" And Right$(k, 1) = "B" Then k = "SAB"
+        If k <> "" Then d(k) = True
+    Next i
+    Set DiasMarcados = d
+End Function
+
 ' Pedidos Farra / Pedidos BF: cabecalho na linha 4, uma linha por item.
-Private Function LerPedidos(ByVal nome As String, ByVal pedidos As Object) As Long
+' So entram pedidos com Prev. Entrega em um dos dias marcados.
+Private Function LerPedidos(ByVal nome As String, ByVal dias As Object, ByVal pedidos As Object) As Long
     Dim ws As Worksheet, r As Long, ult As Long, n As Long, ped As String
     Dim cEmp As Long, cPed As Long, cCli As Long, cEnt As Long, cRet As Long, cSta As Long
     Dim cCod As Long, cPro As Long, cGru As Long, cQtd As Long, cUni As Long
     Set ws = ThisWorkbook.Worksheets(nome)
-    cEmp = Col(ws, 4, "Empresa"): cPed = Col(ws, 4, "N? Pedido")
-    cCli = Col(ws, 4, "Cliente (Nome Fantasia*"): cEnt = Col(ws, 4, "Prev. Entrega")
-    cRet = Col(ws, 4, "Prev. Retorno"): cSta = Col(ws, 4, "Status")
-    cCod = Col(ws, 4, "C?d. Produto"): cPro = Col(ws, 4, "Produto")
-    cGru = Col(ws, 4, "Grupo de Produto"): cQtd = Col(ws, 4, "Qtde.")
-    cUni = Col(ws, 4, "Unidade")
+    cEmp = AchaColuna(ws, 4, "Empresa"): cPed = AchaColuna(ws, 4, "N? Pedido")
+    cCli = AchaColuna(ws, 4, "Cliente (Nome Fantasia*"): cEnt = AchaColuna(ws, 4, "Prev. Entrega")
+    cRet = AchaColuna(ws, 4, "Prev. Retorno"): cSta = AchaColuna(ws, 4, "Status")
+    cCod = AchaColuna(ws, 4, "C?d. Produto"): cPro = AchaColuna(ws, 4, "Produto")
+    cGru = AchaColuna(ws, 4, "Grupo de Produto"): cQtd = AchaColuna(ws, 4, "Qtde.")
+    cUni = AchaColuna(ws, 4, "Unidade")
     ult = ws.Cells(ws.Rows.Count, cPed).End(xlUp).Row
     For r = 5 To ult
         ped = Texto(ws.Cells(r, cPed).Value)
-        If ped <> "" And ped <> "0" Then
+        If ped <> "" And ped <> "0" And dias.Exists(DiaDe(ws.Cells(r, cEnt).Value)) Then
             pedidos(ped) = True
             mSb = mSb & "," & LinhaJson(Array(Texto(ws.Cells(r, cEmp).Value), ped, _
                 Texto(ws.Cells(r, cCli).Value), DataIso(ws.Cells(r, cEnt).Value), _
@@ -96,7 +134,7 @@ End Function
 Private Sub LerQuantidades(ByVal nome As String, ByVal pedidos As Object)
     Dim ws As Worksheet, r As Long, ult As Long, cPed As Long, ped As String
     Set ws = ThisWorkbook.Worksheets(nome)
-    cPed = Col(ws, 2, "N? Pedido")
+    cPed = AchaColuna(ws, 2, "N? Pedido")
     ult = ws.Cells(ws.Rows.Count, cPed).End(xlUp).Row
     For r = 3 To ult
         ped = Texto(ws.Cells(r, cPed).Value)
@@ -129,10 +167,10 @@ Private Function LerAlocados(ByVal nome As String, ByVal primeira As Long, ByVal
 End Function
 
 ' Acha a coluna pelo cabecalho. "?" cobre letras com acento.
-Private Function Col(ByVal ws As Worksheet, ByVal linha As Long, ByVal padrao As String) As Long
+Private Function AchaColuna(ByVal ws As Worksheet, ByVal linha As Long, ByVal padrao As String) As Long
     Dim c As Long
     For c = 1 To ws.Cells(linha, ws.Columns.Count).End(xlToLeft).Column
-        If Texto(ws.Cells(linha, c).Value) Like padrao Then Col = c: Exit Function
+        If Texto(ws.Cells(linha, c).Value) Like padrao Then AchaColuna = c: Exit Function
     Next c
     Err.Raise vbObjectError + 1, , "Coluna '" & padrao & "' nao encontrada em " & ws.Name
 End Function
@@ -164,6 +202,12 @@ Private Function DataIso(ByVal v As Variant) As String
     End If
 End Function
 
+' Data -> SEG..DOM. Vazio quando nao ha data.
+Private Function DiaDe(ByVal v As Variant) As String
+    If DataIso(v) = "" Then Exit Function
+    DiaDe = Mid$("SEGTERQUAQUISEXSABDOM", (Weekday(CDate(v), vbMonday) - 1) * 3 + 1, 3)
+End Function
+
 Private Function LinhaJson(ByVal campos As Variant) As String
     Dim i As Long, s As String
     For i = LBound(campos) To UBound(campos)
@@ -192,7 +236,7 @@ Private Function Enviar(ByVal json As String) As String
     corpo = st.Read
     st.Close
     Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
-    http.SetTimeouts 60000, 60000, 60000, 120000
+    http.SetTimeouts 10000, 10000, 30000, 60000
     http.Open "POST", URL_ALOCACAO, False
     http.SetRequestHeader "Content-Type", "application/json; charset=utf-8"
     http.Send corpo
