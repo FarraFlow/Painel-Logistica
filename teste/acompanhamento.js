@@ -29,12 +29,13 @@ const AC = (() => {
   .ac .pq{font-size:12.5px;color:#5F564A;margin-top:2px}.ac h2{font-family:'Bricolage Grotesque',sans-serif;font-size:19px;margin:0 0 8px}
   .ac .tx{white-space:pre-wrap;background:var(--card);border-radius:10px;padding:11px;overflow-wrap:anywhere}.ac .lg{border-top:1px solid var(--line-strong);padding:8px 0}
   .acq{position:fixed;inset:0;z-index:45;background:var(--paper);display:flex;flex-direction:column}.acq .qt{padding:12px 16px 10px;border-bottom:1px solid var(--line-strong);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.acq .qt h2{margin:0;flex:1 1 260px}
-  .acq .qs{flex:1;min-height:0;display:flex;gap:12px;overflow-x:auto;padding:12px 16px;overscroll-behavior:contain;scroll-snap-type:x proximity}.acq .co{flex:0 0 270px;display:flex;flex-direction:column;background:var(--paper-2);border-radius:14px;min-height:0;scroll-snap-align:start;scroll-margin-left:16px;border:2px solid transparent}.acq .co.or{background:#FBF0DC;border-color:#E7C58D}.acq .co.sobre{border-color:var(--amber)}
+  .acq .qs{flex:1;min-height:0;display:flex;gap:12px;overflow-x:auto;padding:12px 16px;overscroll-behavior:contain;scroll-snap-type:x proximity}.acq .co{flex:1 0 212px;max-width:340px;display:flex;flex-direction:column;background:var(--paper-2);border-radius:14px;min-height:0;scroll-snap-align:start;scroll-margin-left:16px;border:2px solid transparent}.acq .co.or{background:#FBF0DC;border-color:#E7C58D}.acq .co.sobre{border-color:var(--amber)}
   .acq .ch{padding:10px 12px;display:flex;gap:9px;align-items:center;border-bottom:1px solid var(--line-strong)}.acq .ch>b{width:32px;height:32px;border-radius:9px;background:var(--ink);color:var(--paper);display:grid;place-items:center;flex:none}.acq .cl{flex:1;overflow-y:auto;padding:9px;display:flex;flex-direction:column;gap:7px;overscroll-behavior:contain}
   .acq .ca{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:8px 10px;font-size:13px}.acq .ca[draggable=true]{cursor:grab}.acq .ca.mv{background:#FFF3DC;border-color:var(--amber);border-left-color:var(--c)}.acq .ca.dr{opacity:.4}.acq .ca>b{display:block;font-size:14px;line-height:1.25;overflow-wrap:anywhere}.acq .ca .op{font-size:10.5px}
   .acq .pf{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}.acq .pf .s{flex:1 1 100%}.acq .pf .bt{padding:0 10px}.acq .qf{border-top:1px solid var(--line-strong);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--card)}.acq .qf .al{margin:0;flex:1 1 100%;max-height:18vh;overflow:auto}.acq .li2{border-top:1px solid var(--line-strong);padding:8px 12px;font-size:12.5px}
-  @media(max-width:700px){.acq .co{flex-basis:80vw}}
+  @media(max-width:700px){.acq .co{flex:0 0 80vw}}
   @media(max-width:600px){.ac .li .di{flex:1 1 100%;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:7px}.ac .di .bt{width:auto;padding:0 10px}.ac .di .tg{margin-right:auto}}
+  .acq .ca.fe{background:#F6F1E8}.acq .ca.fe>b{font-weight:600;color:#5F564A}
   .acq .ca.ex{border:1px dashed #A89A82;background:none;padding:6px 10px}.acq .sd{display:flex;gap:8px;align-items:center;min-height:32px;margin-bottom:5px;font-size:12.5px;cursor:pointer}.acq .sd input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--amber-deep)}
   .ac .cd{display:inline-block;margin-top:4px;white-space:normal}
   .acq .ca .tg{display:inline-block;margin-top:3px}
@@ -80,6 +81,7 @@ const AC = (() => {
   }
 
   // ---------- Efeito da mudanca nos horarios ----------
+  const CSS_ESC = (t) => window.CSS.escape(t);
   const passaSede = () => Object.keys(ed.sede).filter((n) => ed.sede[n] && ed.listas[n].some((id) => ed.ids.includes(id)));   // quem descarrega antes de socorrer
   function pedirSim(listas) {
     clearTimeout(simT); const n = ++simN; sim = { espera: true };
@@ -141,13 +143,18 @@ const AC = (() => {
     const ru = risco(p, eta);
     return `<div class="ca ${cls || ''}" style="--c:${COR[opClass(p.op)]}" ${arrasta ? `draggable="true" data-drag="${esc(p.id)}"` : ''}><b>${esc(titulo(p))}</b><div style="margin:3px 0">${op(p)} <span class="s">${zero(p.local) ? '' : esc(p.local)}</span></div><div class="s">${eta ? `Chega <b class="mo">${esc(eta)}</b>` : ''}${zero(p.evento) ? '' : `${eta ? ', ' : ''}evento <b class="mo">${esc(p.evento)}</b>`}${ru ? ' <span class="tg ru">Menos de 1h</span>' : ''}${eta ? ' ' + cedo(p, eta) : ''}</div>${extra || ''}</div>`;
   }
+  const feita = (p, antes) => `<div class="ca fe" style="--c:${COR[opClass(p.op)]}" data-antes="${antes}"><b>${esc(titulo(p))}</b><div style="margin:3px 0">${op(p)} <span class="s">${zero(p.local) ? '' : esc(p.local)}</span></div>${p.res.r === 'sede' ? '<span class="tg">Sede</span>' : `<span class="tg ${p.res.r === 'ok' ? 'ok' : 'no'}">${p.res.r === 'ok' ? 'Concluída' : p.res.adiada ? 'Adiada' : 'Não feita'} ${esc((p.res.quando || '').slice(11))}</span>`}</div>`;
   function quadro() {
     const r = rota(ed.rota), outros = dia().rotas.filter((o) => ed.listas[o.rota]), vis = outros.filter((o) => !ed.oculta[o.rota]), f = faltam(), adia = ed.ids.filter((id) => ed.dest[id] === '');
     const origem = f.map((id) => ficha(achar(id).p, '', `<div class="pf"><span class="s">Passar para</span>${outros.map((o) => `<button class="bt" data-ac="qpara" data-i="${esc(id)}" data-r="${esc(o.rota)}" aria-label="Passar para a Rota ${esc(o.rota)}">${esc(o.rota)}</button>`).join('')}<button class="bt" data-ac="qpara" data-i="${esc(id)}" data-r="">Outro dia</button></div>`, '', true)).join('');
     const coluna = (o) => {
       const l = ed.listas[o.rota], mudou = l.some((id) => ed.ids.includes(id)), v = mudou && sim && sim[o.rota], fez = o.paradas.filter((p) => p.res).length;
+      // Mesma ordem que sera salva: as ja informadas ficam no lugar e as pendentes ocupam as outras posicoes.
+      const seq = []; let kp = 0; o.paradas.forEach((p) => { if (p.res) seq.push({ p, antes: kp }); else if (kp < l.length) seq.push({ id: l[kp], k: kp++ }); }); while (kp < l.length) seq.push({ id: l[kp], k: kp++ });
+      const pendente = (id, k) => { const p = achar(id).p, mv = ed.ids.includes(id), eta = v ? v.prev[id] : mudou ? '' : p.prev, i = `data-i="${esc(id)}"`; const ex = v && v.extras && v.extras.length && v.ids.indexOf(id) === v.ids.indexOf(v.extras[v.extras.length - 1].id) + 1 ? v.extras.map((x) => `<div class="ca ex"><b>${x.op === 'BUSCAR CARGA' ? 'Buscar a carga da Rota ' + esc(ed.rota) : 'Sede: descarregar'}</b><div class="s">Chega <b class="mo">${esc(v.prev[x.id])}</b></div></div>`).join('') : ''; return `${ex}<div data-pos="${k}">${ficha(p, eta, mv ? `<div class="pf">${btn('i', 'qsobe', '', `${i} aria-label="Subir" ${k ? '' : 'disabled'}`).replace('</button>', ic('sobe') + '</button>')}${btn('i', 'qdesce', '', `${i} aria-label="Descer" ${k < l.length - 1 ? '' : 'disabled'}`).replace('</button>', ic('desce') + '</button>')}<button class="bt" data-ac="qvolta" ${i}>${ic('volta')}Devolver</button></div>` : '', mv ? 'mv' : '', mv)}</div>`; };
+      const cartoes = seq.map((x) => x.p ? feita(x.p, x.antes) : pendente(x.id, x.k)).join('');
       return `<section class="co" data-col="${esc(o.rota)}"><div class="ch"><b>${esc(o.rota)}</b><div style="min-width:0"><div>${equipe(o)}</div><div class="s">${o.termino ? 'Encerrada às ' + esc(o.termino) : o.inicio ? 'Início ' + esc(o.inicio) : 'Início não informado'}. ${fez} feitas, ${l.length} pendentes</div></div></div>
-        <div class="cl" data-sc="c${esc(o.rota)}">${l.map((id, k) => { const p = achar(id).p, mv = ed.ids.includes(id), eta = v ? v.prev[id] : mudou ? '' : p.prev, i = `data-i="${esc(id)}"`; const ex = v && v.extras && v.extras.length && v.ids.indexOf(id) === v.ids.indexOf(v.extras[v.extras.length - 1].id) + 1 ? v.extras.map((x) => `<div class="ca ex"><b>${x.op === 'BUSCAR CARGA' ? 'Buscar a carga da Rota ' + esc(ed.rota) : 'Sede: descarregar'}</b><div class="s">Chega <b class="mo">${esc(v.prev[x.id])}</b></div></div>`).join('') : ''; return `${ex}<div data-pos="${k}">${ficha(p, eta, mv ? `<div class="pf">${btn('i', 'qsobe', '', `${i} aria-label="Subir" ${k ? '' : 'disabled'}`).replace('</button>', ic('sobe') + '</button>')}${btn('i', 'qdesce', '', `${i} aria-label="Descer" ${k < l.length - 1 ? '' : 'disabled'}`).replace('</button>', ic('desce') + '</button>')}<button class="bt" data-ac="qvolta" ${i}>${ic('volta')}Devolver</button></div>` : '', mv ? 'mv' : '', mv)}</div>`; }).join('') || '<div class="s" style="padding:14px 6px;text-align:center">Sem paradas pendentes. Rota livre.</div>'}</div>
+        <div class="cl" data-sc="c${esc(o.rota)}">${cartoes || '<div class="s" style="padding:14px 6px;text-align:center">Rota sem paradas.</div>'}</div>
         ${mudou ? `<div class="li2">${D.sedeFica ? `<label class="sd"><input type="checkbox" data-ac="qsede" data-r="${esc(o.rota)}" ${ed.sede[o.rota] ? 'checked' : ''}> Passar na sede antes para descarregar</label>` : ''}${esc(efeito(o, l))}</div>` : `<div class="li2 s">${o.fim ? 'Volta à sede por volta de ' + esc(o.fim) : 'Sem mudança'}</div>`}</section>`;
     };
     return `<div class="acq" role="dialog" aria-modal="true" aria-label="Redistribuir a Rota ${esc(r.rota)}"><div class="qt"><h2>Redistribuir a Rota ${esc(r.rota)}</h2><div class="fx"><span class="s">Comparar com</span><div class="tb">${outros.map((o) => `<button data-ac="qver" data-r="${esc(o.rota)}" aria-pressed="${!ed.oculta[o.rota]}" style="${ed.oculta[o.rota] ? 'opacity:.45' : 'background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)'}">Rota ${esc(o.rota)}</button>`).join('')}</div></div></div>
@@ -183,7 +190,7 @@ const AC = (() => {
     const h = min(r.termino) - min(r.inicio), dur = r.termino ? `, total ${Math.floor(h / 60)}h${String(h % 60).padStart(2, '0')}` : '';
     return `<section class="ro"><div class="rh"><button class="rn" data-ac="abre" ${d} aria-expanded="${!!aberta}" aria-label="Recolher ou expandir a Rota ${esc(r.rota)}"><b>${esc(r.rota)}</b><span>${aberta ? '▾' : '▸'}</span></button>
       <div style="flex:1 1 200px"><b style="font-size:16px">${equipe(r)}</b><div class="s">${r.quebrou ? 'Carro quebrado. ' : ''}${r.inicio ? 'Início ' + esc(r.inicio) + '. ' : 'Início não informado. '}${n} de ${uteis.length} informadas. ${r.termino ? 'Término ' + esc(r.termino) + dur + '.' : n < uteis.length && r.fim ? 'Volta à sede por volta de ' + esc(r.fim) + '.' : ''}</div></div>
-      ${livre ? `<div class="tb">${uteis.some((p) => !p.res || (p.res.r === 'nao' && !p.res.adiada)) ? tbt('ordem', 'Reordenar', d) : ''}${pend(r).some((p) => !p.sede) ? tbt('quebra', 'Carro quebrou', d) : ''}${tbt('hora', 'Início e término', d)}${tbt('acesso', 'Enviar acesso', d)}</div>` : ''}${doOutro ? `<span class="tg no">${esc(res.quem)} está alterando</span>` : ''}</div>
+      ${livre ? `<div class="tb">${tbt('acesso', 'Enviar Rota', d)}${tbt('hora', 'Início e Término', d)}${uteis.some((p) => !p.res || (p.res.r === 'nao' && !p.res.adiada)) ? tbt('ordem', 'Reordenar', d) : ''}${pend(r).some((p) => !p.sede) ? tbt('quebra', 'Carro quebrou', d) : ''}</div>` : ''}${doOutro ? `<span class="tg no">${esc(res.quem)} está alterando</span>` : ''}</div>
       ${meu && ident ? formIdent() : ''}${msgs.length && msgR === r.rota ? mensagens() : ''}${ed && ed.rota === r.rota && ed.tipo === 'hora' ? formHora() : ''}
       ${aberta ? ps.map((p, i) => linha(r, p, i + 1, ordena ? ed.lista.indexOf(p.id) : 0, ordena ? ed.lista.length : 0)).join('') : ''}
       ${ordena ? `<div class="cx" style="margin:0;border-radius:0"><div>${esc(efeito(r, ed.lista))}</div>${alerta({ [r.rota]: ed.lista })}${falhaTxt()}${acoes('sOrdem', ed.lista.join() === pend(r).map((p) => p.id).join())}</div>` : ''}</section>`;
@@ -295,7 +302,7 @@ const AC = (() => {
     if (a === 'volta') { ed.voltar.push(i); ed.lista.push(i); pedirSim({ [ed.rota]: ed.lista }); }
     if (a === 'sOrdem') { const m = ed.rota; return gravar({ acao: 'ac_ordem', rota: m, ordem: ed.lista, voltar: ed.voltar }, () => { msgR = m; msgs = [recado(m)]; }); }
     if (a[0] === 'q' && ed && ed.tipo === 'quebra') {
-      if (a === 'qver') ed.oculta[n] = !ed.oculta[n]; if (a === 'qpara') { mover(i, n); delete ed.oculta[n]; } if (a === 'qvolta') mover(i, null);
+      if (a === 'qver') ed.oculta[n] = !ed.oculta[n]; if (a === 'qpara') { mover(i, n); delete ed.oculta[n]; pintar(); const c = n && document.querySelector(`.acq [data-drag="${CSS_ESC(i)}"]`); if (c) { const l = c.closest('.cl'); l.scrollTop += c.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom + 12; } return; } if (a === 'qvolta') mover(i, null);
       if (a === 'qsede') { ed.sede[n] = !ed.sede[n]; sim = null; simQuebra(); }
       if (a === 'qsobe' || a === 'qdesce') { const d = ed.dest[i]; mover(i, d, ed.listas[d].indexOf(i) + (a === 'qsobe' ? -1 : 1)); } return pintar();
     }
@@ -320,8 +327,9 @@ const AC = (() => {
   document.addEventListener('dragover', (e) => { const c = puxando && e.target.closest('[data-col]'); document.querySelectorAll('.co.sobre').forEach((x) => { if (x !== c) x.classList.remove('sobre'); }); if (c) { e.preventDefault(); c.classList.add('sobre'); } });
   document.addEventListener('drop', (e) => {
     const c = puxando && e.target.closest('[data-col]'); if (!c || !ed || ed.tipo !== 'quebra') return; e.preventDefault(); const n = c.dataset.col, id = puxando; puxando = ''; if (n === '*') { mover(id, null); return pintar(); }
-    const h = e.target.closest('[data-pos]'), resto = ed.listas[n].filter((x) => x !== id); let k = resto.length;
+    const f = e.target.closest('[data-antes]'), h = e.target.closest('[data-pos]'), resto = ed.listas[n].filter((x) => x !== id); let k = resto.length;
     if (h) { const b = h.getBoundingClientRect(), alvo = ed.listas[n][+h.dataset.pos]; if (alvo === id) return pintar(); k = resto.indexOf(alvo) + (e.clientY > b.top + b.height / 2 ? 1 : 0); }
+    if (f) { const alvo = ed.listas[n][+f.dataset.antes]; if (alvo === id) return pintar(); if (alvo) k = resto.indexOf(alvo); }
     mover(id, n, k); pintar();
   });
   document.addEventListener('dragend', () => { puxando = ''; document.querySelectorAll('.dr,.sobre').forEach((x) => x.classList.remove('dr', 'sobre')); });
