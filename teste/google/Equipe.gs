@@ -25,10 +25,11 @@
  * Propriedades do script (Configuracoes do projeto > Propriedades do script):
  *   PINS            ja existe no projeto: "Ana=4821; Beto=7310"
  *   PLANTONISTAS    opcional: "Ana; Beto". So eles marcam "ciente".
- *   ROUTES_API_KEY  opcional: chave da Google Routes API. Sem ela, a previsao
- *                   usa os horarios previos da planilha.
- *   LIMITE_PRO      opcional: consultas com transito por mes (padrao 1500)
- *   LIMITE_BASICO   opcional: consultas sem transito por mes (padrao 1500)
+ *   LIMITE_TRANSITO opcional: consultas de transito por mes (padrao 1500)
+ *
+ * TRANSITO: usa o mesmo servico /simular que a planilha do Excel chama. Nao
+ * precisa de chave aqui, e nada muda no servico nem na planilha. Se ele falhar
+ * ou o limite for atingido, a previsao usa os horarios previos da planilha.
  **********************************************************************/
 
 // true = ambiente de teste: o link da equipe nao vence e a previsao trata
@@ -38,6 +39,8 @@ var EQ_TESTE = true;
 var EQ_DIAS_FOTOS = 60;
 var EQ_SEDE = 'RUA MAXWELL, 418 - ANDARAÍ, RIO DE JANEIRO';
 var EQ_PASTA = 'Fotos Painel Farra Flow' + (EQ_TESTE ? ' (teste)' : '');
+// Servico de simulacao de rota (Cloud Run). So consulta; cada trecho gasta uma consulta do Google.
+var EQ_SIMULAR = 'https://roteirizacao-api-farra-325538840848.us-central1.run.app/simular';
 var EQ_DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
 var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 45, RECOLHA: 30, RECARREGAR: 30, DESCARREGAR: 30,
                       CARREGAR: 30, DESCARGA: 30, 'BUSCAR CARGA': 30 };
@@ -59,8 +62,9 @@ var EQ_ABAS = {
 // ---------------------------------------------------------------------------
 function tratarEquipe(p) {
   var acao = String(p.acao);
+  EQ_FILA = [];
   if (acao === 'equipe_ler') return equipeLer(p);
-  if (acao === 'equipe_baixa') return comTrava(function () { return equipeBaixa(p); });
+  if (acao === 'equipe_baixa') return eqConcluir(comTrava(function () { return equipeBaixa(p); }));
 
   var quem = quemPainel(p);
   if (quem.codigo) return erroObj(quem.codigo, quem.mensagem);
@@ -72,7 +76,17 @@ function tratarEquipe(p) {
                ac_adiar: acAdiar, ac_fechar: acFechar, ac_reabrir: acReabrir, ac_hora: acHora,
                ac_ciente: acCiente, ac_acesso: acAcesso };
   if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
-  return comTrava(function () { return mapa[acao](p); });
+  return eqConcluir(comTrava(function () { return mapa[acao](p); }));
+}
+
+// Depois de gravar e soltar a trava: consulta o transito das rotas alteradas e
+// monta a resposta. Assim ninguem espera a consulta de outra pessoa.
+var EQ_FILA = [];
+function eqConcluir(o) {
+  if (!o || !o.ok) return o;
+  EQ_FILA.forEach(function (x) { eqCalcularPrevisao(x.dia, x.rota); });
+  EQ_FILA = [];
+  return o.montar ? eqMontarResposta(o.extra) : o;
 }
 
 function comTrava(fn) {
@@ -319,7 +333,8 @@ function eqRotasAjustadas(ctx, ac) {
   return out;
 }
 
-function eqResposta(extra) {                            // depois de cada alteracao, o painel recebe tudo atualizado
+function eqResposta(extra) { return { ok: true, montar: true, extra: extra }; }
+function eqMontarResposta(extra) {                      // depois de cada alteracao, o painel recebe tudo atualizado
   SpreadsheetApp.flush();
   var ctx = eqContexto(), ac = eqAcompanhamento(ctx);
   var o = { ok: true, acomp: ac, rotas: eqRotasAjustadas(ctx, ac), status: lerStatus() };
@@ -469,7 +484,7 @@ function instalarEquipe() {
   eqPastaFotos();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'limparFotosAntigas') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('limparFotosAntigas').timeBased().everyDays(1).atHour(4).create();
-  UrlFetchApp.getRequest('https://routes.googleapis.com');   // pede a permissao de acesso externo ja na instalacao
+  UrlFetchApp.getRequest(EQ_SIMULAR);   // pede a permissao de acesso externo ja na instalacao
   Logger.log('Pronto. Pasta de fotos: ' + EQ_PASTA);
 }
 
@@ -718,12 +733,17 @@ function eqAplicarPrevisao(ctx, data, r) {
   r.fim = pend.length && v.fim ? eqHm(eqMin(v.fim) + atraso) : ''; r.fonte = v.fonte;
 }
 
-function eqRecalcular(dia, rota) {                      // guarda a previsao; falha aqui nunca derruba a baixa
+function eqRecalcular(dia, rota) {                      // so anota; o calculo roda em eqConcluir
+  rota = String(rota);
+  if (!EQ_FILA.some(function (x) { return x.dia === dia && x.rota === rota; })) EQ_FILA.push({ dia: dia, rota: rota });
+}
+function eqCalcularPrevisao(dia, rota) {                // falha aqui nunca derruba a baixa
   try {
     SpreadsheetApp.flush();
     var ctx = eqContexto(), d = eqMontarDia(ctx, dia), r = eqAcharRota(d, rota); if (!r) return;
     var chave = d.data + '|' + r.rota;
-    eqGravar('PREVISOES', 'Chave', chave, { Chave: chave, Previsao: JSON.stringify(eqPrever(ctx, d.data, r, eqPendentes(r), true)), Quando: eqAgora() });
+    var v = eqPrever(ctx, d.data, r, eqPendentes(r), true);
+    comTrava(function () { eqGravar('PREVISOES', 'Chave', chave, { Chave: chave, Previsao: JSON.stringify(v), Quando: eqAgora() }); return { ok: true }; });
   } catch (e) { Logger.log('Previsao: ' + e); }
 }
 
@@ -739,37 +759,45 @@ function acSimular(p) {
   return { ok: true, previsoes: out };
 }
 
-// Tempo de cada trecho, em minutos. Uma consulta por lista de paradas; trechos
-// repetidos em ate 20 minutos saem do cache e nao gastam consulta.
+// Tempo de cada trecho, em minutos, na ordem dada. Para gastar pouco:
+//  - o primeiro trecho (ate a proxima parada) vale por 20 minutos;
+//  - os demais valem por ate 6 horas e sao renovados quando chega a vez deles;
+//  - so os trechos que faltam sao consultados.
+// Devolve null quando nao da para calcular: a previsao cai para a planilha.
 function eqTrechos(ends) {
-  var cache = CacheService.getScriptCache(), chaves = [], min = [], falta = false;
-  for (var i = 0; i < ends.length - 1; i++) {
-    chaves.push('t' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, ends[i] + '>' + ends[i + 1], Utilities.Charset.UTF_8)));
+  var cache = CacheService.getScriptCache(), chaves = [], min = [], agora = Date.now(), n = ends.length - 1, faltam = 0;
+  for (var i = 0; i < n; i++) {
+    chaves.push('s' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, ends[i] + '>' + ends[i + 1], Utilities.Charset.UTF_8)));
     if (ends[i] === ends[i + 1]) { min.push(3); continue; }
-    var c = cache.get(chaves[i]); if (c == null) falta = true; min.push(c == null ? null : Number(c));
+    var c = String(cache.get(chaves[i]) || '').split('|'), velho = c.length !== 2 || (i === 0 && agora - Number(c[1]) > 1200000);
+    min.push(velho ? null : Number(c[0])); if (velho) faltam++;
   }
-  if (!falta) return { min: min, fonte: 'google' };
-  var props = PropertiesService.getScriptProperties(), chave = props.getProperty('ROUTES_API_KEY');
-  if (!chave) return null;
-  var mes = Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), uso = JSON.parse(props.getProperty('USO_ROTAS') || '{}');
-  if (uso.mes !== mes) uso = { mes: mes, pro: 0, basico: 0 };
-  var limPro = Number(props.getProperty('LIMITE_PRO') || 1500), limBas = Number(props.getProperty('LIMITE_BASICO') || 1500);
-  var passo = 11, res = [], fonte = 'google';           // ate 10 paradas intermediarias por consulta
-  for (var k = 0; k < ends.length - 1; k += passo) {
-    var parte = ends.slice(k, k + passo + 1), pro = uso.pro < limPro;
-    if (!pro && uso.basico >= limBas) return null;
-    uso[pro ? 'pro' : 'basico']++; if (!pro) fonte = 'google sem trânsito';
-    props.setProperty('USO_ROTAS', JSON.stringify(uso));
-    var wp = parte.map(function (e) { return { address: e }; });
-    var http = UrlFetchApp.fetch('https://routes.googleapis.com/directions/v2:computeRoutes', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: { 'X-Goog-Api-Key': chave, 'X-Goog-FieldMask': 'routes.legs.duration' },
-      payload: JSON.stringify({ origin: wp[0], destination: wp[wp.length - 1], intermediates: wp.slice(1, -1), travelMode: 'DRIVE',
-        routingPreference: pro ? 'TRAFFIC_AWARE' : 'TRAFFIC_UNAWARE', languageCode: 'pt-BR' }) });
-    if (http.getResponseCode() !== 200) { Logger.log('Routes ' + http.getResponseCode() + ' ' + http.getContentText().slice(0, 300)); return null; }
-    var legs = ((JSON.parse(http.getContentText()).routes || [])[0] || {}).legs || [];
-    if (legs.length !== parte.length - 1) return null;
-    legs.forEach(function (l) { res.push(Math.round(parseFloat(l.duration || '0') / 60)); });
+  if (!faltam) return { min: min, fonte: 'google' };
+
+  var props = PropertiesService.getScriptProperties(), mes = Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), uso = JSON.parse(props.getProperty('USO_TRANSITO') || '{}');
+  if (uso.mes !== mes) uso = { mes: mes, total: 0 };
+  if (uso.total + faltam > Number(props.getProperty('LIMITE_TRANSITO') || 1500)) return null;
+  uso.total += faltam; props.setProperty('USO_TRANSITO', JSON.stringify(uso));
+
+  for (var k = 0; k < n; k++) {
+    if (min[k] != null) continue;
+    var ate = k; while (ate < n && min[ate] == null) ate++;           // trechos seguidos vao no mesmo pedido
+    var tempos = eqSimular(ends.slice(k, ate + 1)); if (!tempos) return null;
+    tempos.forEach(function (t, j) { min[k + j] = t; cache.put(chaves[k + j], t + '|' + agora, 21600); });
   }
-  res.forEach(function (v, i) { cache.put(chaves[i], String(v), 1200); });
-  return { min: res, fonte: fonte };
+  return { min: min, fonte: 'google' };
+}
+
+// Mesmo pedido que a macro de simulacao faz. Devolve os minutos de cada trecho.
+function eqSimular(ends) {
+  try {
+    var http = UrlFetchApp.fetch(EQ_SIMULAR, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ origem: ends[0], hora_saida: Utilities.formatDate(new Date(), TZ, 'HH:mm') + ':00',
+        destinos: ends.slice(1).map(function (e) { return { endereco: e, tempo_parada: 0 }; }) }) });
+    if (http.getResponseCode() !== 200) { Logger.log('Simular ' + http.getResponseCode() + ' ' + http.getContentText().slice(0, 300)); return null; }
+    var rota = JSON.parse(http.getContentText()).rota_simulada || [];
+    if (rota.length !== ends.length - 1) return null;
+    var out = rota.map(function (x) { var h = String(x.tempo_deslocamento).split(':').map(Number); return Math.round(h[0] * 60 + h[1] + (h[2] || 0) / 60); });
+    return out.every(function (t) { return t >= 0 && t < 600; }) ? out : null;      // endereco sem rota volta com tempo absurdo
+  } catch (e) { Logger.log('Simular: ' + e); return null; }
 }
