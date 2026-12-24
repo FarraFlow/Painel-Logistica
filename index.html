@@ -766,6 +766,9 @@
     return [ p.op==='RECOLHA'?'recolha':'entrega' ];
   }
 
+  // Contato do suporte, no fim da mensagem ao cliente.
+  const SUPORTE="🛠️ *Suporte técnico e operacional*\nTel.: (21) 97098-0429\nAtendimento: das 12h às 18h\nAssuntos comerciais e financeiros: fale comigo por aqui.";
+
   function buildMsgVendedor(idx){
     const p=window.__vendList[idx];
     const entry=(DADOS.pedidoMap&&DADOS.pedidoMap[p.pedido])||{};
@@ -806,7 +809,7 @@
       const itensArr=(ent.itens&&ent.itens.length)?ent.itens:(rec.itens||[]);
       const itensTxt=itensArr.map(i=>'• '+i).join('\n');
       if(itensTxt) m+=`\n\n*Itens do pedido:*\n${itensTxt}`;
-      m+=`\n\nQualquer dúvida, estou à disposição!`;
+      m+=`\n\n${SUPORTE}\n\nQualquer dúvida, estou à disposição!`;
       return m;
     }
 
@@ -819,7 +822,7 @@
     const itensLbl=isRec?"Equipamentos a recolher":"Itens do pedido";
     const eq=equipeStr(s);
     const itens=(s.itens||[]).map(i=>'• '+i).join('\n');
-    return `Olá! Confirmada ${acao} para ${diaMsg(s)} 🍻\n\n*${p.cliente}*\n\n📍 ${s.endereco}\n\n🕐 ${labelJ}: *${jan(s)}*\n\n${eq?`🚚 Equipe responsável: ${eq}\n\n`:''}*${itensLbl}:*\n${itens}\n\nQualquer dúvida, estou à disposição!`;
+    return `Olá! Confirmada ${acao} para ${diaMsg(s)} 🍻\n\n*${p.cliente}*\n\n📍 ${s.endereco}\n\n🕐 ${labelJ}: *${jan(s)}*\n\n${eq?`🚚 Equipe responsável: ${eq}\n\n`:''}*${itensLbl}:*\n${itens}\n\n${SUPORTE}\n\nQualquer dúvida, estou à disposição!`;
   }
 
   function shareWhats(idx){

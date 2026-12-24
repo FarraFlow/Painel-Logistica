@@ -226,6 +226,7 @@ function eqMontarDia(ctx, dia) {
     if (pool[p.id]) p.id += '#' + conta[r.RotaNum];
     pool[p.id] = p; porNum[r.RotaNum].ids.push(p.id);
   });
+  rotas.forEach(function (r) { r.pub = r.ids.slice(); r.pubIni = (pool[r.pub[0]] || {}).previo || ''; });   // como saiu da planilha
 
   var assin = eqAssinatura(linhas), aj = ctx.ajustes[data], valido = !!aj && aj.assin === assin, fila = [];
   var chegam = ctx.adiadas.filter(function (a) { return a.ParaData === data && !pool[a.Id]; });
@@ -304,7 +305,7 @@ function eqAcompanhamento(ctx) {
   var dias = {};
   EQ_DOW.forEach(function (d) { dias[d] = eqMontarDia(ctx, d); });
   var datas = {}; EQ_DOW.forEach(function (d) { datas[ctx.datas[d]] = 1; });
-  return { dias: dias, reservas: eqReservas(), fotosDias: EQ_DIAS_FOTOS,
+  return { dias: dias, reservas: eqReservas(), sedeFica: true, fotosDias: EQ_DIAS_FOTOS,
     adiadas: ctx.adiadas.filter(function (a) { return datas[a.DeData]; }).map(function (a) {
       var p = JSON.parse(a.Parada);
       return { id: a.Id, cliente: p.cliente, op: p.op, pedido: p.pedido, deData: a.DeData, paraData: a.ParaData, paraDia: a.ParaDia, paraRota: a.ParaRota, pos: a.Pos, motivo: a.Motivo };
@@ -353,6 +354,11 @@ function eqLog(data, quem, texto) {
 function eqSalvarBaixa(ctx, d, a, b) {
   var p = a.parada, chave = d.data + '|' + p.id, ant = ctx.hist[chave] || {};
   if (p.res && p.res.adiada && b.r !== 'nao') eqApagar('ADIADAS', function (x) { return x.Id === p.id && x.DeData === d.data; });
+  if (b.guarda && ant.Resultado === 'nao') {              // pedido refeito: a tentativa anterior continua no Historico
+    var velha = {}; Object.keys(ant).forEach(function (k) { velha[k] = ant[k]; });
+    velha.Chave = chave + '|tentativa ' + ant.Quando; velha.Adiada = ''; velha.Motivo = ant.Motivo + ' (reaberto depois)';
+    eqGravar('HISTORICO', 'Chave', velha.Chave, velha);
+  }
   eqGravar('HISTORICO', 'Chave', chave, { Chave: chave, Data: d.data, Dia: d.dia, Rota: a.rota.rota, Num: p.num, Pedido: p.pedido,
     Operacao: p.op, Cliente: p.cliente, Empresa: p.empresa, Vendedor: p.vendedor, Resultado: b.r, Quando: b.r ? (b.quando || eqAgora()) : '',
     Por: b.r ? b.por : '', Motivo: b.r ? b.motivo || '' : '', Foto: b.foto != null ? b.foto : ant.Foto || '', Adiada: b.adiada || '' });
@@ -540,7 +546,7 @@ function acOrdem(p) {
   var r = eqAcharRota(d, p.rota); if (!r) return erroObj('DADOS', 'Rota não encontrada.');
   var voltar = p.voltar || [];
   r.paradas.forEach(function (q) {
-    if (voltar.indexOf(q.id) >= 0 && q.res && q.res.r === 'nao' && !q.res.adiada) { eqSalvarBaixa(ctx, d, { rota: r, parada: q }, { r: '' }); q.res = null; }
+    if (voltar.indexOf(q.id) >= 0 && q.res && q.res.r === 'nao' && !q.res.adiada) { eqSalvarBaixa(ctx, d, { rota: r, parada: q }, { r: '', guarda: true }); q.res = null; }
   });
   var pend = eqPendentes(r).map(function (q) { return q.id; });
   if (!eqMesmos(pend, p.ordem || [])) return erroObj('MUDOU', EQ_VELHO);
@@ -554,29 +560,36 @@ function acOrdem(p) {
 }
 
 /* { acao:"ac_quebra", dia, rota, listas:{ "2":[ids pendentes na nova ordem], ... }, adiar:[ids] } */
+// Paradas que entram na rota que socorre: (sede para descarregar) + buscar a carga no carro quebrado.
+function eqSocorro(r, n, lista, novas, sede) {
+  var ult = eqUltima(r), carga = -1, extras = [], out = lista.slice(), nada = { pedido: '', empresa: '', vendedor: '', regiao: '', previo: '', partir: '', evento: '' };
+  function cria(id, op, cliente, local, end) { var x = { id: id, op: op, cliente: cliente, local: local, endereco: end }; Object.keys(nada).forEach(function (k) { x[k] = nada[k]; }); extras.push(x); }
+  lista.forEach(function (id, i) { if (carga < 0 && novas.indexOf(id) >= 0 && !/\|RECOLHA/.test(id)) carga = i; });
+  var onde = carga; if (onde < 0) lista.some(function (id, i) { if (novas.indexOf(id) >= 0) { onde = i; return true; } });
+  if (onde < 0) return { lista: out, extras: extras };
+  if (sede) cria('@sede' + r.rota + '.' + n + '|DESCARREGAR', 'DESCARREGAR', 'SEDE', 'SEDE', EQ_SEDE);
+  if (carga >= 0) cria('@carga' + r.rota + '.' + n + '|BUSCAR CARGA', 'BUSCAR CARGA', 'Carga do carro da Rota ' + r.rota, ult ? ult.local : 'SEDE', ult ? ult.endereco : EQ_SEDE);
+  Array.prototype.splice.apply(out, [onde, 0].concat(extras.map(function (x) { return x.id; })));
+  return { lista: out, extras: extras };
+}
 function acQuebra(p) {
   var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), alvo = Object.keys(p.listas || {}), oc = eqOcupada(d.data, alvo.concat(String(p.rota)), p.quemNome);
   if (oc) return oc;
   var r = eqAcharRota(d, p.rota); if (!r) return erroObj('DADOS', 'Rota não encontrada.');
-  var pend = eqPendentes(r), ids = pend.map(function (q) { return q.id; }), adiar = p.adiar || [], recebidas = [], aj = eqAjusteAtual(ctx, d), mudaram = [];
-  var ultimo = eqUltima(r), onde = ultimo ? ultimo.endereco : EQ_SEDE, ruim = false;
+  var pend = eqPendentes(r).filter(function (q) { return !q.sede; }), ids = pend.map(function (q) { return q.id; }), adiar = p.adiar || [], recebidas = [], aj = eqAjusteAtual(ctx, d), mudaram = [];
+  var ruim = false;
   alvo.forEach(function (n) {
     var o = eqAcharRota(d, n); if (!o || o === r) { ruim = true; return; }
     var meus = eqPendentes(o).map(function (q) { return q.id; }), novas = p.listas[n].filter(function (id) { return ids.indexOf(id) >= 0; });
     if (!eqMesmos(meus.concat(novas), p.listas[n])) { ruim = true; return; }
     if (!novas.length) return;
     recebidas = recebidas.concat(novas); mudaram.push(o);
-    var lista = p.listas[n].slice(), carga = -1;
-    lista.forEach(function (id, i) { if (carga < 0 && novas.indexOf(id) >= 0 && !/\|RECOLHA/.test(id)) carga = i; });
-    if (carga >= 0) {
-      var xid = '@carga' + r.rota + '.' + n + '|BUSCAR CARGA';
-      aj.extras[xid] = { id: xid, pedido: '', op: 'BUSCAR CARGA', cliente: 'Carga do carro da Rota ' + r.rota, empresa: '', vendedor: '', local: ultimo ? ultimo.local : 'SEDE', regiao: '', endereco: onde, previo: '', partir: '', evento: '' };
-      lista.splice(carga, 0, xid);
-    }
+    var s = eqSocorro(r, n, p.listas[n], novas, (p.sede || []).indexOf(n) >= 0), lista = s.lista;
+    s.extras.forEach(function (x) { aj.extras[x.id] = x; });
     aj.ordem[n] = eqMesclar(o.paradas, lista);
   });
   if (ruim || !eqMesmos(ids, recebidas.concat(adiar))) return erroObj('MUDOU', EQ_VELHO);
-  aj.ordem[r.rota] = r.paradas.filter(function (q) { return q.res || adiar.indexOf(q.id) >= 0; }).map(function (q) { return q.id; });
+  aj.ordem[r.rota] = r.paradas.filter(function (q) { return q.res || q.sede || adiar.indexOf(q.id) >= 0; }).map(function (q) { return q.id; });
   if (aj.quebrou.indexOf(r.rota) < 0) aj.quebrou.push(r.rota);
   pend.forEach(function (q) { if (adiar.indexOf(q.id) >= 0) eqSalvarBaixa(ctx, d, { rota: r, parada: q }, { r: 'nao', por: p.quemNome, motivo: 'Carro quebrado' }); });
   eqGravarAjuste(d, aj, p.quemNome);
@@ -602,7 +615,7 @@ function acAdiar(p) {
     var alvo = eqAcharRota(d, p.rota); if (!alvo) return erroObj('DADOS', 'Rota não encontrada.');
     var oc = eqOcupada(d.data, [String(p.rota)], p.quemNome); if (oc) return oc;
     if (naFila) { eqApagar('ADIADAS', function (x) { return x.Id === p.id && x.ParaData === d.data; }); naFila.ParaRota = String(p.rota); eqGravar('ADIADAS', null, null, naFila); }
-    if (a && a.parada.res) { eqSalvarBaixa(ctx, d, a, { r: '' }); a.parada.res = null; }
+    if (a && a.parada.res) { eqSalvarBaixa(ctx, d, a, { r: '', guarda: true }); a.parada.res = null; }
     var aj = eqAjusteAtual(ctx, d), pend = eqPendentes(alvo).map(function (q) { return q.id; }).filter(function (id) { return id !== p.id; });
     if (a) aj.ordem[a.rota.rota] = aj.ordem[a.rota.rota].filter(function (id) { return id !== p.id; });
     pend.splice(Math.min(pos, pend.length), 0, p.id);
@@ -651,7 +664,7 @@ function acFechar(p) {
 function acReabrir(p) {
   var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
   if (!a) return erroObj('MUDOU', EQ_VELHO);
-  eqSalvarBaixa(ctx, d, a, { r: '' });
+  eqSalvarBaixa(ctx, d, a, { r: '', guarda: true });
   eqLog(d.data, p.quemNome, 'reabriu ' + a.parada.cliente + ', Rota ' + a.rota.rota);
   eqRecalcular(p.dia, a.rota.rota);
   return eqResposta();
@@ -699,10 +712,13 @@ function eqPrever(ctx, data, r, pend, comGoogle) {
   var ult = eqUltima(r), t = null, de = EQ_SEDE, prev = {}, fonte = 'planilha';
   if (ult) { t = eqMin(ult.res.quando.slice(11)); de = ult.endereco || EQ_SEDE; } else if (r.inicio) t = eqMin(r.inicio);
   if (!eHoje || t == null) {
-    // Rota ainda nao comecou: vale o horario previo da planilha.
-    var ini = null, seq = pend.every(function (p) { return p.previo; });
+    // Rota ainda nao comecou: o horario previo da planilha so vale se ela estiver
+    // como foi publicada. Mudou ordem ou parada, calcula de novo.
+    var ids = pend.map(function (p) { return p.id; }), fez = {}, ini = eqMin(r.pubIni);
+    r.paradas.forEach(function (p) { if (p.res) fez[p.id] = 1; });
+    var seq = pend.every(function (p) { return p.previo; }) && ids.join() === r.pub.filter(function (id) { return !fez[id]; }).join();
     if (seq) { pend.forEach(function (p) { prev[p.id] = p.previo; }); return { ids: pend.map(function (p) { return p.id; }), prev: prev, fim: '', fonte: 'planilha' }; }
-    pend.some(function (p) { ini = eqMin(p.previo); return ini != null; });
+    if (ini == null) pend.some(function (p) { ini = eqMin(p.previo); return ini != null; });
     t = r.inicio ? eqMin(r.inicio) : (ini == null ? 480 : ini) - 30;
   }
   var fim = null, trechos = comGoogle && eHoje ? eqTrechos([de].concat(pend.map(function (p) { return p.endereco || EQ_SEDE; }), [EQ_SEDE])) : null;
@@ -754,7 +770,14 @@ function acSimular(p) {
   d.fila.forEach(function (f) { var a = ctx.adiadas.filter(function (x) { return x.Id === f.id && x.ParaData === d.data; })[0]; if (a) { todas[f.id] = JSON.parse(a.Parada); todas[f.id].id = f.id; } });
   Object.keys(p.listas || {}).slice(0, 12).forEach(function (n) {
     var r = eqAcharRota(d, n); if (!r) return;
-    out[n] = eqPrever(ctx, d.data, r, p.listas[n].map(function (id) { return todas[id]; }).filter(Boolean), true);
+    var lista = p.listas[n], q = p.quebra && eqAcharRota(d, p.quebra), s = null;
+    if (q && q !== r) {
+      var dela = eqPendentes(q).map(function (x) { return x.id; });
+      s = eqSocorro(q, n, lista, lista.filter(function (id) { return dela.indexOf(id) >= 0; }), (p.sede || []).indexOf(n) >= 0);
+      lista = s.lista; s.extras.forEach(function (x) { todas[x.id] = x; });
+    }
+    out[n] = eqPrever(ctx, d.data, r, lista.map(function (id) { return todas[id]; }).filter(Boolean), true);
+    if (s) out[n].extras = s.extras.map(function (x) { return { id: x.id, op: x.op, cliente: x.cliente }; });
   });
   return { ok: true, previsoes: out };
 }
