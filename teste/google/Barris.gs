@@ -236,22 +236,10 @@ function erroObj(codigo, msg, extra) {
   return o;
 }
 
-// Propriedade PINS, um por funcionario: "Ana=4821; Beto=7310"
-function quemGrava(p) {
-  var pins = PropertiesService.getScriptProperties().getProperty('PINS');
-  if (!pins) {
-    var nome = String(p.quem || '').replace(/[^\wÀ-ÿ .]/g, '').trim().slice(0, 40);
-    return nome ? { nome: nome } : { codigo: 'NOME', mensagem: 'Informe seu nome.' };
-  }
-  var dado = String(p.pin || '').trim(), achou = '';
-  pins.split(';').forEach(function (par) {
-    var x = par.split('=');
-    if (dado && x.length === 2 && x[1].trim() === dado) achou = x[0].trim();
-  });
-  return achou ? { nome: achou } : { codigo: 'PIN', mensagem: 'PIN incorreto.' };
-}
+// Quem esta gravando: vem do login, conferido no doPost (Login.gs).
+function quemGrava(p) { return p.usuario ? { nome: p.usuario.nome } : { codigo: 'LOGIN', mensagem: 'Entre com seu nome e senha.' }; }
 
-/* { acao:"salvar_barris", pin, quem, pedido, confirmar:true|false,
+/* { acao:"salvar_barris", token, pedido, confirmar:true|false,
      itens:[ {chave, barril, antes} ] }                                      */
 function salvarBarris(p) {
   var r = gravar(p, [p]);
@@ -261,7 +249,7 @@ function salvarBarris(p) {
   return jsonOut(x);
 }
 
-/* { acao:"salvar_lote", pin, quem, pedidos:[ {pedido, itens:[...]} ] }
+/* { acao:"salvar_lote", token, pedidos:[ {pedido, itens:[...]} ] }
    Um pedido com erro nao impede os outros.                                  */
 function salvarLote(p) {
   return jsonOut(gravar(p, p.pedidos || []));

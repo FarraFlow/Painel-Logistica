@@ -23,13 +23,12 @@
  *     GET  ?acao=dados                       -> tudo que o painel le
  *     A aba BARRIS nunca e apagada pela macro. A aba ALOCACAO e refeita
  *     sozinha a cada envio ou gravacao: e a tabela unica que o agente le.
- *     PIN opcional, um por funcionario: Configuracoes do projeto >
- *     Propriedades do script > PINS, com valor "Ana=4821; Beto=7310".
+ *     Aba USUARIOS (arquivo Login.gs): nome, senha e funcao de cada pessoa.
  *     Sem essa propriedade, o painel pede so o nome.
  *
  *  5) EQUIPE e ACOMPANHAMENTO (novo, arquivo Equipe.gs):
  *     POST { acao:"equipe_..." } -> pagina do freteiro/ajudante
- *     POST { acao:"ac_..." }     -> aba Acompanhamento (com PIN)
+ *     POST { acao:"ac_..." }     -> aba Acompanhamento (com login)
  *     GET  ?acao=historico e ?acao=foto&id=...
  *
  * Chave do status: dia + pedido + operacao.
@@ -50,7 +49,7 @@
  *   > Implantar.  A URL /exec continua a mesma.
  **********************************************************************/
 
-var ABAS = ['ROTAS', 'EQUIP_DET', 'EQUIP', 'PEDIDOS', 'PED_QTD', 'EQUIP_ALOC'];
+var ABAS = ['ROTAS', 'EQUIP_DET', 'EQUIP', 'PEDIDOS', 'PED_QTD', 'EQUIP_ALOC', 'CONTATOS'];
 var ABA_STATUS = 'STATUS';
 var TZ = 'America/Sao_Paulo';
 
@@ -60,6 +59,18 @@ function doPost(e) {
       return resposta(false, 'Sem dados recebidos.');
     }
     var payload = JSON.parse(e.postData.contents);
+
+    // Login do painel (Login.gs). So a pagina do freteiro e a macro do Excel ficam de fora.
+    var acao = String(payload.acao || '');
+    if (acao === 'entrar') return jsonOut(loginEntrar(payload));
+    if (acao && acao !== 'enviar_dias' && !/^equipe_/.test(acao)) {
+      var usuario = loginDe(payload.token);
+      if (!usuario) return jsonOut(erroObj('LOGIN', 'Entre com seu nome e senha.'));
+      payload.usuario = usuario;
+      if (acao === 'ler_dados') return jsonOut(lerTudo());
+      if (acao === 'ler_historico') return jsonOut(eqHistorico());
+      if (acao === 'ler_foto') return jsonOut(eqLerFoto(payload.id));
+    }
 
     // Painel: salvar status de uma parada
     if (payload.acao === 'salvar_status') {
@@ -91,17 +102,8 @@ function doPost(e) {
   }
 }
 
-function doGet(e) {
-  // Painel le os status ao vivo (sem o atraso de cache do CSV)
-  try {
-    if (e && e.parameter && e.parameter.acao === 'dados') return jsonOut(lerTudo());
-    if (e && e.parameter && e.parameter.acao === 'historico') return jsonOut(eqHistorico());
-    if (e && e.parameter && e.parameter.acao === 'foto') return jsonOut(eqLerFoto(e.parameter.id));
-    return jsonOut({ ok: true, status: lerStatus() });
-  } catch (err) {
-    return resposta(false, String(err));
-  }
-}
+// Os dados agora saem por doPost, com login. Aqui so confirma que o servico esta no ar.
+function doGet() { return jsonOut(erroObj('LOGIN', 'Entre com seu nome e senha.')); }
 
 // ---------------------------------------------------------------------------
 // 1) Publicacao em massa (macro)  -> ROTAS / EQUIP_DET / EQUIP

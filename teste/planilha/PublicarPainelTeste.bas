@@ -77,7 +77,7 @@ Public Sub PublicarPainelTeste()
 
     ' --- 5) Envia as 3 abas para o Google de teste ---
     Dim resp As String
-    resp = EnviarParaGoogle()
+    resp = EnviarParaGoogle(ContatosJson(pedDict))
     If InStr(resp, """ok"":true") > 0 Then
         MsgBox "Rotas publicadas no painel de TESTE." & vbCrLf & vbCrLf & _
                "Dias atualizados: " & DiasTexto(selDict) & vbCrLf & _
@@ -159,12 +159,13 @@ End Function
 '==============================================================================
 ' ENVIO AO GOOGLE (Web App)
 '==============================================================================
-Private Function EnviarParaGoogle() As String
+Private Function EnviarParaGoogle(ByVal contatos As String) As String
     On Error GoTo eh
     Dim json As String
     json = "{""ROTAS"":" & AbaParaJson("TST_ROTAS") & _
            ",""EQUIP_DET"":" & AbaParaJson("TST_EQUIP_DET") & _
-           ",""EQUIP"":" & AbaParaJson("TST_EQUIP") & "}"
+           ",""EQUIP"":" & AbaParaJson("TST_EQUIP") & _
+           ",""CONTATOS"":" & contatos & "}"
 
     Dim http As Object
     Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
@@ -176,6 +177,50 @@ Private Function EnviarParaGoogle() As String
     Exit Function
 eh:
     EnviarParaGoogle = "FALHOU (" & Err.Description & ")"
+End Function
+
+' Telefone e observacao de cada pedido publicado, lidos das abas Pedidos Farra e
+' Pedidos BF (so leitura). Nao passa pela roteirizacao nem grava na planilha.
+Private Function ContatosJson(pedDict As Object) As String
+    Dim sb As String, nomes As Variant, i As Long, ws As Worksheet, r As Long, ult As Long
+    Dim cPed As Long, cFone As Long, cObs As Long, ped As String, vistos As Object
+    Set vistos = CreateObject("Scripting.Dictionary")
+    sb = "[[""Pedido"",""Telefone"",""Obs""]"
+    nomes = Array("Pedidos Farra", "Pedidos BF")
+    For i = 0 To UBound(nomes)
+        If abaExiste(CStr(nomes(i))) Then
+            Set ws = ThisWorkbook.Sheets(CStr(nomes(i)))
+            cPed = ColunaCab(ws, "N? Pedido")
+            cFone = ColunaCab(ws, "Fone")
+            cObs = ColunaCab(ws, "Observa??o")
+            If cPed > 0 And cFone > 0 And cObs > 0 Then
+                ult = ws.Cells(ws.Rows.count, cPed).End(xlUp).Row
+                For r = 5 To ult
+                    ped = Txt(ws.Cells(r, cPed).Value)
+                    If ped <> "" Then
+                        If pedDict.Exists(ped) And Not vistos.Exists(ped) Then
+                            vistos.Add ped, True
+                            sb = sb & ",[""" & JsonEscape(ped) & """,""" & _
+                                 JsonEscape(Trim$(CStr2(ws.Cells(r, cFone).Value))) & """,""" & _
+                                 JsonEscape(Trim$(CStr2(ws.Cells(r, cObs).Value))) & """]"
+                        End If
+                    End If
+                Next r
+            End If
+        End If
+    Next i
+    ContatosJson = sb & "]"
+End Function
+
+' Coluna do cabecalho (linha 4) que casa com o modelo. 0 = nao achou.
+Private Function ColunaCab(ws As Worksheet, ByVal modelo As String) As Long
+    Dim c As Long
+    For c = 1 To 60
+        If Trim$(CStr2(ws.Cells(4, c).Value)) Like modelo Then
+            ColunaCab = c
+            Exit Function
+        End If
+    Next c
 End Function
 
 ' Le uma aba PUB_ e devolve um array JSON [[..],[..]] (tudo como texto).

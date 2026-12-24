@@ -23,8 +23,7 @@
  * Executar. Ela cria as abas, a pasta de fotos e a limpeza diaria.
  *
  * Propriedades do script (Configuracoes do projeto > Propriedades do script):
- *   PINS            ja existe no projeto: "Ana=4821; Beto=7310"
- *   PLANTONISTAS    opcional: "Ana; Beto". So eles marcam "ciente".
+ *   SEGREDO_LOGIN   criada sozinha; assina os acessos (Login.gs). Nao apague nem compartilhe.
  *   LIMITE_TRANSITO opcional: consultas de transito por mes (padrao 1500)
  *
  * TRANSITO: usa o mesmo servico /simular que a planilha do Excel chama. Nao
@@ -53,6 +52,8 @@ var EQ_ABAS = {
   HORAS_ROTA: ['Chave', 'Data', 'Rota', 'Inicio', 'Termino', 'Quem', 'Quando'],
   ACESSOS: ['Codigo', 'Data', 'Dia', 'Rota', 'CriadoEm'],
   PREVISOES: ['Chave', 'Previsao', 'Quando'],
+  ENCAIXES: ['Id', 'Data', 'Rota', 'Pos', 'Estado', 'Parada', 'Telefone', 'Obs', 'Recolha', 'Motivo', 'Origem', 'Quem', 'Quando'],
+  USUARIOS: ['Nome', 'Senha', 'Funcao', 'Ativo', 'Chave', 'UltimoAcesso'],
   LOG_PAINEL: ['Id', 'Quando', 'Data', 'Quem', 'Texto', 'Ciente']
 };
 
@@ -66,15 +67,17 @@ function tratarEquipe(p) {
   if (acao === 'equipe_ler') return equipeLer(p);
   if (acao === 'equipe_baixa') return eqConcluir(comTrava(function () { return equipeBaixa(p); }));
 
-  var quem = quemPainel(p);
+  var quem = quemGrava(p);
   if (quem.codigo) return erroObj(quem.codigo, quem.mensagem);
   p.quemNome = quem.nome;
-  if (acao === 'ac_entrar') return { ok: true, quem: quem.nome, plantonista: ehPlantonista(quem.nome) };
   if (acao === 'ac_simular') return acSimular(p);
+  if (acao === 'ac_enc_lista') return acEncLista(p);         // Encaixes.gs
+  if (acao === 'ac_contato') return acContato(p);
 
   var mapa = { ac_reservar: acReservar, ac_liberar: acLiberar, ac_ordem: acOrdem, ac_quebra: acQuebra,
                ac_adiar: acAdiar, ac_fechar: acFechar, ac_reabrir: acReabrir, ac_hora: acHora,
-               ac_ciente: acCiente, ac_acesso: acAcesso };
+               ac_ciente: acCiente, ac_acesso: acAcesso,
+               ac_encaixar: acEncaixar, ac_enc_nao: acEncNao, ac_enc_desfazer: acEncDesfazer };
   if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
   return eqConcluir(comTrava(function () { return mapa[acao](p); }));
 }
@@ -95,20 +98,10 @@ function comTrava(fn) {
   try { var r = fn(); SpreadsheetApp.flush(); return r; } finally { trava.releaseLock(); }
 }
 
-// PIN pessoal, com freio para tentativas em serie.
-function quemPainel(p) {
-  var cache = CacheService.getScriptCache();
-  var erros = Number(cache.get('pin_erros') || 0);
-  if (erros >= 30) return { codigo: 'PIN', mensagem: 'Muitas tentativas de PIN. Aguarde 10 minutos.' };
-  var q = quemGrava(p);
-  if (q.codigo === 'PIN') cache.put('pin_erros', String(erros + 1), 600);
-  return q;
-}
-
+// Plantonista ou supervisor, pela coluna Funcao da aba USUARIOS. Se ninguem tem funcao, vale para todos.
 function ehPlantonista(nome) {
-  var lista = PropertiesService.getScriptProperties().getProperty('PLANTONISTAS');
-  if (!lista) return true;
-  return lista.split(';').some(function (n) { return n.trim().toLowerCase() === String(nome).toLowerCase(); });
+  var f = loginUsuarios(false).filter(function (u) { return /plantonista|supervisor/i.test(u.Funcao); });
+  return !f.length || f.some(function (u) { return loginNome(u.Nome) === loginNome(nome); });
 }
 
 // ---------------------------------------------------------------------------
@@ -184,7 +177,7 @@ function eqDatas(ctx) {
 // Contexto: cada aba e lida uma vez so por chamada
 // ---------------------------------------------------------------------------
 function eqContexto() {
-  var ctx = { rotas: lerAba('ROTAS'), equip: lerAba('EQUIP'), hist: {}, ajustes: {}, adiadas: lerAba('ADIADAS'),
+  var ctx = { rotas: lerAba('ROTAS'), equip: lerAba('EQUIP'), hist: {}, ajustes: {}, adiadas: lerAba('ADIADAS'), encaixes: lerAba('ENCAIXES'),
               horas: {}, prev: {}, status: {}, agora: eqAgora() };
   lerAba('HISTORICO').forEach(function (h) { ctx.hist[h.Chave] = h; });
   lerAba('AJUSTES').forEach(function (a) { try { ctx.ajustes[a.Data] = JSON.parse(a.Ajuste); } catch (e) {} });
@@ -232,6 +225,9 @@ function eqMontarDia(ctx, dia) {
   var chegam = ctx.adiadas.filter(function (a) { return a.ParaData === data && !pool[a.Id]; });
   chegam.forEach(function (a) { var p = JSON.parse(a.Parada); p.id = a.Id; p.veioDe = a.DeData; p.previo = ''; pool[a.Id] = p; });
 
+  var enc = encDoDia(ctx, data, pool), encFora = 0;      // Encaixes.gs
+  enc.forEach(function (a) { pool[a.Id] = a.parada; });
+
   if (valido) {
     Object.keys(aj.extras || {}).forEach(function (id) { pool[id] = aj.extras[id]; });
     var usados = {};
@@ -248,6 +244,11 @@ function eqMontarDia(ctx, dia) {
     else fila.push({ id: a.Id, cliente: pool[a.Id].cliente, op: pool[a.Id].op, pedido: pool[a.Id].pedido, motivo: a.Motivo, deData: a.DeData });
   });
 
+  enc.forEach(function (a) {
+    if (rotas.some(function (r) { return r.ids.indexOf(a.Id) >= 0; })) return;
+    var r = porNum[a.ParaRota]; if (r) r.ids.splice(Math.min(a.Pos, r.ids.length), 0, a.Id); else encFora++;
+  });
+
   rotas.forEach(function (r) {
     delete r.usados;
     var h = ctx.horas[data + '|' + r.rota];
@@ -261,7 +262,7 @@ function eqMontarDia(ctx, dia) {
     eqMarcarSede(r);
     eqAplicarPrevisao(ctx, data, r);
   });
-  return { dia: dia, data: data, assin: assin, alterado: valido, rotas: rotas, fila: fila };
+  return { dia: dia, data: data, assin: assin, alterado: valido, rotas: rotas, fila: fila, encFora: encFora };
 }
 
 // Passagem pela sede nao recebe baixa: conta como feita quando uma parada
@@ -319,7 +320,7 @@ function eqRotasAjustadas(ctx, ac) {
   ctx.rotas.forEach(function (r) { (orig[r.Dia] = orig[r.Dia] || []).push(r); });
   var out = [], pub = ctx.rotas.length ? ctx.rotas[0].PublicadoEm : '';
   Object.keys(orig).forEach(function (dia) {
-    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.paradas.some(function (p) { return p.veioDe; }); });
+    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.paradas.some(function (p) { return p.veioDe || p.encaixe; }); });
     if (!mudou) { out = out.concat(orig[dia]); return; }
     d.rotas.forEach(function (r) {
       var link = 'https://www.google.com/maps/dir/' + [EQ_SEDE].concat(r.paradas.map(function (p) { return p.endereco; }).filter(String)).map(encodeURIComponent).join('/');
@@ -400,9 +401,12 @@ function equipeLer(p, jaCtx) {
   lerAba('ALOCACAO').forEach(function (e) {
     if (peds[e.Pedido] && e.Tipo === 'BARRIL') (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: 'BARRIL', n: e.Numero, d: e.Tamanho, produto: e.Descricao });
   });
+  x.r.paradas.forEach(function (q) { if (q.encaixe) peds[q.id.split('|')[0]] = 1; });
+  var ct = encContatos(ctx, peds);
   return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou,
     paradas: x.r.paradas.map(function (q) {
-      return { id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
+      var c = ct[q.id.split('|')[0]] || {};
+      return { tel: c.tel || '', obs: c.obs || '', itens: q.itens || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
         endereco: q.endereco, evento: q.evento, sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
         res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || [] };
@@ -487,9 +491,11 @@ function limparFotosAntigas() {
 
 function instalarEquipe() {
   Object.keys(EQ_ABAS).forEach(eqAba);
+  loginInstalar();                      // Login.gs
   eqPastaFotos();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'limparFotosAntigas') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('limparFotosAntigas').timeBased().everyDays(1).atHour(4).create();
+  try { Logger.log('Pedidos do site: ' + encLerSite().length); } catch (e) { Logger.log('Planilha do site sem acesso: ' + e); }
   UrlFetchApp.getRequest(EQ_SIMULAR);   // pede a permissao de acesso externo ja na instalacao
   Logger.log('Pronto. Pasta de fotos: ' + EQ_PASTA);
 }
@@ -681,7 +687,7 @@ function acHora(p) {
 }
 
 function acCiente(p) {
-  if (!ehPlantonista(p.quemNome)) return erroObj('PERFIL', 'Só o plantonista marca ciente.');
+  if (!ehPlantonista(p.quemNome)) return erroObj('PERFIL', 'Só plantonista ou supervisor marca ciente.');
   var l = lerAba('LOG_PAINEL').filter(function (x) { return x.Id === p.id; })[0];
   if (l) { l.Ciente = p.quemNome; eqGravar('LOG_PAINEL', 'Id', l.Id, l); }
   return eqResposta();
@@ -768,6 +774,7 @@ function acSimular(p) {
   var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), todas = {}, out = {};
   d.rotas.forEach(function (r) { r.paradas.forEach(function (q) { todas[q.id] = q; }); });
   d.fila.forEach(function (f) { var a = ctx.adiadas.filter(function (x) { return x.Id === f.id && x.ParaData === d.data; })[0]; if (a) { todas[f.id] = JSON.parse(a.Parada); todas[f.id].id = f.id; } });
+  if (p.nova) { var nova = encLimpa(p.nova); todas[nova.id] = nova; }      // encaixe em analise
   Object.keys(p.listas || {}).slice(0, 12).forEach(function (n) {
     var r = eqAcharRota(d, n); if (!r) return;
     var lista = p.listas[n], q = p.quebra && eqAcharRota(d, p.quebra), s = null;

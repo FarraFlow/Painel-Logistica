@@ -102,6 +102,8 @@
 
   .days{display:flex;gap:6px;margin-top:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
   .days::-webkit-scrollbar{display:none;}
+  .updated .eu{margin-left:auto;display:inline-flex;gap:9px;align-items:center;font-family:'IBM Plex Sans',sans-serif;font-size:12.5px;color:var(--ink)}.updated .eu button{border:1px solid var(--line-strong);background:var(--card);border-radius:8px;padding:4px 10px;font:600 12px 'IBM Plex Sans',sans-serif;color:var(--ink-soft);cursor:pointer}
+  .login{max-width:360px;margin:36px auto;padding:22px;background:var(--card);border:1px solid var(--line-strong);border-radius:16px;display:flex;flex-direction:column;gap:14px}.login h2{font-family:'Bricolage Grotesque',sans-serif;font-size:21px;margin:0}.login label{font-weight:600;font-size:13px}.login input{display:block;width:100%;min-height:44px;margin-top:5px;padding:0 12px;border:1px solid #A89A82;border-radius:10px;font:600 16px 'IBM Plex Sans',sans-serif;background:var(--card);color:var(--ink)}.login p{margin:0;font-size:12.5px;color:var(--ink-soft)}.lg-erro{background:#FBE3DF;color:#8E2417;border-radius:10px;padding:10px 12px;font-weight:600;font-size:13.5px}
   .day{flex:0 0 auto;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px;letter-spacing:0.5px;padding:8px 14px;border-radius:999px;border:1px solid var(--line-strong);background:transparent;color:var(--ink-soft);cursor:pointer;transition:all .15s;white-space:nowrap;}
   .day:hover{border-color:var(--amber);color:var(--ink);}
   .day.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
@@ -304,7 +306,7 @@
   }
 </style>
 
-<script src="acompanhamento.js?v=4"></script>
+<script src="acompanhamento.js?v=6"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -448,6 +450,8 @@
     return `${parseInt(p[0],10)} de ${MESES[parseInt(p[1],10)-1]||''}`;
   }
   async function carregarDados(){
+    if(!LOGIN) return render();
+    AC.sessao(LOGIN.nome);
     estadoCarga="carregando"; render();
     try{
       const t=await lerServidor();
@@ -473,15 +477,38 @@
 
   async function lerServidor(){
     if(DEMO) return demoDados();
-    const x=await fetch(APPS_URL+'?acao=dados&t='+Date.now());
-    if(!x.ok) throw new Error('Google '+x.status);
-    const t=await x.json();
+    const t=await enviarServidor({acao:'ler_dados'});
     if(!t.ok) throw new Error(t.mensagem||'Resposta inválida do Google');
     return t;
   }
   async function enviarServidor(corpo){
     if(DEMO) return demoGravar(corpo);
-    return fetch(APPS_URL,{method:'POST',body:JSON.stringify(corpo)}).then(x=>x.json());
+    const x=await fetch(APPS_URL,{method:'POST',body:JSON.stringify(Object.assign({token:LOGIN&&LOGIN.token},corpo))});
+    if(!x.ok) throw new Error('Google '+x.status);
+    const r=await x.json();
+    if(r&&r.codigo==='LOGIN'&&corpo.acao!=='entrar'&&LOGIN) sair('Seu acesso terminou. Entre de novo.');
+    return r;
+  }
+
+  // ---------- Login: nome e senha da aba USUARIOS; fica guardado neste aparelho ----------
+  let LOGIN=null, loginErro=''; try{ LOGIN=JSON.parse(guardado('farraflow_login')||'null'); }catch(_){}
+  if(LOGIN&&!LOGIN.token) LOGIN=null;
+  if(DEMO) LOGIN={nome:'Demonstração',token:'demo'};
+  function sair(msg){ LOGIN=null; loginErro=msg||''; guardar('farraflow_login',''); AC.sessao(''); closeEqModal(); render(); }
+  function telaLogin(){
+    return `<div class="topbar"><div class="faixa-teste">AMBIENTE DE TESTE</div><div class="brand"><h1>Painel Logística<span class="dot">.</span></h1><span class="sub">Farra Flow · Operação</span></div></div>
+      <form class="login" onsubmit="entrar(event)"><h2>Entrar</h2>${loginErro?`<div class="lg-erro" role="alert">${esc(loginErro)}</div>`:''}
+        <label>Nome<input id="lg-nome" type="text" autocomplete="username" autocapitalize="words" maxlength="60" required></label>
+        <label>Senha<input id="lg-senha" type="password" inputmode="numeric" placeholder="4 números" autocomplete="current-password" maxlength="60" required></label>
+        <button class="bar-salvar" id="lg-bt">Entrar</button><p>Esqueceu a senha? Peça uma nova ao administrador.</p></form>`;
+  }
+  async function entrar(e){
+    e.preventDefault(); const nome=document.getElementById('lg-nome').value.trim(), senha=document.getElementById('lg-senha').value, b=document.getElementById('lg-bt');
+    b.disabled=true; b.textContent='Entrando...'; let r=null;
+    try{ r=await enviarServidor({acao:'entrar',nome,senha}); }catch(_){}
+    if(r&&r.ok&&r.token){ LOGIN={nome:r.nome,token:r.token}; loginErro=''; guardar('farraflow_login',JSON.stringify(LOGIN)); return carregarDados(); }
+    loginErro=r?(r.codigo==='LOGIN'?r.mensagem:'O Apps Script de teste ainda não tem o arquivo Login.gs.'):'Sem internet. Tente de novo.';
+    render(); const n=document.getElementById('lg-nome'); n.value=nome; document.getElementById('lg-senha').focus();
   }
   function aplicarStatus(lista){
     STATUS_MAP={};
@@ -553,7 +580,8 @@
 
   function render(){
     const app=document.getElementById("app-root");
-    if(estadoCarga==="carregando"||!DADOS){
+    if(!LOGIN){ app.innerHTML=telaLogin(); return; }
+    if(estadoCarga!=="erro"&&(estadoCarga==="carregando"||!DADOS)){
       app.innerHTML=`<div class="loadscr"><div class="ld-dot"></div>Carregando o painel…</div>`;
       return;
     }
@@ -584,6 +612,8 @@
       body=renderEquip();
     }else if(estado.view==="acomp"){
       body=AC.tela();
+    }else if(estado.view==="enc"){
+      body=AC.telaEnc();
     }else if(estado.view==="hist"){
       body=AC.telaHist();
     }else{
@@ -594,13 +624,14 @@
       <div class="topbar">
         <div class="faixa-teste">AMBIENTE DE TESTE${DEMO?' · dados fictícios':''}</div>
         <div class="brand"><h1>Painel Logística<span class="dot">.</span></h1><span class="sub">Farra Flow · Operação</span></div>
-        <div class="updated"><span class="pulse"></span> Atualizado em ${ULTIMA_ATUALIZACAO}</div>
+        <div class="updated"><span class="pulse"></span> Atualizado em ${ULTIMA_ATUALIZACAO}<span class="eu"><b>${esc(LOGIN.nome)}</b><button onclick="if(podeSair())sair()">Sair</button></span></div>
         <div class="days">${dayBtns}</div>
         <div class="views">
           <div class="view-tab ${estado.view==='rotas'?'active':''}" onclick="setView('rotas')">Rotas</div>
           <div class="view-tab ${estado.view==='equip'?'active':''}" onclick="setView('equip')">Barris</div>
           <div class="view-tab ${estado.view==='vend'?'active':''}" onclick="setView('vend')">Vendedor</div>
           <div class="view-tab ${estado.view==='acomp'?'active':''}" onclick="setView('acomp')">Acompanhamento</div>
+          <div class="view-tab ${estado.view==='enc'?'active':''}" onclick="setView('enc')">Encaixes</div>
           <div class="view-tab ${estado.view==='hist'?'active':''}" onclick="setView('hist')">Histórico</div>
         </div>
       </div>
@@ -834,16 +865,12 @@
     }
   }
   // Os pedidos com aviso (conflito, erro) ficam no rascunho e sao tratados em seguida.
-  async function enviarLote(repetiu){
+  async function enviarLote(){
     const lote=pedidosRascunho().map(ped=>({pedido:ped,itens:itensRascunho(ped)})).filter(x=>numerosOk(x.pedido,x.itens));
     if(lote.length<2) return;
     barSalvando='lote'; listarBarris(); atualizarTudo();
-    let r; try{ r=await enviarServidor({acao:'salvar_lote',pin:guardado('farraflow_pin'),quem:guardado('farraflow_quem'),pedidos:lote}); }catch(_){}
+    let r; try{ r=await enviarServidor({acao:'salvar_lote',pedidos:lote}); }catch(_){}
     barSalvando='';
-    if(r&&!repetiu&&(r.codigo==='NOME'||r.codigo==='PIN')){
-      const nome=r.codigo==='NOME', v=(prompt(nome?'Seu nome (fica gravado junto com o barril):':'Seu PIN:')||'').trim();
-      if(v){ guardar(nome?'farraflow_quem':'farraflow_pin',v); return enviarLote(true); }
-    }
     if(r&&r.ok&&r.resultados){
       BARRIS=r.barris;
       r.resultados.forEach(x=>{ if(x.ok) aplicarGravado(x.pedido,lote.find(l=>l.pedido===x.pedido).itens,x.alocacao); });
@@ -917,22 +944,12 @@
     if(!numerosOk(ped,itens)) return;
     barSalvando=ped; barErro[ped]=''; redesenharBarris(ped);
     let r;
-    try{ r=await enviarServidor({acao:'salvar_barris',pin:guardado('farraflow_pin'),quem:guardado('farraflow_quem'),pedido:ped,confirmar:!!confirmar,itens}); }
+    try{ r=await enviarServidor({acao:'salvar_barris',pedido:ped,confirmar:!!confirmar,itens}); }
     catch(_){ r={ok:false,mensagem:'Não salvou. Verifique a internet e tente de novo.'}; }
     barSalvando='';
     if(r&&r.ok){
       BARRIS=r.barris; aplicarGravado(ped,itens,r.alocacao);
       redesenharBarris(ped); return true;
-    }
-    if(r&&r.codigo==='NOME'){
-      const nome=(prompt('Seu nome (fica gravado junto com o barril):')||'').trim(); redesenharBarris(ped);
-      if(nome){ guardar('farraflow_quem',nome); return salvarBarris(ped,confirmar); }
-      r.mensagem='Não salvou: nome não informado.';
-    }
-    if(r&&r.codigo==='PIN'){
-      const pin=prompt('Seu PIN:'); redesenharBarris(ped);
-      if(pin){ guardar('farraflow_pin',pin.trim()); return salvarBarris(ped,confirmar); }
-      r.mensagem='Não salvou: PIN não informado.';
     }
     if(r&&r.codigo==='CONFLITO'){
       redesenharBarris(ped);
@@ -941,7 +958,7 @@
       r.mensagem='Não salvou: '+t.replace(/\n/g,'; ')+'.';
     }
     barErro[ped]=(r&&r.mensagem)||'Não salvou. Tente de novo.'; redesenharBarris(ped);
-    return r&&['NOME','PIN'].includes(r.codigo)?'parar':false;
+    return r&&r.codigo==='LOGIN'?'parar':false;
   }
 
   // ---------- Demonstração (só quando APPS_URL está vazia) ----------
@@ -1184,7 +1201,7 @@
     document.getElementById('eqm-ped').textContent = p.pedido;
     document.getElementById('eqm-cli').textContent = dash(p.cliente);
     const b=document.getElementById('eqm-badge'); b.className='op '+opClass(p.op); b.textContent=p.op;
-    document.getElementById('eqm-body').innerHTML = pedidoDetalheHtml(p);
+    document.getElementById('eqm-body').innerHTML = pedidoDetalheHtml(p)+'<div id="ac-cont" class="ac"></div>'; AC.contato(p.pedido);
     const back=document.getElementById('eq-modal');
     back.classList.add('on'); back.setAttribute('aria-hidden','false');
     document.body.style.overflow='hidden';
