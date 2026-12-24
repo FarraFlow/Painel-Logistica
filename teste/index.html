@@ -304,7 +304,7 @@
   }
 </style>
 
-<script src="acompanhamento.js"></script>
+<script src="acompanhamento.js?v=2"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -452,8 +452,8 @@
     try{
       const t=await lerServidor();
       BARRIS=t.barris||[]; ALOC=t.alocacao||[];
-      reconstruir(t.rotas,t.status,t);
       AC.receber(t.acomp);
+      reconstruir(t.rotas,t.status,t);
       estadoCarga="ok";
     }catch(err){ estadoCarga="erro"; mensagemErro=String(err.message||err); }
     render();
@@ -468,6 +468,7 @@
     DADOS=buildDADOS(rObjs,EQUIP_BRUTO.equip_det,EQUIP_BRUTO.equip); DETALHES=DADOS.DETALHES;
     ULTIMA_ATUALIZACAO=(rObjs[0]&&rObjs[0].PublicadoEm)?rObjs[0].PublicadoEm:'—';
     aplicarStatus(status);
+    AC.refletir(STATUS_MAP);
   }
 
   async function lerServidor(){
@@ -497,28 +498,11 @@
 
   function iconStatus(st){ return st==='ok'?'✅':(st==='nao'?'❌':'⬜'); }
 
-  // Alterna ⬜ -> ✅ -> ❌ -> ⬜. Atualiza só o botão (preserva a rolagem da tabela).
-  // O status é vinculado ao DIA: marcar num dia não afeta o mesmo pedido em outro dia.
-  async function toggleStatus(el, dia, pedido, operacao){
-    const key=dia+'|'+pedido+'|'+operacao;
-    const atual=STATUS_MAP[key]||'';
-    const prox = atual===''?'ok':(atual==='ok'?'nao':'');
-    if(prox==='') delete STATUS_MAP[key]; else STATUS_MAP[key]=prox;
-    el.textContent=iconStatus(prox);
-    try{
-      const r=await enviarServidor({acao:'salvar_status',dia:dia,pedido:pedido,operacao:operacao,status:prox});
-      if(!r||!r.ok) throw new Error((r&&r.mensagem)||'falhou');
-    }catch(e){
-      if(atual==='') delete STATUS_MAP[key]; else STATUS_MAP[key]=atual;
-      el.textContent=iconStatus(atual);
-      alert('Não consegui salvar o status. Verifique a internet e tente de novo.');
-    }
-  }
-
   function statusCell(p){
     if(!statusAtivo(p)) return `<td class="q-st q-st-off">·</td>`;
     const st=STATUS_MAP[statusKey(p)]||'';
-    return `<td class="q-st"><button class="st-btn" onclick="toggleStatus(this,'${estado.dia}','${p.pedido}','${String(p.op||'').toUpperCase().trim()}')">${iconStatus(st)}</button></td>`;
+    // Travado: o status vem do Acompanhamento e so muda por la.
+    return `<td class="q-st" title="O status vem da aba Acompanhamento">${iconStatus(st)}</td>`;
   }
   // Emblema só-leitura para a Detalhada (em branco quando não marcado).
   function statusBadge(p){

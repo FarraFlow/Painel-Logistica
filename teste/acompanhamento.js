@@ -20,7 +20,7 @@ const AC = (() => {
   .ac .rn{background:none;border:0;padding:0;display:flex;gap:7px;align-items:center}.ac .rn b{width:38px;height:38px;border-radius:10px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-size:18px}
   .ac .li{border-top:1px solid var(--line);border-left:10px solid var(--c);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 13px;align-items:center}.ac .li.f{background:#F6F1E8}
   .ac .nu{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}.ac .in{flex:1 1 200px;min-width:0}.ac .in>b{display:block;font-size:15px;overflow-wrap:anywhere}
-  .ac .hs{display:flex;gap:12px;flex:none}.ac .hs div{min-width:54px}.ac .hs span,.ac .s{color:#5F564A;font-size:12.5px}.ac .hs span{display:block}.ac .mo{font-family:'IBM Plex Mono',monospace;font-weight:600}
+  .ac .hs{display:flex;gap:10px;flex:none}.ac .hs div{min-width:50px}.ac .hs span,.ac .s{color:#5F564A;font-size:12.5px}.ac .hs span{display:block}.ac .mo{font-family:'IBM Plex Mono',monospace;font-weight:600}
   .ac .tg{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;background:#EFE9DD;color:#4F463A}.ac .tg.ok{background:#DDEED6;color:#24551F}.ac .tg.no{background:#F9D79F;color:#5E3A06}.ac .tg.ru{background:#FBE3DF;color:#8E2417}
   .ac .sd{width:42px;padding:0!important}.ac .pq{flex:1 1 100%;font-size:13px}.ac h2{font-family:'Bricolage Grotesque',sans-serif;font-size:19px;margin:0 0 8px}.ac .wp{background:#177A3E;color:#fff;min-height:42px;border-radius:10px;padding:0 15px;display:inline-flex;align-items:center;font-weight:700;text-decoration:none}
   .ac .tx{white-space:pre-wrap;background:var(--card);border-radius:10px;padding:11px;overflow-wrap:anywhere}.ac .lg{border-top:1px solid var(--line-strong);padding:8px 0}.ac .ped-eq{min-height:26px;border-radius:0;border-bottom:1.5px solid var(--amber)}
@@ -128,7 +128,7 @@ const AC = (() => {
     let ped = ''; if (p.pedido) { const k = 'ac' + p.id; PED_REG[k] = Object.assign(noPainel(p) || { barris: [10, 20, 30, 50].map((t) => ({ tam: t + 'L', q: Number(p['B' + t]) || 0 })) }, { pedido: p.pedido, op: p.op, cliente: p.cliente, vendedor: p.vendedor, empresa: p.empresa, regiao: p.regiao, previo: p.previo, partir: p.partir, evento: p.evento, endereco: p.endereco }); ped = `<button class="ped-eq" data-ac="ped" data-i="${esc(k)}">${esc(p.pedido)} <span class="ped-eq-ic">▤</span></button> `; }
     return `<div class="li ${x ? 'f' : ''}" style="--c:${COR[opClass(p.op)]}">${edita ? `<div class="fx" style="gap:4px">${btn('ter sd', 'sobe', '▲', `${i} aria-label="Subir parada" ${q === 0 ? 'disabled' : ''}`)}${btn('ter sd', 'desce', '▼', `${i} aria-label="Descer parada" ${q === tot - 1 ? 'disabled' : ''}`)}</div>` : ''}
       <span class="nu">${num}</span><div class="in"><b>${esc(titulo(p))}</b>${ped}${op(p)}<div class="s">${[p.local, p.empresa, p.vendedor].filter((v) => !zero(v)).map(esc).join(', ')}${p.veioDe ? '. Veio de ' + esc(p.veioDe.slice(0, 5)) : ''}</div></div>
-      ${p.sede ? '' : `<div class="hs"><div><span>Previsto</span><b class="mo">${esc(p.previo || '-')}</b></div><div><span>${x ? (x.r === 'ok' ? 'Conclusão' : 'Tentativa') : edita ? 'Depois' : 'Agora'}</span><b class="mo" style="font-size:16px">${esc(x ? (x.quando || '').slice(11) || '-' : eta || '-')}</b></div><div><span>Evento</span><b class="mo">${zero(p.evento) ? '-' : esc(p.evento)}</b></div></div>`}
+      ${p.sede ? '' : `<div class="hs"><div><span>A partir</span><b class="mo">${zero(p.partir) ? '-' : esc(p.partir)}</b></div><div><span>Previsto</span><b class="mo">${esc(p.previo || '-')}</b></div><div><span>${x ? (x.r === 'ok' ? 'Conclusão' : 'Tentativa') : edita ? 'Depois' : 'Agora'}</span><b class="mo" style="font-size:16px">${esc(x ? (x.quando || '').slice(11) || '-' : eta || '-')}</b></div><div><span>Evento</span><b class="mo">${zero(p.evento) ? '-' : esc(p.evento)}</b></div></div>`}
       <span class="tg ${st[0]}">${st[1]}</span>
       ${p.sede ? '' : `<div class="fx">${livre && !x ? btn('lnk', 'fechar', 'Fechar pedido', i) : ''}${livre && x ? btn('lnk', 'reabrir', 'Reabrir pedido', i) : ''}${ordena && x && x.r === 'nao' && !x.adiada ? btn('sec', 'volta', 'Refazer hoje', i) : ''}${ordena && (!x || (x.r === 'nao' && !x.adiada)) ? btn('lnk', 'adiar', 'Adiar', i) : ''}${x && x.foto ? btn('lnk', 'foto', 'Ver foto', `data-i="${esc(x.foto)}"`) : ''}</div>`}
       ${x && x.por ? `<div class="pq">${x.r === 'ok' ? 'Concluída' : 'Não feita'} por ${esc(x.por)}.${x.motivo ? ` ${x.r === 'ok' ? (x.foto ? 'Observação' : 'Sem foto') : 'Motivo'}: ${esc(x.motivo)}.` : ''}</div>` : ''}${ed && ed.tipo === 'fechar' && ed.id === p.id ? formFechar() : ''}</div>`;
@@ -237,7 +237,7 @@ const AC = (() => {
     ocupado = false; render();
   }
   async function atualizar(quieto) {
-    try { const t = await lerServidor(); D = t.acomp || null; reconstruir(t.rotas, t.status, t); if (!ed && !ident && estado.view === 'acomp') render(); } catch (_) { if (!quieto) { erro = 'Sem internet. Mostrando os dados de antes.'; render(); } }
+    try { const t = await lerServidor(); const antes = JSON.stringify(STATUS_MAP) + ULTIMA_ATUALIZACAO; D = t.acomp || null; reconstruir(t.rotas, t.status, t); if (!ed && !ident && estado.view === 'acomp') render(); if (estado.view === 'rotas' && antes !== JSON.stringify(STATUS_MAP) + ULTIMA_ATUALIZACAO && !document.querySelector('.eqm-back.on')) redesenharRotas(); } catch (_) { if (!quieto) { erro = 'Sem internet. Mostrando os dados de antes.'; render(); } }
   }
 
   document.addEventListener('click', async (e) => {
@@ -274,8 +274,24 @@ const AC = (() => {
     if (e.target.id === 'ac-busca') { busca = v; document.getElementById('ac-hist').innerHTML = listaHist(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'ac-pin') document.querySelector('[data-ac="entrar"]').click(); });
-  setInterval(() => { if (estado.view === 'acomp' && !document.hidden && !ed && !ident && !ocupado) atualizar(true); }, 60000);
+  setInterval(() => { if ((estado.view === 'acomp' || estado.view === 'rotas') && !document.hidden && !ed && !ident && !ocupado) atualizar(true); }, 60000);
+
+  // O check da aba Rotas so espelha o Acompanhamento: aqui o mapa de status e
+  // refeito a partir das baixas, para as duas abas nunca divergirem.
+  function refletir(mapa) {
+    if (!D) return;
+    Object.values(D.dias).forEach((d) => d.rotas.forEach((r) => r.paradas.forEach((p) => {
+      if (!p.pedido || !p.op) return; const k = d.dia + '|' + p.pedido + '|' + p.op;
+      if (p.res && (p.res.r === 'ok' || p.res.r === 'nao')) mapa[k] = p.res.r; else delete mapa[k];
+    })));
+  }
+  // Redesenha a aba Rotas sem fechar o que a pessoa tinha aberto.
+  function redesenharRotas() {
+    const ab = [...document.querySelectorAll('.rota:not(.collapsed)')].map((e) => e.id), det = [...document.querySelectorAll('.det-panel.open')].map((e) => e.id), q = document.querySelector('.q-wrap'), x = q ? q.scrollLeft : 0;
+    render(); ab.forEach((i) => { const e = document.getElementById(i); if (e) e.classList.remove('collapsed'); }); det.forEach((i) => { if (document.getElementById(i)) toggleDet(i); });
+    const n = document.querySelector('.q-wrap'); if (n) n.scrollLeft = x;
+  }
 
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  return { tela, telaHist, receber(a) { D = a || null; }, entrou(v) { ed = ident = null; msgs = []; erro = ''; if (v === 'acomp' && DADOS) atualizar(true); if (v === 'hist') { hist = null; histErro = ''; } }, mudouDia() { ed = ident = sim = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
+  return { tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = ident = null; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); if (v === 'hist') { hist = null; histErro = ''; } }, mudouDia() { ed = ident = sim = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
 })();

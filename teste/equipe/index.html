@@ -159,7 +159,7 @@
     const blocos = [["Chopeira", g.CHOPEIRA.map((e) => c(e.n, e.d))], ["Extratora", g.EXTRATORA.map((e) => c(e.n, ""))], ["Barris", bar], ["Cilindro CO²", g.CILINDRO.map((e) => c(e.n, vazio(e.d) ? "" : e.d + " L"))]].filter((b) => b[1].length);
     return blocos.length ? `<div class="eq">${blocos.map((b) => `<div><h3>${b[0]}</h3><div class="chs">${b[1].join("")}</div></div>`).join("")}</div>` : "";
   }
-  function selo(r) { return r.espera ? '<span class="st esp">Aguardando sinal</span>' : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st nao">${r.adiada ? "Adiada" : "Não feita"}</span>`; }
+  function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st nao">${r.adiada ? "Adiada" : "Não feita"}</span>`; }
 
   function parada(p) {
     if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
@@ -169,7 +169,7 @@
       h += `<div class="det"><div class="soft">${p.pedido ? `<b class="mono">#${esc(p.pedido)}</b> ` : ""}${esc(p.endereco)}</div>
         <div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}<div><span>Evento</span><b class="mono">${esc(ev)}</b></div></div>${equip(p)}`;
       if (r) {
-        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.foto ? " Foto enviada." : ""}${r.espera ? " Será enviada quando o sinal voltar." : ""}</div>`;
+        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.foto ? " Foto enviada." : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
       } else if (!form) {
         h += `<div class="bt"><button class="pri" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec" data-a="nao">Não consegui fazer</button></div>`;
