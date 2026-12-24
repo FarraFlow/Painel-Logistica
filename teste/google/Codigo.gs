@@ -27,6 +27,11 @@
  *     Propriedades do script > PINS, com valor "Ana=4821; Beto=7310".
  *     Sem essa propriedade, o painel pede so o nome.
  *
+ *  5) EQUIPE e ACOMPANHAMENTO (novo, arquivo Equipe.gs):
+ *     POST { acao:"equipe_..." } -> pagina do freteiro/ajudante
+ *     POST { acao:"ac_..." }     -> aba Acompanhamento (com PIN)
+ *     GET  ?acao=historico e ?acao=foto&id=...
+ *
  * Chave do status: dia + pedido + operacao.
  *   Ex.: (SAB|30835|MONTAGEM) e (DOM|30835|MONTAGEM) sao INDEPENDENTES.
  *   Marcar um pedido num dia nao reflete no mesmo pedido em outro dia.
@@ -73,6 +78,10 @@ function doPost(e) {
     if (payload.acao === 'enviar_dias') {
       return receberDias(payload);
     }
+    // Pagina da equipe e aba Acompanhamento (arquivo Equipe.gs)
+    if (/^(equipe|ac)_/.test(String(payload.acao || ''))) {
+      return jsonOut(tratarEquipe(payload));
+    }
     if (payload.acao) return resposta(false, 'acao desconhecida');
 
     // Macro: publicacao em massa das 3 abas
@@ -86,6 +95,8 @@ function doGet(e) {
   // Painel le os status ao vivo (sem o atraso de cache do CSV)
   try {
     if (e && e.parameter && e.parameter.acao === 'dados') return jsonOut(lerTudo());
+    if (e && e.parameter && e.parameter.acao === 'historico') return jsonOut(eqHistorico());
+    if (e && e.parameter && e.parameter.acao === 'foto') return jsonOut(eqLerFoto(e.parameter.id));
     return jsonOut({ ok: true, status: lerStatus() });
   } catch (err) {
     return resposta(false, String(err));

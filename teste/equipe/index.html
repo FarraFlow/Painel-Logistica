@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TESTE · Minha rota · Farra Flow</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=IBM+Plex+Mono:wght@600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+  :root{--paper:#FAF6EF;--paper-2:#F2EBDF;--ink:#1C1813;--soft:#5F564A;--line:#D2C4AC;--amber:#C8761B;--amber-deep:#8F4F0E;--card:#FFFDF9;}
+  *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;}
+  body{background:var(--paper);color:var(--ink);font:16px/1.4 'IBM Plex Sans',sans-serif;}
+  #app{max-width:560px;margin:0 auto;min-height:100vh;}
+  h1,h2{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;line-height:1.1;}
+  button,select,input[type=text]{font:600 16px 'IBM Plex Sans',sans-serif;min-height:52px;border-radius:12px;color:var(--ink);width:100%;}
+  button{cursor:pointer;} button:disabled{opacity:.4;}
+  .pri{background:var(--ink);color:var(--paper);border:0;} .sec{background:var(--card);border:1.5px solid var(--amber);color:var(--amber-deep);}
+  .lnk{background:none;border:0;text-decoration:underline;min-height:44px;}
+  select,input[type=text]{background:var(--card);border:1px solid #A89A82;padding:0 12px;margin-top:6px;}
+  label{font-weight:600;font-size:15px;display:block;}
+  .faixa{background:#8A2BE2;color:#fff;text-align:center;font-weight:700;font-size:12px;padding:5px;}
+  .topo{background:var(--ink);color:var(--paper);padding:20px 18px 18px;position:sticky;top:0;z-index:5;}
+  .topo .l{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px;}
+  .topo p{font-size:14px;color:#E3D9C8;margin-top:5px;}
+  .topo .q{width:auto;min-height:44px;background:none;border:1px solid #8A7D69;color:var(--paper);padding:0 14px;font-size:15px;}
+  .mapa{background:#F0B45A;color:var(--ink);min-height:50px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none;}
+  .corpo{padding:16px;display:flex;flex-direction:column;gap:12px;}
+  .aviso{background:#F9D79F;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;}
+  .erro{background:#FBE3DF;color:#8E2417;border-radius:12px;padding:12px 14px;font-weight:600;}
+  .par{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--c,#7A7167);border-radius:14px;overflow:hidden;}
+  .par>.cab{background:none;border:0;border-radius:0;display:flex;gap:10px;align-items:center;text-align:left;padding:12px;min-height:64px;}
+  .num{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;flex:none;font-size:15px;}
+  .nome{flex:1;min-width:0;} .nome b{display:block;font-size:16.5px;overflow-wrap:anywhere;}
+  .op{font-size:11.5px;font-weight:700;letter-spacing:.4px;padding:3px 8px;border-radius:6px;display:inline-block;margin:4px 8px 0 0;}
+  .MONTAGEM{background:#E8F2E4;color:#2F6B2A;--c:#1FA84A;} .RECOLHA{background:#E2EEF6;color:#1F5C86;--c:#1565C0;} .ENTREGA{background:#FBEEDC;color:#8A500B;--c:#F07F09;}
+  .RECARGA{background:#EFE7F4;color:#6A3E8E;--c:#9C27B0;} .OUTRO{background:#ECE7DE;color:#5A5141;--c:#7A7167;}
+  .par.MONTAGEM,.par.RECOLHA,.par.ENTREGA,.par.RECARGA,.par.OUTRO{background:var(--card);color:var(--ink);}
+  .soft{color:var(--soft);} .p{font-size:14px;} .mono{font-family:'IBM Plex Mono',monospace;font-weight:600;}
+  .ev{text-align:right;} .ev span{display:block;font-size:12px;color:var(--soft);font-weight:500;}
+  .st{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:7px;} .st.ok{background:#DDEED6;color:#24551F;} .st.nao{background:#F9D79F;color:#5E3A06;} .st.esp{background:#E3DDF5;color:#46308A;}
+  .det{padding:2px 14px 16px;display:flex;flex-direction:column;gap:12px;}
+  .tres{display:flex;flex-wrap:wrap;gap:6px 24px;} .tres div span{display:block;font-size:13px;color:var(--soft);}
+  .eq{background:var(--paper-2);border-radius:12px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .eq h3{font-size:12.5px;color:var(--soft);margin-bottom:5px;} .chs{display:flex;flex-wrap:wrap;gap:6px;}
+  .ch{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;overflow-wrap:anywhere;} .ch b{display:block;font-family:'IBM Plex Mono',monospace;font-size:14.5px;}
+  .foto{width:100%;max-height:260px;object-fit:cover;border-radius:12px;} .bt{display:flex;flex-direction:column;gap:8px;}
+  .tela{padding:64px 22px 24px;display:flex;flex-direction:column;gap:14px;}
+  :focus-visible{outline:3px solid var(--amber);outline-offset:2px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+  // ====== AMBIENTE DE TESTE ======  mesma URL usada em teste/index.html
+  const APPS_URL = "https://script.google.com/macros/s/AKfycbykOwakp2ZMRKsj4q6UzYnLj0wLaZeDZay7y43FqxlxoMW5yiPc47nwun7rfO0tzESE/exec";
+  const SEDE = "RUA MAXWELL, 418 - ANDARAÍ, RIO DE JANEIRO";
+  const MOTIVOS = ["Cliente ausente", "Evento ainda não terminou", "Local fechado", "Acesso não liberado", "Outro motivo"];
+  const DIAS = { SEG: "segunda", TER: "terça", QUA: "quarta", QUI: "quinta", SEX: "sexta", SAB: "sábado", DOM: "domingo" };
+
+  const codigo = location.hash.slice(1).replace(/[^A-Za-z0-9]/g, "");
+  const app = document.getElementById("app");
+  let rota = null, erro = "", aberta = null, form = null, foto = "", motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "";
+
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const guardar = (k, v) => { try { localStorage.setItem("eq_" + k + "_" + codigo, v); } catch (_) {} };
+  const guardado = (k) => { try { return localStorage.getItem("eq_" + k + "_" + codigo) || ""; } catch (_) { return ""; } };
+  const vazio = (v) => ["", "0"].includes(String(v == null ? "" : v).trim());
+  const cor = (op) => ["MONTAGEM", "RECOLHA", "ENTREGA"].includes(op) ? op : /CARREG|CARGA/.test(op) ? "RECARGA" : "OUTRO";
+
+  // ---------- Fila no aparelho: baixa e foto nao se perdem sem sinal ----------
+  const banco = new Promise((ok) => {
+    try { const r = indexedDB.open("farraflow_equipe", 1); r.onupgradeneeded = () => r.result.createObjectStore("fila", { keyPath: "k" }); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (_) { ok(null); }
+  });
+  async function bd(modo, fn) {
+    const b = await banco; if (!b) return null;
+    return new Promise((ok) => { const t = b.transaction("fila", modo), r = fn(t.objectStore("fila")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ok(null); });
+  }
+  async function porNaFila(x) { fila[x.id] = x; await bd("readwrite", (s) => s.put({ k: codigo + "|" + x.id, codigo, x })); }
+  async function tirarDaFila(x) { if (fila[x.id] !== x) return; delete fila[x.id]; await bd("readwrite", (s) => s.delete(codigo + "|" + x.id)); }
+
+  async function pedir(corpo) {
+    const x = await fetch(APPS_URL, { method: "POST", body: JSON.stringify(corpo) });
+    if (!x.ok) throw new Error("rede");
+    return x.json();
+  }
+
+  function receber(r) {
+    const ordem = r.paradas.map((p) => p.id).join("\n"), antes = guardado("ordem");
+    if (antes && antes !== ordem) { const prox = r.paradas.find((p) => !p.res && !p.sede); aviso = prox ? "Próxima parada: " + prox.cliente + "." : "Confira as paradas."; if (!form) aberta = prox ? prox.id : null; }
+    guardar("ordem", ordem); guardar("rota", JSON.stringify(r));
+    const nova = !rota; rota = r; erro = "";
+    if (nova && !aberta) abrirProxima();
+  }
+  function abrirProxima() { const p = rota.paradas.find((q) => !resultado(q) && !q.sede); aberta = p ? p.id : null; }
+
+  async function carregar() {
+    if (!codigo) { erro = "Abra a página pelo link enviado pelo plantonista."; return desenhar(); }
+    try {
+      const r = await pedir({ acao: "equipe_ler", codigo });
+      if (r.ok) { receber(r); falha = ""; } else { rota = null; erro = r.mensagem || "Não consegui abrir a rota."; }
+    } catch (_) {
+      falha = "Sem sinal. Mostrando a última versão salva neste celular.";
+      if (!rota) { try { rota = JSON.parse(guardado("rota")); abrirProxima(); } catch (_) { rota = null; erro = "Sem sinal. Tente de novo em instantes."; } }
+    }
+    if (!form) desenhar();
+  }
+
+  async function enviarFila() {
+    if (enviando) return; enviando = true;
+    for (const x of Object.values(fila)) {
+      Object.defineProperty(x, "tentada", { value: true, configurable: true });
+      try {
+        const r = await pedir(Object.assign({ acao: "equipe_baixa", codigo }, x));
+        if (r.ok) { await tirarDaFila(x); receber(r); falha = ""; }
+        else if (r.codigo === "OCUPADO" || !r.codigo) { break; }
+        else { await tirarDaFila(x); aviso = ""; falha = nomeDe(x.id) + ": " + r.mensagem; aberta = x.id; }
+      } catch (_) { break; }
+      if (!form) desenhar();
+    }
+    enviando = false;
+    if (Object.values(fila).some((x) => !x.tentada)) enviarFila();      // entrou outra enquanto enviava
+  }
+  const nomeDe = (id) => { const p = rota && rota.paradas.find((q) => q.id === id); return p ? p.cliente : "Parada"; };
+
+  // Resultado visivel: o que esta na fila vale mais do que o que veio do servidor.
+  function resultado(p) { const f = fila[p.id]; if (f) return f.r ? { r: f.r, motivo: f.motivo, por: f.por, quando: f.quando, foto: !!f.foto || p.temFoto, espera: true } : null; return p.res; }
+
+  function agora() { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+  async function salvar(id, r) {
+    const x = { id, r, por: nome, motivo: r === "nao" ? (motivo === "Outro motivo" ? texto.trim() : motivo) : "", quando: agora() };
+    if (foto) x.foto = foto;
+    await porNaFila(x); form = null; foto = motivo = texto = ""; falha = "";
+    if (r) abrirProxima(); desenhar(); enviarFila();
+  }
+
+  function lerFoto(arq) {
+    if (!arq) return;
+    const url = URL.createObjectURL(arq), im = new Image();
+    im.onload = () => {
+      const e = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(im.naturalWidth * e); c.height = Math.round(im.naturalHeight * e);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); foto = c.toDataURL("image/jpeg", 0.7);
+      URL.revokeObjectURL(url); desenhar();
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); falha = "Não consegui ler essa foto. Tente tirar outra."; desenhar(); };
+    im.src = url;
+  }
+
+  // ---------- Telas ----------
+  function equip(p) {
+    const g = { CHOPEIRA: [], BARRIL: [], EXTRATORA: [], CILINDRO: [] };
+    p.equip.forEach((e) => { if (g[e.cat]) g[e.cat].push(e); });
+    const c = (n, d) => `<div class="ch">${vazio(n) ? "" : `<b>${esc(n)}</b>`}${esc(d)}</div>`;
+    const bar = g.BARRIL.length ? g.BARRIL.map((e) => c(e.n, e.d + (vazio(e.n) ? " sem número" : ""))) : [10, 20, 30, 50].filter((t) => Number(p["B" + t]) > 0).map((t) => c(p["B" + t] + "×", t + " L"));
+    const blocos = [["Chopeira", g.CHOPEIRA.map((e) => c(e.n, e.d))], ["Extratora", g.EXTRATORA.map((e) => c(e.n, ""))], ["Barris", bar], ["Cilindro CO²", g.CILINDRO.map((e) => c(e.n, vazio(e.d) ? "" : e.d + " L"))]].filter((b) => b[1].length);
+    return blocos.length ? `<div class="eq">${blocos.map((b) => `<div><h3>${b[0]}</h3><div class="chs">${b[1].join("")}</div></div>`).join("")}</div>` : "";
+  }
+  function selo(r) { return r.espera ? '<span class="st esp">Aguardando sinal</span>' : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st nao">${r.adiada ? "Adiada" : "Não feita"}</span>`; }
+
+  function parada(p) {
+    if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
+    const r = resultado(p), ab = aberta === p.id, ev = vazio(p.evento) ? "-" : p.evento, i = esc(p.id);
+    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome"><b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span><span class="soft p">${esc(p.local)}</span></span>${r ? selo(r) : `<span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span>`}</button>`;
+    if (ab) {
+      h += `<div class="det"><div class="soft">${p.pedido ? `<b class="mono">#${esc(p.pedido)}</b> ` : ""}${esc(p.endereco)}</div>
+        <div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}<div><span>Evento</span><b class="mono">${esc(ev)}</b></div></div>${equip(p)}`;
+      if (r) {
+        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.foto ? " Foto enviada." : ""}${r.espera ? " Será enviada quando o sinal voltar." : ""}</div>`;
+        if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
+      } else if (!form) {
+        h += `<div class="bt"><button class="pri" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec" data-a="nao">Não consegui fazer</button></div>`;
+      } else {
+        const obrig = form === "ok" && (p.op === "MONTAGEM" || p.op === "ENTREGA"), temFoto = foto || (form === "ok" && p.temFoto);
+        h += '<div class="bt">';
+        if (form === "nao") h += `<label>O que aconteceu?<select id="mot"><option value="">Escolha o motivo</option>${MOTIVOS.map((m) => `<option ${m === motivo ? "selected" : ""}>${m}</option>`).join("")}</select></label>${motivo === "Outro motivo" ? `<label>Escreva em poucas palavras<input id="txt" type="text" maxlength="80" value="${esc(texto)}"></label>` : ""}`;
+        else h += `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar."}</div>`;
+        if (foto) h += `<img class="foto" src="${foto}" alt="Foto tirada agora">`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo.</div>';
+        const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : !obrig || temFoto;
+        h += `<button class="sec" data-a="foto">${foto ? "Tirar outra" : form === "nao" ? "Tirar foto (opcional)" : "Tirar foto"}</button><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div>`;
+      }
+      h += "</div>";
+    }
+    return h + "</div>";
+  }
+
+  function mapa() {
+    const fim = rota.paradas.filter((p) => resultado(p) && !vazio(p.endereco)), pend = rota.paradas.filter((p) => !resultado(p) && !vazio(p.endereco));
+    const de = fim.length ? fim[fim.length - 1].endereco : SEDE;
+    return "https://www.google.com/maps/dir/" + [pend.length ? de : SEDE].concat((pend.length ? pend : rota.paradas).map((p) => p.endereco)).filter((e) => !vazio(e)).map(encodeURIComponent).join("/");
+  }
+
+  function desenhar() {
+    const teste = '<div class="faixa">AMBIENTE DE TESTE</div>';
+    if (!rota) { app.innerHTML = teste + `<div class="tela"><h1>Minha rota</h1>${erro ? `<div class="erro">${esc(erro)}</div>${codigo ? '<button class="sec" data-a="tentar">Tentar de novo</button>' : ""}` : '<p class="soft">Carregando...</p>'}</div>`; return; }
+    if (!nome || trocando) {
+      const pess = [rota.motorista, rota.ajudante].filter((n) => !vazio(n));
+      app.innerHTML = teste + `<div class="tela"><h1>Rota ${esc(rota.rota)}, ${DIAS[rota.dia]}</h1><p class="soft">Quem vai usar o aplicativo?</p>${pess.map((n) => `<button class="sec" data-a="usar" data-i="${esc(n)}">${esc(n)}</button>`).join("")}<label>Outra pessoa<input id="outro" type="text" maxlength="40" placeholder="Nome"></label><button class="pri" data-a="outro">Entrar</button></div>`;
+      return;
+    }
+    const uteis = rota.paradas.filter((p) => !p.sede), n = uteis.filter(resultado).length;
+    app.innerHTML = teste + `<header class="topo"><div class="l"><div><h1>Rota ${esc(rota.rota)}</h1><p>${DIAS[rota.dia]}, ${esc(rota.data.slice(0, 5))}. ${n} de ${uteis.length} informadas</p></div><button class="q" data-a="trocar">${esc(nome)}</button></div><a class="mapa" href="${esc(mapa())}" target="_blank" rel="noopener">Abrir mapa da rota</a></header>
+      <main class="corpo">${falha ? `<div class="erro" role="alert">${esc(falha)}</div>` : ""}${aviso ? `<div class="aviso"><div><b>Rota alterada.</b> ${esc(aviso)}</div><button class="pri" data-a="ciente">Entendi</button></div>` : ""}
+      ${rota.quebrou && n === uteis.length ? '<div class="aviso"><b>Suas paradas foram passadas para outras rotas.</b></div>' : n === uteis.length ? '<div class="aviso" style="background:var(--paper-2)"><b>Todas as paradas foram informadas.</b></div>' : ""}${rota.paradas.map(parada).join("")}</main><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
+  }
+
+  app.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const a = b.dataset.a, i = b.dataset.i;
+    if (a === "abrir") { aberta = aberta === i ? null : i; form = null; foto = motivo = texto = ""; }
+    else if (a === "ok" || a === "nao") { form = a; foto = motivo = texto = ""; }
+    else if (a === "cancelar") { form = null; foto = motivo = texto = ""; }
+    else if (a === "foto") { document.getElementById("cam").click(); return; }
+    else if (a === "salvar") { b.disabled = true; salvar(i, form); return; }
+    else if (a === "reabrir") { foto = ""; salvar(i, ""); aberta = i; return; }
+    else if (a === "usar" || a === "outro") { const n = a === "usar" ? i : document.getElementById("outro").value.trim(); if (!n) return; nome = n; trocando = false; guardar("nome", n); }
+    else if (a === "trocar") trocando = true;
+    else if (a === "ciente") aviso = "";
+    else if (a === "tentar") { erro = ""; desenhar(); carregar(); return; }
+    desenhar();
+  });
+  app.addEventListener("change", (e) => {
+    if (e.target.id === "cam") lerFoto(e.target.files[0]);
+    if (e.target.id === "mot") { motivo = e.target.value; desenhar(); if (motivo === "Outro motivo") document.getElementById("txt").focus(); }
+  });
+  app.addEventListener("input", (e) => { if (e.target.id === "txt") { texto = e.target.value; document.getElementById("salvar").disabled = !texto.trim(); } });
+
+  async function ciclo() { await enviarFila(); if (!form && !trocando) await carregar(); }
+  addEventListener("online", ciclo);
+  addEventListener("hashchange", () => location.reload());
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ciclo(); });
+  setInterval(() => { if (!document.hidden) ciclo(); }, 60000);
+
+  (async () => {
+    nome = guardado("nome"); desenhar();
+    ((await bd("readonly", (s) => s.getAll())) || []).filter((l) => l.codigo === codigo).forEach((l) => { fila[l.x.id] = l.x; });
+    await carregar(); enviarFila();
+  })();
+}
+</script>
+</body>
+</html>

@@ -33,9 +33,10 @@ function lerAba(nome) {
 
 function lerTudo() {
   var barris = lerAba('BARRIS');
+  var ctx = eqContexto(), acomp = eqAcompanhamento(ctx);   // Equipe.gs
   return {
     ok: true,
-    rotas: lerAba('ROTAS'), equip_det: lerAba('EQUIP_DET'), equip: lerAba('EQUIP'),
+    rotas: eqRotasAjustadas(ctx, acomp), acomp: acomp, equip_det: lerAba('EQUIP_DET'), equip: lerAba('EQUIP'),
     status: lerStatus(),
     barris: barris,
     alocacao: montarAlocacao(lerAba('PEDIDOS'), lerAba('PED_QTD'), lerAba('EQUIP_ALOC'), barris)

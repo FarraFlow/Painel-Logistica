@@ -108,8 +108,9 @@
   .day .badge{display:inline-block;margin-left:6px;font-size:11px;color:var(--amber);}
   .day.active .badge{color:#F4B468;}
 
-  .views{display:flex;gap:4px;margin-top:12px;}
-  .view-tab{flex:1;text-align:center;padding:9px 0;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-soft);border-bottom:2px solid transparent;transition:all .15s;}
+  .views{display:flex;gap:4px 14px;margin-top:12px;overflow-x:auto;scrollbar-width:none;}
+  .views::-webkit-scrollbar{display:none;}
+  .view-tab{flex:1 0 auto;text-align:center;padding:9px 0;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-soft);border-bottom:2px solid transparent;transition:all .15s;}
   .view-tab.active{color:var(--amber-deep);border-color:var(--amber);}
 
   .content{padding:16px 14px 0;}
@@ -303,6 +304,7 @@
   }
 </style>
 
+<script src="acompanhamento.js"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -449,15 +451,23 @@
     estadoCarga="carregando"; render();
     try{
       const t=await lerServidor();
-      const rObjs=t.rotas||[];
       BARRIS=t.barris||[]; ALOC=t.alocacao||[];
-      const built=buildDADOS(rObjs,t.equip_det||[],t.equip||[]);
-      DADOS=built; DETALHES=built.DETALHES;
-      ULTIMA_ATUALIZACAO=(rObjs[0]&&rObjs[0].PublicadoEm)?rObjs[0].PublicadoEm:'—';
-      aplicarStatus(t.status);
+      reconstruir(t.rotas,t.status,t);
+      AC.receber(t.acomp);
       estadoCarga="ok";
     }catch(err){ estadoCarga="erro"; mensagemErro=String(err.message||err); }
     render();
+  }
+
+  // Remonta os dados do painel. Usado na carga e depois de cada alteracao
+  // feita no Acompanhamento (que devolve rotas e status atualizados).
+  let EQUIP_BRUTO={equip_det:[],equip:[]};
+  function reconstruir(rotas,status,t){
+    if(t) EQUIP_BRUTO={equip_det:t.equip_det||[],equip:t.equip||[]};
+    const rObjs=rotas||[];
+    DADOS=buildDADOS(rObjs,EQUIP_BRUTO.equip_det,EQUIP_BRUTO.equip); DETALHES=DADOS.DETALHES;
+    ULTIMA_ATUALIZACAO=(rObjs[0]&&rObjs[0].PublicadoEm)?rObjs[0].PublicadoEm:'—';
+    aplicarStatus(status);
   }
 
   async function lerServidor(){
@@ -588,6 +598,10 @@
       }
     }else if(estado.view==="equip"){
       body=renderEquip();
+    }else if(estado.view==="acomp"){
+      body=AC.tela();
+    }else if(estado.view==="hist"){
+      body=AC.telaHist();
     }else{
       body=renderVendedor(rotas);
     }
@@ -602,6 +616,8 @@
           <div class="view-tab ${estado.view==='rotas'?'active':''}" onclick="setView('rotas')">Rotas</div>
           <div class="view-tab ${estado.view==='equip'?'active':''}" onclick="setView('equip')">Barris</div>
           <div class="view-tab ${estado.view==='vend'?'active':''}" onclick="setView('vend')">Vendedor</div>
+          <div class="view-tab ${estado.view==='acomp'?'active':''}" onclick="setView('acomp')">Acompanhamento</div>
+          <div class="view-tab ${estado.view==='hist'?'active':''}" onclick="setView('hist')">Histórico</div>
         </div>
       </div>
       <div class="content">${body}</div>`;
@@ -1125,8 +1141,8 @@
     }
   }
 
-  function setDia(d){if(!podeSair())return;estado.dia=d;salvarEstado();render();}
-  function setView(v){if(!podeSair())return;estado.view=v;salvarEstado();render();}
+  function setDia(d){if(!podeSair())return;estado.dia=d;salvarEstado();AC.mudouDia();render();}
+  function setView(v){if(!podeSair())return;estado.view=v;salvarEstado();AC.entrou(v);render();}
   function setRotasView(v){estado.rotasView=v;salvarEstado();render();}
   function setVendedor(v){estado.vendedor=v;salvarEstado();render();}
   function temEquip(p){

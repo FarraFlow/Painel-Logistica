@@ -1,0 +1,775 @@
+/**********************************************************************
+ * EQUIPE e ACOMPANHAMENTO  -  terceiro arquivo do mesmo projeto Apps Script.
+ *
+ * O que faz:
+ *   - pagina da equipe (freteiro/ajudante): le so a rota do link e da baixa;
+ *   - aba Acompanhamento: reordenar, carro quebrado, adiar, fechar, reabrir,
+ *     inicio e termino da rota;
+ *   - aba Historico: baixas e fotos dos ultimos 60 dias.
+ *
+ * NAO mexe nas abas da macro (ROTAS, EQUIP...), nem na roteirizacao e
+ * simulacao da planilha do Excel.
+ *
+ * Abas proprias (criadas sozinhas):
+ *   HISTORICO    uma linha por parada informada (data + dia + pedido + operacao)
+ *   AJUSTES      ordem alterada no painel, uma linha por data
+ *   ADIADAS      paradas passadas para outro dia
+ *   HORAS_ROTA   inicio e termino informados pelo plantonista
+ *   ACESSOS      codigo do link de cada rota
+ *   PREVISOES    ultima previsao calculada de cada rota
+ *   LOG_PAINEL   quem mudou o que
+ *
+ * PRIMEIRA VEZ: escolha a funcao instalarEquipe no editor e clique em
+ * Executar. Ela cria as abas, a pasta de fotos e a limpeza diaria.
+ *
+ * Propriedades do script (Configuracoes do projeto > Propriedades do script):
+ *   PINS            ja existe no projeto: "Ana=4821; Beto=7310"
+ *   PLANTONISTAS    opcional: "Ana; Beto". So eles marcam "ciente".
+ *   ROUTES_API_KEY  opcional: chave da Google Routes API. Sem ela, a previsao
+ *                   usa os horarios previos da planilha.
+ *   LIMITE_PRO      opcional: consultas com transito por mes (padrao 1500)
+ *   LIMITE_BASICO   opcional: consultas sem transito por mes (padrao 1500)
+ **********************************************************************/
+
+// true = ambiente de teste: o link da equipe nao vence e a previsao trata
+// qualquer dia publicado como se fosse hoje. Em producao, mudar para false.
+var EQ_TESTE = true;
+
+var EQ_DIAS_FOTOS = 60;
+var EQ_SEDE = 'RUA MAXWELL, 418 - ANDARAÍ, RIO DE JANEIRO';
+var EQ_PASTA = 'Fotos Painel Farra Flow' + (EQ_TESTE ? ' (teste)' : '');
+var EQ_DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
+var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 45, RECOLHA: 30, RECARREGAR: 30, DESCARREGAR: 30,
+                      CARREGAR: 30, DESCARGA: 30, 'BUSCAR CARGA': 30 };
+var EQ_ABAS = {
+  HISTORICO: ['Chave', 'Data', 'Dia', 'Rota', 'Num', 'Pedido', 'Operacao', 'Cliente', 'Empresa',
+              'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada'],
+  AJUSTES: ['Data', 'Ajuste', 'Quem', 'Quando'],
+  ADIADAS: ['Id', 'DeData', 'DeRota', 'ParaData', 'ParaDia', 'ParaRota', 'Pos', 'Parada',
+            'Motivo', 'Quem', 'Quando'],
+  HORAS_ROTA: ['Chave', 'Data', 'Rota', 'Inicio', 'Termino', 'Quem', 'Quando'],
+  ACESSOS: ['Codigo', 'Data', 'Dia', 'Rota', 'CriadoEm'],
+  PREVISOES: ['Chave', 'Previsao', 'Quando'],
+  LOG_PAINEL: ['Id', 'Quando', 'Data', 'Quem', 'Texto', 'Ciente']
+};
+
+// ---------------------------------------------------------------------------
+// Entrada: chamado pelo doPost do Codigo.gs para acoes que comecam com
+// "equipe_" ou "ac_". Devolve um objeto; o Codigo.gs transforma em JSON.
+// ---------------------------------------------------------------------------
+function tratarEquipe(p) {
+  var acao = String(p.acao);
+  if (acao === 'equipe_ler') return equipeLer(p);
+  if (acao === 'equipe_baixa') return comTrava(function () { return equipeBaixa(p); });
+
+  var quem = quemPainel(p);
+  if (quem.codigo) return erroObj(quem.codigo, quem.mensagem);
+  p.quemNome = quem.nome;
+  if (acao === 'ac_entrar') return { ok: true, quem: quem.nome, plantonista: ehPlantonista(quem.nome) };
+  if (acao === 'ac_simular') return acSimular(p);
+
+  var mapa = { ac_reservar: acReservar, ac_liberar: acLiberar, ac_ordem: acOrdem, ac_quebra: acQuebra,
+               ac_adiar: acAdiar, ac_fechar: acFechar, ac_reabrir: acReabrir, ac_hora: acHora,
+               ac_ciente: acCiente, ac_acesso: acAcesso };
+  if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
+  return comTrava(function () { return mapa[acao](p); });
+}
+
+function comTrava(fn) {
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(20000)) return erroObj('OCUPADO', 'Outra gravacao em andamento. Tente de novo.');
+  try { var r = fn(); SpreadsheetApp.flush(); return r; } finally { trava.releaseLock(); }
+}
+
+// PIN pessoal, com freio para tentativas em serie.
+function quemPainel(p) {
+  var cache = CacheService.getScriptCache();
+  var erros = Number(cache.get('pin_erros') || 0);
+  if (erros >= 30) return { codigo: 'PIN', mensagem: 'Muitas tentativas de PIN. Aguarde 10 minutos.' };
+  var q = quemGrava(p);
+  if (q.codigo === 'PIN') cache.put('pin_erros', String(erros + 1), 600);
+  return q;
+}
+
+function ehPlantonista(nome) {
+  var lista = PropertiesService.getScriptProperties().getProperty('PLANTONISTAS');
+  if (!lista) return true;
+  return lista.split(';').some(function (n) { return n.trim().toLowerCase() === String(nome).toLowerCase(); });
+}
+
+// ---------------------------------------------------------------------------
+// Abas proprias
+// ---------------------------------------------------------------------------
+function eqAba(nome) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), aba = ss.getSheetByName(nome), cab = EQ_ABAS[nome];
+  if (!aba) {
+    aba = ss.insertSheet(nome);
+    aba.getRange(1, 1, 1, cab.length).setNumberFormat('@').setValues([cab]);
+  }
+  return aba;
+}
+
+function eqGravar(nome, campo, valor, obj) {          // atualiza a linha ou cria uma nova
+  var aba = eqAba(nome), cab = EQ_ABAS[nome], n = aba.getLastRow(), linha = 0;
+  if (campo && n >= 2) {
+    var col = aba.getRange(2, cab.indexOf(campo) + 1, n - 1, 1).getValues();
+    for (var i = 0; i < col.length; i++) if (String(col[i][0]) === String(valor)) { linha = i + 2; break; }
+  }
+  if (!linha) linha = n + 1;
+  if (linha > aba.getMaxRows()) aba.insertRowsAfter(aba.getMaxRows(), 200);
+  aba.getRange(linha, 1, 1, cab.length).setNumberFormat('@').setValues([cab.map(function (c) {
+    return obj[c] == null ? '' : String(obj[c]);
+  })]);
+}
+
+function eqApagar(nome, testa) {
+  var aba = eqAba(nome), linhas = lerAba(nome);
+  for (var i = linhas.length - 1; i >= 0; i--) if (testa(linhas[i])) aba.deleteRow(i + 2);
+}
+
+// ---------------------------------------------------------------------------
+// Datas e horas
+// ---------------------------------------------------------------------------
+function eqAgora() { return Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm'); }
+function eqHoje() { return eqAgora().slice(0, 10); }
+function eqOrd(data) { return data.slice(6, 10) + data.slice(3, 5) + data.slice(0, 2); }     // dd/MM/yyyy -> yyyyMMdd
+function eqDate(data) { return new Date(+data.slice(6, 10), +data.slice(3, 5) - 1, +data.slice(0, 2), 12); }
+function eqMais(data, n) {
+  var d = eqDate(data); d.setDate(d.getDate() + n);
+  return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+}
+function eqDiaDe(data) { return EQ_DOW[eqDate(data).getDay()]; }
+
+function eqMin(h) {                                    // "09:30", "13H", "11H30" -> minutos
+  var m = /^\s*(\d{1,2})\s*[:hH]\s*(\d{2})?/.exec(String(h == null ? '' : h));
+  if (m) return +m[1] * 60 + (+m[2] || 0);
+  var f = parseFloat(String(h || '').replace(',', '.'));
+  return f > 0 && f < 1 ? Math.round(f * 1440) : null;
+}
+function eqHm(m) {
+  if (m == null) return '';
+  m = ((Math.round(m) % 1440) + 1440) % 1440;
+  return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
+}
+
+// Data de cada dia publicado: vem da aba EQUIP (Controle_Equip da planilha).
+// Se faltar, usa a semana de terca a segunda da ultima publicacao.
+function eqDatas(ctx) {
+  var out = {};
+  ctx.equip.forEach(function (e) {
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(e.Data) && eqDiaDe(e.Data) === e.Dia) out[e.Dia] = e.Data;
+  });
+  var pub = ctx.rotas.length ? String(ctx.rotas[0].PublicadoEm).slice(0, 10) : '';
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(pub)) pub = eqHoje();
+  var terca = eqMais(pub, -((eqDate(pub).getDay() + 5) % 7));
+  for (var i = 0; i < 7; i++) { var d = eqMais(terca, i), s = eqDiaDe(d); if (!out[s]) out[s] = d; }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Contexto: cada aba e lida uma vez so por chamada
+// ---------------------------------------------------------------------------
+function eqContexto() {
+  var ctx = { rotas: lerAba('ROTAS'), equip: lerAba('EQUIP'), hist: {}, ajustes: {}, adiadas: lerAba('ADIADAS'),
+              horas: {}, prev: {}, status: {}, agora: eqAgora() };
+  lerAba('HISTORICO').forEach(function (h) { ctx.hist[h.Chave] = h; });
+  lerAba('AJUSTES').forEach(function (a) { try { ctx.ajustes[a.Data] = JSON.parse(a.Ajuste); } catch (e) {} });
+  lerAba('HORAS_ROTA').forEach(function (h) { ctx.horas[h.Chave] = h; });
+  lerAba('PREVISOES').forEach(function (h) { try { ctx.prev[h.Chave] = JSON.parse(h.Previsao); } catch (e) {} });
+  lerStatus().forEach(function (s) { ctx.status[s.dia + '|' + s.pedido + '|' + s.operacao] = s; });
+  ctx.datas = eqDatas(ctx);
+  return ctx;
+}
+
+function eqReal(ped) { return /^\d+$/.test(String(ped)) && Number(ped) > 0; }
+
+function eqParada(r, n) {
+  var op = String(r.Operacao || '').toUpperCase().trim(), real = eqReal(r.Pedido);
+  return { id: real ? r.Pedido + '|' + op : '@' + r.RotaNum + '.' + n + '|' + op, pedido: real ? r.Pedido : '',
+    op: op, cliente: r.Cliente, empresa: r.Empresa, vendedor: r.Vendedor, local: r.Local, regiao: r.Regiao,
+    endereco: r.Endereco, previo: eqMin(r.HrPrevio) ? eqHm(eqMin(r.HrPrevio)) : '', partir: r.APartirDe,
+    evento: r.Evento, B10: r.B10, B20: r.B20, B30: r.B30, B50: r.B50 };
+}
+
+function eqAssinatura(linhas) {
+  var txt = linhas.map(function (r) { return [r.RotaNum, r.Pedido, r.Operacao, r.Cliente].join('|'); }).join('\n');
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, txt, Utilities.Charset.UTF_8));
+}
+
+// Monta um dia com os ajustes do painel por cima do que a macro publicou.
+//  - se o dia foi republicado com alteracao, vale a ordem do Excel;
+//  - baixas, fotos, motivos e adiadas nunca se perdem.
+function eqMontarDia(ctx, dia) {
+  var data = ctx.datas[dia], linhas = ctx.rotas.filter(function (r) { return r.Dia === dia; });
+  var rotas = [], porNum = {}, pool = {}, conta = {};
+  linhas.forEach(function (r) {
+    if (!porNum[r.RotaNum]) {
+      porNum[r.RotaNum] = { rota: r.RotaNum, motorista: r.Motorista, ajudante: r.Ajudante, link: r.LinkMaps, ids: [] };
+      rotas.push(porNum[r.RotaNum]);
+    }
+    conta[r.RotaNum] = (conta[r.RotaNum] || 0) + 1;
+    var p = eqParada(r, conta[r.RotaNum]);
+    if (pool[p.id]) p.id += '#' + conta[r.RotaNum];
+    pool[p.id] = p; porNum[r.RotaNum].ids.push(p.id);
+  });
+
+  var assin = eqAssinatura(linhas), aj = ctx.ajustes[data], valido = !!aj && aj.assin === assin, fila = [];
+  var chegam = ctx.adiadas.filter(function (a) { return a.ParaData === data && !pool[a.Id]; });
+  chegam.forEach(function (a) { var p = JSON.parse(a.Parada); p.id = a.Id; p.veioDe = a.DeData; p.previo = ''; pool[a.Id] = p; });
+
+  if (valido) {
+    Object.keys(aj.extras || {}).forEach(function (id) { pool[id] = aj.extras[id]; });
+    var usados = {};
+    rotas.forEach(function (r) {
+      r.ids = (aj.ordem[r.rota] || []).filter(function (id) { var ok = pool[id] && !usados[id]; usados[id] = 1; return ok; });
+      r.quebrou = (aj.quebrou || []).indexOf(r.rota) >= 0;
+    });
+    linhas.length && rotas.forEach(function (r) { r.usados = usados; });
+  }
+  chegam.sort(function (a, b) { return a.Pos - b.Pos; }).forEach(function (a) {
+    if (rotas.some(function (r) { return r.ids.indexOf(a.Id) >= 0; })) return;
+    var r = porNum[a.ParaRota];
+    if (r) r.ids.splice(Math.min(Number(a.Pos) || 0, r.ids.length), 0, a.Id);
+    else fila.push({ id: a.Id, cliente: pool[a.Id].cliente, op: pool[a.Id].op, pedido: pool[a.Id].pedido, motivo: a.Motivo, deData: a.DeData });
+  });
+
+  rotas.forEach(function (r) {
+    delete r.usados;
+    var h = ctx.horas[data + '|' + r.rota];
+    r.inicio = h ? h.Inicio : ''; r.termino = h ? h.Termino : '';
+    r.paradas = r.ids.map(function (id, i) {
+      var p = {}, o = pool[id]; Object.keys(o).forEach(function (k) { p[k] = o[k]; });
+      p.num = i + 1; p.res = eqResultado(ctx, data, dia, p);
+      return p;
+    });
+    delete r.ids;
+    eqMarcarSede(r);
+    eqAplicarPrevisao(ctx, data, r);
+  });
+  return { dia: dia, data: data, assin: assin, alterado: valido, rotas: rotas, fila: fila };
+}
+
+// Passagem pela sede nao recebe baixa: conta como feita quando uma parada
+// posterior ja foi informada, ou quando nao resta mais nada na rota.
+function eqMarcarSede(r) {
+  var falta = r.paradas.some(function (p) { return !p.res && !eqEhSede(p); }), depois = false;
+  for (var i = r.paradas.length - 1; i >= 0; i--) {
+    var p = r.paradas[i]; p.sede = eqEhSede(p);
+    if (p.sede && !p.res && (depois || !falta)) p.res = { r: 'sede', quando: '', por: '', motivo: '', foto: '', adiada: '' };
+    if (!p.sede && p.res) depois = true;
+  }
+}
+
+function eqResultado(ctx, data, dia, p) {
+  var h = ctx.hist[data + '|' + p.id];
+  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada };
+  var s = p.pedido ? ctx.status[dia + '|' + p.pedido + '|' + p.op] : null;     // marcado direto na aba Rotas
+  if (s && s.status) {
+    var dif = (eqDate(s.quando.slice(0, 10)) - eqDate(data)) / 864e5;
+    if (dif > -4 && dif < 7) return { r: s.status, quando: s.quando, por: 'aba Rotas', motivo: '', foto: '', adiada: '' };
+  }
+  return null;
+}
+
+function eqAcharRota(d, rota) {
+  for (var i = 0; i < d.rotas.length; i++) if (String(d.rotas[i].rota) === String(rota)) return d.rotas[i];
+  return null;
+}
+function eqAcharParada(d, id) {
+  for (var i = 0; i < d.rotas.length; i++) for (var j = 0; j < d.rotas[i].paradas.length; j++)
+    if (d.rotas[i].paradas[j].id === id) return { rota: d.rotas[i], parada: d.rotas[i].paradas[j] };
+  return null;
+}
+function eqPendentes(r) { return r.paradas.filter(function (p) { return !p.res; }); }
+
+// ---------------------------------------------------------------------------
+// Leitura do painel (usado pelo lerTudo do Barris.gs)
+// ---------------------------------------------------------------------------
+function eqAcompanhamento(ctx) {
+  ctx = ctx || eqContexto();
+  var dias = {};
+  EQ_DOW.forEach(function (d) { dias[d] = eqMontarDia(ctx, d); });
+  var datas = {}; EQ_DOW.forEach(function (d) { datas[ctx.datas[d]] = 1; });
+  return { dias: dias, reservas: eqReservas(), fotosDias: EQ_DIAS_FOTOS,
+    adiadas: ctx.adiadas.filter(function (a) { return datas[a.DeData]; }).map(function (a) {
+      var p = JSON.parse(a.Parada);
+      return { id: a.Id, cliente: p.cliente, op: p.op, pedido: p.pedido, deData: a.DeData, paraData: a.ParaData, paraDia: a.ParaDia, paraRota: a.ParaRota, pos: a.Pos, motivo: a.Motivo };
+    }),
+    log: lerAba('LOG_PAINEL').filter(function (l) { return datas[l.Data]; }).slice(-60).reverse() };
+}
+
+// As outras abas do painel passam a mostrar a mesma ordem do Acompanhamento.
+function eqRotasAjustadas(ctx, ac) {
+  var orig = {};
+  ctx.rotas.forEach(function (r) { (orig[r.Dia] = orig[r.Dia] || []).push(r); });
+  var out = [], pub = ctx.rotas.length ? ctx.rotas[0].PublicadoEm : '';
+  Object.keys(orig).forEach(function (dia) {
+    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.paradas.some(function (p) { return p.veioDe; }); });
+    if (!mudou) { out = out.concat(orig[dia]); return; }
+    d.rotas.forEach(function (r) {
+      var link = 'https://www.google.com/maps/dir/' + [EQ_SEDE].concat(r.paradas.map(function (p) { return p.endereco; }).filter(String)).map(encodeURIComponent).join('/');
+      r.link = link;
+      r.paradas.forEach(function (p) {
+        out.push({ Dia: dia, RotaNum: r.rota, Motorista: r.motorista, Ajudante: r.ajudante, LinkMaps: link, Pedido: p.pedido || '0',
+          Vendedor: p.vendedor, Operacao: p.op, Empresa: p.empresa, Local: p.local, Regiao: p.regiao, Cliente: p.cliente, HrPrevio: p.previo,
+          APartirDe: p.partir, Evento: p.evento, Endereco: p.endereco, B10: p.B10, B20: p.B20, B30: p.B30, B50: p.B50, PublicadoEm: pub });
+      });
+    });
+  });
+  return out;
+}
+
+function eqResposta(extra) {                            // depois de cada alteracao, o painel recebe tudo atualizado
+  SpreadsheetApp.flush();
+  var ctx = eqContexto(), ac = eqAcompanhamento(ctx);
+  var o = { ok: true, acomp: ac, rotas: eqRotasAjustadas(ctx, ac), status: lerStatus() };
+  Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+  return o;
+}
+
+function eqLog(data, quem, texto) {
+  eqGravar('LOG_PAINEL', null, null, { Id: Utilities.getUuid(), Quando: eqAgora(), Data: data, Quem: quem, Texto: texto,
+    Ciente: ehPlantonista(quem) ? quem : '' });
+}
+
+// ---------------------------------------------------------------------------
+// Baixa: HISTORICO + check da aba Rotas (STATUS)
+// ---------------------------------------------------------------------------
+function eqSalvarBaixa(ctx, d, a, b) {
+  var p = a.parada, chave = d.data + '|' + p.id, ant = ctx.hist[chave] || {};
+  if (p.res && p.res.adiada && b.r !== 'nao') eqApagar('ADIADAS', function (x) { return x.Id === p.id && x.DeData === d.data; });
+  eqGravar('HISTORICO', 'Chave', chave, { Chave: chave, Data: d.data, Dia: d.dia, Rota: a.rota.rota, Num: p.num, Pedido: p.pedido,
+    Operacao: p.op, Cliente: p.cliente, Empresa: p.empresa, Vendedor: p.vendedor, Resultado: b.r, Quando: b.r ? (b.quando || eqAgora()) : '',
+    Por: b.r ? b.por : '', Motivo: b.r ? b.motivo || '' : '', Foto: b.foto != null ? b.foto : ant.Foto || '', Adiada: b.adiada || '' });
+  if (p.pedido && p.op) salvarStatus({ dia: d.dia, pedido: p.pedido, operacao: p.op, status: b.r });
+}
+
+function eqTexto(s, n) { return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n || 80); }
+
+// Texto digitado que comeca com = + - @ viraria formula na planilha.
+function eqLivre(s, n) { return eqTexto(s, n).replace(/^[=+\-@]+/, ''); }
+
+// ---------------------------------------------------------------------------
+// Pagina da equipe
+// ---------------------------------------------------------------------------
+function eqAcesso(p) {
+  var cod = String(p.codigo || '').trim();
+  if (!/^[A-Za-z0-9]{20,40}$/.test(cod)) return null;
+  var a = lerAba('ACESSOS').filter(function (x) { return x.Codigo === cod; })[0];
+  if (!a) return null;
+  if (!EQ_TESTE && eqOrd(eqHoje()) > eqOrd(eqMais(a.Data, 1))) return { vencido: true };
+  return a;
+}
+
+function equipeRota(ctx, a) {
+  if (ctx.datas[a.Dia] !== a.Data) return null;         // a semana ja foi substituida
+  var d = eqMontarDia(ctx, a.Dia), r = eqAcharRota(d, a.Rota);
+  return r ? { d: d, r: r } : null;
+}
+
+function equipeLer(p, jaCtx) {
+  var a = eqAcesso(p);
+  if (!a) return erroObj('LINK', 'Link inválido. Peça um novo ao plantonista.');
+  if (a.vencido) return erroObj('LINK', 'Este link já venceu. Peça um novo ao plantonista.');
+  var ctx = jaCtx || eqContexto(), x = equipeRota(ctx, a);
+  if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var peds = {}; x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
+  var eq = {};
+  lerAba('EQUIP_DET').forEach(function (e) { if (peds[e.Pedido]) (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: e.Categoria, n: e.Numero, d: e.Descricao }); });
+  lerAba('ALOCACAO').forEach(function (e) {
+    if (peds[e.Pedido] && e.Tipo === 'BARRIL') (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: 'BARRIL', n: e.Numero, d: e.Tamanho, produto: e.Descricao });
+  });
+  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou,
+    paradas: x.r.paradas.map(function (q) {
+      return { id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
+        endereco: q.endereco, evento: q.evento, sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
+        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada } : null,
+        temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || [] };
+    }) };
+}
+
+// Passagem pela sede: aparece para a equipe, mas nao pede foto nem baixa.
+function eqEhSede(p) { return !p.pedido && p.op !== 'BUSCAR CARGA' && /SEDE|MAXWELL/i.test(p.cliente + ' ' + p.local + ' ' + p.endereco); }
+
+/* { acao:"equipe_baixa", codigo, id, r:"ok"|"nao"|"", por, motivo, foto:"data:image/jpeg;base64,..." , quando } */
+function equipeBaixa(p) {
+  var a = eqAcesso(p);
+  if (!a || a.vencido) return erroObj('LINK', 'Link inválido ou vencido.');
+  var ctx = eqContexto(), x = equipeRota(ctx, a);
+  if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var alvo = eqAcharParada(x.d, String(p.id));
+  if (!alvo || alvo.rota.rota !== x.r.rota) return erroObj('MUDOU', 'Esta parada saiu da sua rota.');
+  var q = alvo.parada, r = String(p.r || '');
+  if (['ok', 'nao', ''].indexOf(r) < 0) return erroObj('DADOS', 'Resultado inválido.');
+  if (q.res && q.res.adiada) return erroObj('MUDOU', 'Esta parada já foi passada para outro dia. Fale com o plantonista.');
+  var jaTem = (ctx.hist[x.d.data + '|' + q.id] || {}).Foto || '';
+  if (r === 'ok' && (q.op === 'MONTAGEM' || q.op === 'ENTREGA') && !p.foto && !jaTem) return erroObj('FOTO', 'A foto é obrigatória.');
+  var motivo = r === 'nao' ? eqLivre(p.motivo) : '';
+  if (r === 'nao' && !motivo) return erroObj('MOTIVO', 'Informe o motivo.');
+  var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
+  // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura.
+  var quando = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
+  eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando });
+  SpreadsheetApp.flush();
+  eqRecalcular(x.d.dia, x.r.rota);
+  return equipeLer(p);
+}
+
+// ---------------------------------------------------------------------------
+// Fotos: pasta privada no Drive, por mes e dia
+// ---------------------------------------------------------------------------
+function eqPastaFotos() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('PASTA_FOTOS');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var pasta = DriveApp.createFolder(EQ_PASTA);
+  props.setProperty('PASTA_FOTOS', pasta.getId());
+  return pasta;
+}
+function eqSub(pai, nome) { var it = pai.getFoldersByName(nome); return it.hasNext() ? it.next() : pai.createFolder(nome); }
+
+function eqGuardarFoto(txt, data, rota, p) {
+  var m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(txt));
+  if (!m || m[1].length > 4000000) throw new Error('Foto inválida ou grande demais.');
+  var pasta = eqSub(eqSub(eqPastaFotos(), data.slice(6, 10) + '-' + data.slice(3, 5)), data.slice(0, 2));
+  var nome = [p.pedido || 'sem pedido', p.op, 'rota ' + rota, eqTexto(p.cliente, 40).replace(/[\\\/:*?"<>|]/g, ' ')].join(' - ') + ' - ' + Utilities.formatDate(new Date(), TZ, 'HHmmss') + '.jpg';
+  return pasta.createFile(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', nome)).getId();
+}
+
+// GET ?acao=foto&id=...  -> so devolve foto registrada no HISTORICO
+function eqLerFoto(id) {
+  id = String(id || '');
+  if (!id || !lerAba('HISTORICO').some(function (h) { return h.Foto === id; })) return erroObj('FOTO', 'Foto não encontrada.');
+  try { return { ok: true, foto: 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()) }; }
+  catch (e) { return erroObj('FOTO', 'A foto não está mais no Drive.'); }
+}
+
+// GET ?acao=historico
+function eqHistorico() {
+  var corte = eqOrd(eqMais(eqHoje(), -EQ_DIAS_FOTOS));
+  return { ok: true, dias: EQ_DIAS_FOTOS, linhas: lerAba('HISTORICO').filter(function (h) { return h.Resultado && eqOrd(h.Data) >= corte; })
+    .sort(function (a, b) { return (eqOrd(b.Data) + b.Quando.slice(11)).localeCompare(eqOrd(a.Data) + a.Quando.slice(11)); })
+    .map(function (h) { delete h.Chave; return h; }) };
+}
+
+// Roda todo dia. Manda para a lixeira do Drive so as fotos registradas aqui e com mais de 60 dias.
+function limparFotosAntigas() {
+  return comTrava(function () {
+    var corte = eqOrd(eqMais(eqHoje(), -EQ_DIAS_FOTOS)), n = 0;
+    lerAba('HISTORICO').forEach(function (h) {
+      if (!h.Foto || eqOrd(h.Data) >= corte) return;
+      try { DriveApp.getFileById(h.Foto).setTrashed(true); } catch (e) {}
+      h.Foto = ''; eqGravar('HISTORICO', 'Chave', h.Chave, h); n++;
+    });
+    return { ok: true, fotos: n };
+  });
+}
+
+function instalarEquipe() {
+  Object.keys(EQ_ABAS).forEach(eqAba);
+  eqPastaFotos();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'limparFotosAntigas') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('limparFotosAntigas').timeBased().everyDays(1).atHour(4).create();
+  UrlFetchApp.getRequest('https://routes.googleapis.com');   // pede a permissao de acesso externo ja na instalacao
+  Logger.log('Pronto. Pasta de fotos: ' + EQ_PASTA);
+}
+
+// ---------------------------------------------------------------------------
+// Reserva: uma pessoa por vez altera cada rota (5 minutos)
+// ---------------------------------------------------------------------------
+function eqReservas() {
+  var v = {}; try { v = JSON.parse(CacheService.getScriptCache().get('reservas') || '{}'); } catch (e) {}
+  Object.keys(v).forEach(function (k) { if (v[k].ate < Date.now()) delete v[k]; });
+  return v;
+}
+function eqSalvarReservas(v) { CacheService.getScriptCache().put('reservas', JSON.stringify(v), 600); }
+function eqOcupada(data, rotas, quem) {
+  var v = eqReservas(), r = null;
+  rotas.forEach(function (n) { var x = v[data + '|' + n]; if (x && x.quem !== quem) r = erroObj('RESERVADA', x.quem + ' está alterando a Rota ' + n + '. Tente em alguns minutos.'); });
+  return r;
+}
+function eqSoltar(data, quem) {
+  var v = eqReservas(); Object.keys(v).forEach(function (k) { if (v[k].quem === quem && k.indexOf(data + '|') === 0) delete v[k]; }); eqSalvarReservas(v);
+}
+function acReservar(p) {
+  var data = eqContexto().datas[p.dia], rotas = [String(p.rota)], oc = eqOcupada(data, rotas, p.quemNome);
+  if (oc) return oc;
+  var v = eqReservas(); v[data + '|' + p.rota] = { quem: p.quemNome, ate: Date.now() + 300000 }; eqSalvarReservas(v);
+  return { ok: true, reservas: v };
+}
+function acLiberar(p) { eqSoltar(eqContexto().datas[p.dia], p.quemNome); return { ok: true, reservas: eqReservas() }; }
+
+// ---------------------------------------------------------------------------
+// Alteracoes de rota
+// ---------------------------------------------------------------------------
+function eqAjusteAtual(ctx, d) {                        // fotografia da ordem atual do dia
+  var ant = d.alterado ? ctx.ajustes[d.data] : null;
+  var aj = { assin: d.assin, ordem: {}, quebrou: ant ? ant.quebrou || [] : [], extras: ant ? ant.extras || {} : {} };
+  d.rotas.forEach(function (r) { aj.ordem[r.rota] = r.paradas.map(function (p) { return p.id; }); });
+  return aj;
+}
+function eqGravarAjuste(d, aj, quem) { eqGravar('AJUSTES', 'Data', d.data, { Data: d.data, Ajuste: JSON.stringify(aj), Quem: quem, Quando: eqAgora() }); }
+
+// Troca so a ordem das pendentes; as ja informadas ficam onde estao.
+function eqMesclar(paradas, novas) {
+  var n = novas.slice(), out = [];
+  paradas.forEach(function (p) { if (p.res) out.push(p.id); else if (n.length) out.push(n.shift()); });
+  return out.concat(n);
+}
+function eqMesmos(a, b) { return a.slice().sort().join('\n') === b.slice().sort().join('\n'); }
+var EQ_VELHO = 'A rota mudou enquanto você editava. Confira de novo.';
+
+/* { acao:"ac_ordem", dia, rota, ordem:[ids pendentes], voltar:[ids "nao" que serao refeitos hoje] } */
+function acOrdem(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), oc = eqOcupada(d.data, [String(p.rota)], p.quemNome);
+  if (oc) return oc;
+  var r = eqAcharRota(d, p.rota); if (!r) return erroObj('DADOS', 'Rota não encontrada.');
+  var voltar = p.voltar || [];
+  r.paradas.forEach(function (q) {
+    if (voltar.indexOf(q.id) >= 0 && q.res && q.res.r === 'nao' && !q.res.adiada) { eqSalvarBaixa(ctx, d, { rota: r, parada: q }, { r: '' }); q.res = null; }
+  });
+  var pend = eqPendentes(r).map(function (q) { return q.id; });
+  if (!eqMesmos(pend, p.ordem || [])) return erroObj('MUDOU', EQ_VELHO);
+  var aj = eqAjusteAtual(ctx, d); aj.ordem[r.rota] = eqMesclar(r.paradas, p.ordem);
+  eqGravarAjuste(d, aj, p.quemNome);
+  if (r.termino) eqReabrirRota(d, r, p.quemNome);
+  eqLog(d.data, p.quemNome, 'mudou a ordem da Rota ' + r.rota);
+  eqSoltar(d.data, p.quemNome);
+  eqRecalcular(p.dia, r.rota);
+  return eqResposta();
+}
+
+/* { acao:"ac_quebra", dia, rota, listas:{ "2":[ids pendentes na nova ordem], ... }, adiar:[ids] } */
+function acQuebra(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), alvo = Object.keys(p.listas || {}), oc = eqOcupada(d.data, alvo.concat(String(p.rota)), p.quemNome);
+  if (oc) return oc;
+  var r = eqAcharRota(d, p.rota); if (!r) return erroObj('DADOS', 'Rota não encontrada.');
+  var pend = eqPendentes(r), ids = pend.map(function (q) { return q.id; }), adiar = p.adiar || [], recebidas = [], aj = eqAjusteAtual(ctx, d), mudaram = [];
+  var ultimo = eqUltima(r), onde = ultimo ? ultimo.endereco : EQ_SEDE, ruim = false;
+  alvo.forEach(function (n) {
+    var o = eqAcharRota(d, n); if (!o || o === r) { ruim = true; return; }
+    var meus = eqPendentes(o).map(function (q) { return q.id; }), novas = p.listas[n].filter(function (id) { return ids.indexOf(id) >= 0; });
+    if (!eqMesmos(meus.concat(novas), p.listas[n])) { ruim = true; return; }
+    if (!novas.length) return;
+    recebidas = recebidas.concat(novas); mudaram.push(o);
+    var lista = p.listas[n].slice(), carga = -1;
+    lista.forEach(function (id, i) { if (carga < 0 && novas.indexOf(id) >= 0 && !/\|RECOLHA/.test(id)) carga = i; });
+    if (carga >= 0) {
+      var xid = '@carga' + r.rota + '.' + n + '|BUSCAR CARGA';
+      aj.extras[xid] = { id: xid, pedido: '', op: 'BUSCAR CARGA', cliente: 'Carga do carro da Rota ' + r.rota, empresa: '', vendedor: '', local: ultimo ? ultimo.local : 'SEDE', regiao: '', endereco: onde, previo: '', partir: '', evento: '' };
+      lista.splice(carga, 0, xid);
+    }
+    aj.ordem[n] = eqMesclar(o.paradas, lista);
+  });
+  if (ruim || !eqMesmos(ids, recebidas.concat(adiar))) return erroObj('MUDOU', EQ_VELHO);
+  aj.ordem[r.rota] = r.paradas.filter(function (q) { return q.res || adiar.indexOf(q.id) >= 0; }).map(function (q) { return q.id; });
+  if (aj.quebrou.indexOf(r.rota) < 0) aj.quebrou.push(r.rota);
+  pend.forEach(function (q) { if (adiar.indexOf(q.id) >= 0) eqSalvarBaixa(ctx, d, { rota: r, parada: q }, { r: 'nao', por: p.quemNome, motivo: 'Carro quebrado' }); });
+  eqGravarAjuste(d, aj, p.quemNome);
+  mudaram.forEach(function (o) { if (o.termino) eqReabrirRota(d, o, p.quemNome); });
+  eqLog(d.data, p.quemNome, 'redistribuiu as paradas da Rota ' + r.rota + ' (carro quebrado)');
+  eqSoltar(d.data, p.quemNome);
+  mudaram.forEach(function (o) { eqRecalcular(p.dia, o.rota); });
+  return eqResposta({ mudaram: mudaram.map(function (o) { return o.rota; }) });
+}
+
+function eqReabrirRota(d, r, quem) {
+  eqGravar('HORAS_ROTA', 'Chave', d.data + '|' + r.rota, { Chave: d.data + '|' + r.rota, Data: d.data, Rota: r.rota, Inicio: r.inicio, Termino: '', Quem: quem, Quando: eqAgora() });
+}
+
+/* { acao:"ac_adiar", dia, id, para:"HOJE"|"DOM"|..., rota:"1"|"" , pos } */
+function acAdiar(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id), naFila = null;
+  if (!a) naFila = ctx.adiadas.filter(function (x) { return x.Id === p.id && x.ParaData === d.data; })[0];
+  if (!a && !naFila) return erroObj('MUDOU', EQ_VELHO);
+  var hoje = p.para === 'HOJE', pos = Math.max(0, Number(p.pos) || 0), nome = a ? a.parada.cliente : JSON.parse(naFila.Parada).cliente;
+
+  if (hoje || (naFila && p.para === p.dia)) {
+    var alvo = eqAcharRota(d, p.rota); if (!alvo) return erroObj('DADOS', 'Rota não encontrada.');
+    var oc = eqOcupada(d.data, [String(p.rota)], p.quemNome); if (oc) return oc;
+    if (naFila) { eqApagar('ADIADAS', function (x) { return x.Id === p.id && x.ParaData === d.data; }); naFila.ParaRota = String(p.rota); eqGravar('ADIADAS', null, null, naFila); }
+    if (a && a.parada.res) { eqSalvarBaixa(ctx, d, a, { r: '' }); a.parada.res = null; }
+    var aj = eqAjusteAtual(ctx, d), pend = eqPendentes(alvo).map(function (q) { return q.id; }).filter(function (id) { return id !== p.id; });
+    if (a) aj.ordem[a.rota.rota] = aj.ordem[a.rota.rota].filter(function (id) { return id !== p.id; });
+    pend.splice(Math.min(pos, pend.length), 0, p.id);
+    aj.ordem[alvo.rota] = eqMesclar(alvo.paradas.filter(function (q) { return q.id !== p.id; }), pend);
+    eqGravarAjuste(d, aj, p.quemNome);
+    if (alvo.termino) eqReabrirRota(d, alvo, p.quemNome);
+    eqLog(d.data, p.quemNome, 'colocou ' + nome + ' na Rota ' + p.rota + ', mais tarde no mesmo dia');
+    eqSoltar(d.data, p.quemNome); eqRecalcular(p.dia, p.rota);
+    return eqResposta();
+  }
+
+  // Outro dia: a proxima ocorrencia do dia escolhido, depois da data de origem.
+  var data = d.data, i = 0; do { data = eqMais(data, 1); i++; } while (eqDiaDe(data) !== p.para && i < 8);
+  if (i > 7) return erroObj('DADOS', 'Dia inválido.');
+  var dest = ctx.datas[p.para] === data ? eqMontarDia(ctx, p.para) : null, ra = dest && p.rota ? eqAcharRota(dest, p.rota) : null, posFinal = pos;
+  if (ra) {
+    var pd = eqPendentes(ra), ref = pd[Math.min(pos, pd.length) - 1];
+    posFinal = pos === 0 ? (pd[0] ? pd[0].num - 1 : ra.paradas.length) : ref ? ref.num : ra.paradas.length;
+  }
+  var motivo = a && a.parada.res ? a.parada.res.motivo : naFila ? naFila.Motivo : 'decisão de ' + p.quemNome;
+  var snap = a ? a.parada : JSON.parse(naFila.Parada), copia = {};
+  Object.keys(snap).forEach(function (k) { if (['res', 'num', 'prev', 'veioDe'].indexOf(k) < 0) copia[k] = snap[k]; });
+  eqApagar('ADIADAS', function (x) { return x.Id === p.id && (x.DeData === d.data || x.ParaData === d.data); });
+  eqGravar('ADIADAS', null, null, { Id: p.id, DeData: naFila ? naFila.DeData : d.data, DeRota: a ? a.rota.rota : naFila.DeRota, ParaData: data, ParaDia: p.para,
+    ParaRota: ra ? ra.rota : '', Pos: posFinal, Parada: JSON.stringify(copia), Motivo: motivo, Quem: p.quemNome, Quando: eqAgora() });
+  if (a) eqSalvarBaixa(ctx, d, a, { r: 'nao', por: a.parada.res ? a.parada.res.por : p.quemNome, quando: a.parada.res ? a.parada.res.quando : '', motivo: motivo, adiada: data });
+  if (dest && dest.alterado && ra) { var aj2 = eqAjusteAtual(ctx, dest); aj2.ordem[ra.rota].splice(posFinal, 0, p.id); eqGravarAjuste(dest, aj2, p.quemNome); }
+  eqLog(d.data, p.quemNome, 'passou ' + nome + ' para ' + data.slice(0, 5) + (ra ? ', Rota ' + ra.rota : ', sem rota definida'));
+  if (a) eqRecalcular(p.dia, a.rota.rota);
+  return eqResposta();
+}
+
+/* { acao:"ac_fechar", dia, id, r:"ok"|"nao", motivo } */
+function acFechar(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
+  if (!a) return erroObj('MUDOU', EQ_VELHO);
+  if (p.r !== 'ok' && p.r !== 'nao') return erroObj('DADOS', 'Resultado inválido.');
+  var foto = (ctx.hist[d.data + '|' + p.id] || {}).Foto, motivo = eqLivre(p.motivo);
+  if (!motivo && (p.r === 'nao' || (!foto && (a.parada.op === 'MONTAGEM' || a.parada.op === 'ENTREGA')))) return erroObj('MOTIVO', 'Informe o motivo.');
+  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo });
+  eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não feita: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
+  eqRecalcular(p.dia, a.rota.rota);
+  return eqResposta();
+}
+
+function acReabrir(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
+  if (!a) return erroObj('MUDOU', EQ_VELHO);
+  eqSalvarBaixa(ctx, d, a, { r: '' });
+  eqLog(d.data, p.quemNome, 'reabriu ' + a.parada.cliente + ', Rota ' + a.rota.rota);
+  eqRecalcular(p.dia, a.rota.rota);
+  return eqResposta();
+}
+
+function acHora(p) {
+  var ctx = eqContexto(), data = ctx.datas[p.dia], ok = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!ok.test(p.inicio || '') || (p.termino && !ok.test(p.termino))) return erroObj('DADOS', 'Horário inválido.');
+  var chave = data + '|' + p.rota;
+  eqGravar('HORAS_ROTA', 'Chave', chave, { Chave: chave, Data: data, Rota: p.rota, Inicio: p.inicio, Termino: p.termino || '', Quem: p.quemNome, Quando: eqAgora() });
+  eqLog(data, p.quemNome, 'informou o horário da Rota ' + p.rota + ': início ' + p.inicio + (p.termino ? ', término ' + p.termino : ''));
+  if (!p.termino) eqRecalcular(p.dia, p.rota);
+  return eqResposta();
+}
+
+function acCiente(p) {
+  if (!ehPlantonista(p.quemNome)) return erroObj('PERFIL', 'Só o plantonista marca ciente.');
+  var l = lerAba('LOG_PAINEL').filter(function (x) { return x.Id === p.id; })[0];
+  if (l) { l.Ciente = p.quemNome; eqGravar('LOG_PAINEL', 'Id', l.Id, l); }
+  return eqResposta();
+}
+
+// Codigo do link: aleatorio, um por rota e data. Republicar nao troca o codigo.
+function acAcesso(p) {
+  var ctx = eqContexto(), data = ctx.datas[p.dia], rota = String(p.rota);
+  if (!eqAcharRota(eqMontarDia(ctx, p.dia), rota)) return erroObj('DADOS', 'Rota não encontrada.');
+  var a = lerAba('ACESSOS').filter(function (x) { return x.Data === data && x.Rota === rota; })[0];
+  if (!a) { a = { Codigo: Utilities.getUuid().replace(/-/g, ''), Data: data, Dia: p.dia, Rota: rota, CriadoEm: eqAgora() }; eqGravar('ACESSOS', null, null, a); }
+  return { ok: true, codigo: a.Codigo, data: data };
+}
+
+// ---------------------------------------------------------------------------
+// Previsao das proximas paradas
+// ---------------------------------------------------------------------------
+function eqUltima(r) {                                  // ultima parada visitada, com hora
+  var m = null;
+  r.paradas.forEach(function (p) { if (p.res && p.res.quando && !(p.res.adiada && p.res.r === 'nao' && /^decisão/.test(p.res.motivo)) && p.res.motivo !== 'Carro quebrado' && (!m || p.res.quando >= m.res.quando)) m = p; });
+  return m;
+}
+function eqTempoParada(p) { return EQ_PARADA_MIN[p.op] || 15; }
+
+// comGoogle=false nunca consulta o Google (usado em toda leitura de tela).
+function eqPrever(ctx, data, r, pend, comGoogle) {
+  var agora = eqMin(ctx.agora.slice(11)), eHoje = EQ_TESTE || data === ctx.agora.slice(0, 10);
+  var ult = eqUltima(r), t = null, de = EQ_SEDE, prev = {}, fonte = 'planilha';
+  if (ult) { t = eqMin(ult.res.quando.slice(11)); de = ult.endereco || EQ_SEDE; } else if (r.inicio) t = eqMin(r.inicio);
+  if (!eHoje || t == null) {
+    // Rota ainda nao comecou: vale o horario previo da planilha.
+    var ini = null, seq = pend.every(function (p) { return p.previo; });
+    if (seq) { pend.forEach(function (p) { prev[p.id] = p.previo; }); return { ids: pend.map(function (p) { return p.id; }), prev: prev, fim: '', fonte: 'planilha' }; }
+    pend.some(function (p) { ini = eqMin(p.previo); return ini != null; });
+    t = r.inicio ? eqMin(r.inicio) : (ini == null ? 480 : ini) - 30;
+  }
+  var fim = null, trechos = comGoogle && eHoje ? eqTrechos([de].concat(pend.map(function (p) { return p.endereco || EQ_SEDE; }), [EQ_SEDE])) : null;
+  if (trechos) fonte = trechos.fonte;
+  var ant = ult;
+  pend.forEach(function (p, i) {
+    var leg = trechos ? trechos.min[i] : eqTrechoEstimado(ant, p);
+    t += leg; if (i === 0 && ult && eHoje && !EQ_TESTE) t = Math.max(t, agora);
+    prev[p.id] = eqHm(t); t += eqTempoParada(p); ant = p;
+  });
+  fim = t + (trechos ? trechos.min[pend.length] : 30);
+  return { ids: pend.map(function (p) { return p.id; }), prev: prev, fim: eqHm(fim), fonte: fonte };
+}
+
+// Sem Google: diferenca entre os horarios previos, quando os dois existem.
+function eqTrechoEstimado(a, b) {
+  var x = a ? eqMin(a.previo) : null, y = eqMin(b.previo);
+  if (x != null && y != null && y > x) return Math.min(90, Math.max(10, y - x - eqTempoParada(a)));
+  return 30;
+}
+
+function eqAplicarPrevisao(ctx, data, r) {
+  var pend = eqPendentes(r), g = ctx.prev[data + '|' + r.rota], ids = pend.map(function (p) { return p.id; });
+  var v = g && g.ids.join() === ids.join() ? g : eqPrever(ctx, data, r, pend, false);
+  var atraso = 0, agora = eqMin(ctx.agora.slice(11));
+  if (pend[0] && data === ctx.agora.slice(0, 10) && (eqUltima(r) || r.inicio)) atraso = Math.max(0, agora - eqMin(v.prev[pend[0].id]));
+  pend.forEach(function (p) { p.prev = v.prev[p.id] ? eqHm(eqMin(v.prev[p.id]) + atraso) : ''; });
+  r.fim = pend.length && v.fim ? eqHm(eqMin(v.fim) + atraso) : ''; r.fonte = v.fonte;
+}
+
+function eqRecalcular(dia, rota) {                      // guarda a previsao; falha aqui nunca derruba a baixa
+  try {
+    SpreadsheetApp.flush();
+    var ctx = eqContexto(), d = eqMontarDia(ctx, dia), r = eqAcharRota(d, rota); if (!r) return;
+    var chave = d.data + '|' + r.rota;
+    eqGravar('PREVISOES', 'Chave', chave, { Chave: chave, Previsao: JSON.stringify(eqPrever(ctx, d.data, r, eqPendentes(r), true)), Quando: eqAgora() });
+  } catch (e) { Logger.log('Previsao: ' + e); }
+}
+
+/* { acao:"ac_simular", dia, listas:{ "1":[ids...], ... } }  -> horarios se a ordem fosse esta */
+function acSimular(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), todas = {}, out = {};
+  d.rotas.forEach(function (r) { r.paradas.forEach(function (q) { todas[q.id] = q; }); });
+  d.fila.forEach(function (f) { var a = ctx.adiadas.filter(function (x) { return x.Id === f.id && x.ParaData === d.data; })[0]; if (a) { todas[f.id] = JSON.parse(a.Parada); todas[f.id].id = f.id; } });
+  Object.keys(p.listas || {}).slice(0, 12).forEach(function (n) {
+    var r = eqAcharRota(d, n); if (!r) return;
+    out[n] = eqPrever(ctx, d.data, r, p.listas[n].map(function (id) { return todas[id]; }).filter(Boolean), true);
+  });
+  return { ok: true, previsoes: out };
+}
+
+// Tempo de cada trecho, em minutos. Uma consulta por lista de paradas; trechos
+// repetidos em ate 20 minutos saem do cache e nao gastam consulta.
+function eqTrechos(ends) {
+  var cache = CacheService.getScriptCache(), chaves = [], min = [], falta = false;
+  for (var i = 0; i < ends.length - 1; i++) {
+    chaves.push('t' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, ends[i] + '>' + ends[i + 1], Utilities.Charset.UTF_8)));
+    if (ends[i] === ends[i + 1]) { min.push(3); continue; }
+    var c = cache.get(chaves[i]); if (c == null) falta = true; min.push(c == null ? null : Number(c));
+  }
+  if (!falta) return { min: min, fonte: 'google' };
+  var props = PropertiesService.getScriptProperties(), chave = props.getProperty('ROUTES_API_KEY');
+  if (!chave) return null;
+  var mes = Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), uso = JSON.parse(props.getProperty('USO_ROTAS') || '{}');
+  if (uso.mes !== mes) uso = { mes: mes, pro: 0, basico: 0 };
+  var limPro = Number(props.getProperty('LIMITE_PRO') || 1500), limBas = Number(props.getProperty('LIMITE_BASICO') || 1500);
+  var passo = 11, res = [], fonte = 'google';           // ate 10 paradas intermediarias por consulta
+  for (var k = 0; k < ends.length - 1; k += passo) {
+    var parte = ends.slice(k, k + passo + 1), pro = uso.pro < limPro;
+    if (!pro && uso.basico >= limBas) return null;
+    uso[pro ? 'pro' : 'basico']++; if (!pro) fonte = 'google sem trânsito';
+    props.setProperty('USO_ROTAS', JSON.stringify(uso));
+    var wp = parte.map(function (e) { return { address: e }; });
+    var http = UrlFetchApp.fetch('https://routes.googleapis.com/directions/v2:computeRoutes', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'X-Goog-Api-Key': chave, 'X-Goog-FieldMask': 'routes.legs.duration' },
+      payload: JSON.stringify({ origin: wp[0], destination: wp[wp.length - 1], intermediates: wp.slice(1, -1), travelMode: 'DRIVE',
+        routingPreference: pro ? 'TRAFFIC_AWARE' : 'TRAFFIC_UNAWARE', languageCode: 'pt-BR' }) });
+    if (http.getResponseCode() !== 200) { Logger.log('Routes ' + http.getResponseCode() + ' ' + http.getContentText().slice(0, 300)); return null; }
+    var legs = ((JSON.parse(http.getContentText()).routes || [])[0] || {}).legs || [];
+    if (legs.length !== parte.length - 1) return null;
+    legs.forEach(function (l) { res.push(Math.round(parseFloat(l.duration || '0') / 60)); });
+  }
+  res.forEach(function (v, i) { cache.put(chaves[i], String(v), 1200); });
+  return { min: res, fonte: fonte };
+}
