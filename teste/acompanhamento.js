@@ -218,7 +218,7 @@ const AC = (() => {
       ${dec.length || adi ? `<section class="ro" style="border:2px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:11px"><h2 style="margin:0">Para decidir</h2>${dec.map((x) => `<div class="fx"><div class="in"><b>${esc(x.n)}</b><span class="s">${esc(x.t)}</span></div>${!adi ? btn('', 'adiar', 'Resolver', `data-i="${esc(x.id)}"`) : ''}</div>`).join('')}${adi ? formAdiar() : ''}</section>` : ''}
       ${d.rotas.map(cartao).join('')}
       ${foram.length ? `<h2>Adiadas</h2>${foram.map((a) => `<div class="lg"><b>${esc(a.cliente)}</b> foi para ${esc(a.paraData.slice(0, 5))}${a.paraRota ? ', Rota ' + esc(a.paraRota) : ', rota a definir'}. Motivo: ${esc(a.motivo)}.</div>`).join('')}<br>` : ''}
-      <h2>Alterações do dia</h2>${log.length ? log.map((l) => `<div class="lg fx"><span style="flex:1 1 260px"><span class="mo">${esc(l.Quando.slice(0, 5) + ' ' + l.Quando.slice(11))}</span> <b>${esc(l.Quem)}</b> ${esc(l.Texto)}${l.Ciente && l.Ciente !== l.Quem ? ` <span class="s">(${esc(l.Ciente)} ciente)</span>` : ''}</span>${l.Ciente ? '' : btn('', 'ciente', 'Plantonista ciente', `data-i="${esc(l.Id)}"`)}</div>`).join('') : '<div class="s">Nenhuma alteração ainda. Cada mudança fica registrada com nome e horário.</div>'}</div>`;
+      <h2>Alterações do dia</h2>${log.length ? log.map((l) => `<div class="lg fx"><span style="flex:1 1 260px"><span class="mo">${esc(l.Quando.slice(0, 5) + ' ' + l.Quando.slice(11))}</span> <b>${esc(l.Quem)}</b> ${esc(l.Texto)}</span></div>`).join('') : '<div class="s">Nenhuma alteração ainda. Cada mudança fica registrada com nome e horário.</div>'}</div>`;
   }
   function telaHist() {
     if (!hist) { if (!histErro) carregarHist(); return histErro ? `<div class="ac"><div class="al">${esc(histErro)}</div></div>` : '<div class="empty">Carregando o histórico...</div>'; }
@@ -359,7 +359,6 @@ const AC = (() => {
     if (tipo === 'enc') { ed = null; encCarregar(); return; }
     if (tipo === 'reabrir') { ed = null; gravar({ acao: 'ac_reabrir', id: x.id }); return; }
     if (tipo === 'acesso') { ed = null; acesso(x.rota); return; }
-    if (tipo === 'ciente') { ed = null; gravar({ acao: 'ac_ciente', id: x.id }); return; }
     render();
   }
   const pede = (tipo, x) => comeca(tipo, x);
@@ -399,7 +398,7 @@ const AC = (() => {
     const b = e.target.closest('[data-ac]'); if (!b) return; const a = b.dataset.ac, i = b.dataset.i, n = b.dataset.r;
     if (a === 'ped') return openPedidoModal(i); if (a === 'foto') return verFoto(i);
     if (a === 'abre') { const k = estado.dia + n; fech[k] = !fech[k]; } if (a === 'todas') { const f = dia().rotas.some((r) => !fech[estado.dia + r.rota]); dia().rotas.forEach((r) => { fech[estado.dia + r.rota] = f; }); }
-    if (['ordem', 'quebra', 'hora', 'acesso'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar', 'ciente'].includes(a)) return pede(a, { id: i });
+    if (['ordem', 'quebra', 'hora', 'acesso'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar'].includes(a)) return pede(a, { id: i });
     if (a === 'fechaMsg') msgs = [];
     if (a === 'cancelar') { if (ed && !ed.enc && (ed.tipo === 'ordem' || ed.tipo === 'quebra')) enviarServidor({ acao: 'ac_liberar', dia: estado.dia }).catch(() => {}); ed = sim = null; erro = ''; }
     if (a === 'copiar') { try { await navigator.clipboard.writeText(msgs[i].txt); b.textContent = 'Copiada'; } catch (_) { b.textContent = 'Selecione o texto e copie'; } return; }
