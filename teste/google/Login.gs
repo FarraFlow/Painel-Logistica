@@ -5,11 +5,11 @@
  *
  * Quem entra fica na aba USUARIOS desta planilha:
  *   Nome          nome usado para entrar e para registrar as alteracoes
- *   Senha         digite aqui a senha de 4 numeros; no primeiro acesso ela some da planilha
- *                 e fica so um codigo que nao permite descobri-la (coluna Chave)
+ *   Senha         4 numeros; fica visivel, porque so o administrador abre a planilha
  *   Funcao        opcional: Plantonista ou Supervisor (marca "ciente")
  *   Ativo         "nao" bloqueia a pessoa na hora
- *   Chave, UltimoAcesso   preenchidos pelo sistema
+ *   UltimoAcesso  preenchido pelo sistema
+ *   Chave         codigo da versao anterior; vale so enquanto a Senha estiver vazia
  *
  * Trocar a senha: digite a nova na coluna Senha. Excluir: apague a linha.
  * Nos dois casos, quem estava dentro cai na proxima acao. O acesso nao vence.
@@ -37,37 +37,24 @@ function loginSegredo() {
   if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SEGREDO_LOGIN', s); }
   return s;
 }
-function loginAssina(corpo, u) { return loginHex(Utilities.computeHmacSha256Signature(corpo + '|' + u.Chave, loginSegredo(), Utilities.Charset.UTF_8)); }
+function loginCred(u) { return u.Senha ? 'senha:' + u.Senha : u.Chave; }      // trocou a senha, o acesso antigo deixa de valer
+function loginAssina(corpo, u) { return loginHex(Utilities.computeHmacSha256Signature(corpo + '|' + loginCred(u), loginSegredo(), Utilities.Charset.UTF_8)); }
 
-// Troca as senhas digitadas na planilha pelo codigo. Devolve os usuarios.
-function loginUsuarios(proteger) {
-  var us = lerAba('USUARIOS').filter(function (u) { return u.Nome; });
-  if (proteger) us.forEach(function (u) {
-    if (!u.Senha) return;
-    u.Chave = loginChave(u.Senha, Utilities.getUuid().replace(/-/g, '').slice(0, 16)); u.Senha = '';
-    eqGravar('USUARIOS', 'Nome', u.Nome, u);
-  });
-  return us;
-}
+function loginUsuarios() { return lerAba('USUARIOS').filter(function (u) { return u.Nome; }); }
 
 /* { acao:"entrar", nome, senha } -> { ok, nome, token } */
 function loginEntrar(p) {
   var cache = CacheService.getScriptCache(), nome = loginNome(p.nome), senha = String(p.senha || '').trim();
-  var k = 'login_' + loginHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, nome, Utilities.Charset.UTF_8)).slice(0, 20), erros = Number(cache.get(k) || 0), geral = Number(cache.get('login_geral') || 0);
-  if (erros >= LOGIN_ERROS || geral >= 60) {
-    var nova = loginUsuarios(false).some(function (x) { return loginNome(x.Nome) === nome && x.Senha; });
-    if (!nova) return erroObj('LOGIN', 'Muitas tentativas. Aguarde 30 minutos ou peça uma senha nova.');
-    erros = 0;
-  }
   return comTrava(function () {
-    var us = loginUsuarios(true);
+    var us = loginUsuarios();
     if (!us.length) return erroObj('LOGIN', 'Nenhum usuário cadastrado. Preencha a aba USUARIOS na planilha do Google.');
-    var u = us.filter(function (x) { return loginNome(x.Nome) === nome && loginAtivo(x) && x.Chave; })[0];
-    var ref = u ? u.Chave : 'x$x', certo = loginIgual(loginChave(senha, ref.split('$')[0]), ref);
-    if (!u || !senha || !certo) {
-      cache.put(k, String(erros + 1), LOGIN_ESPERA); cache.put('login_geral', String(geral + 1), 600);
-      return erroObj('LOGIN', 'Nome ou senha incorretos.');
-    }
+    var u = us.filter(function (x) { return loginNome(x.Nome) === nome && loginAtivo(x) && loginCred(x); })[0];
+    // A conta de erros e do nome com aquela senha: senha nova libera na hora.
+    var k = 'login_' + loginHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, nome + '|' + (u ? loginCred(u) : ''), Utilities.Charset.UTF_8)).slice(0, 32);
+    var erros = Number(cache.get(k) || 0);
+    if (erros >= LOGIN_ERROS) return erroObj('LOGIN', 'Muitas tentativas. Aguarde 30 minutos ou peça uma senha nova.');
+    var certo = !!u && !!senha && (u.Senha ? loginIgual(senha, u.Senha) : loginIgual(loginChave(senha, u.Chave.split('$')[0]), u.Chave));
+    if (!certo) { cache.put(k, String(erros + 1), LOGIN_ESPERA); return erroObj('LOGIN', 'Nome ou senha incorretos.'); }
     cache.put(k, '0', 1);
     u.UltimoAcesso = eqAgora(); eqGravar('USUARIOS', 'Nome', u.Nome, u);
     var corpo = Utilities.base64EncodeWebSafe(nome + '|' + Date.now(), Utilities.Charset.UTF_8);
@@ -80,7 +67,7 @@ function loginDe(token) {
   var t = String(token || '').split('.'); if (t.length !== 2 || t[0].length > 300) return null;
   try {
     var x = Utilities.newBlob(Utilities.base64DecodeWebSafe(t[0])).getDataAsString('UTF-8').split('|');
-    var u = loginUsuarios(false).filter(function (y) { return loginNome(y.Nome) === x[0] && loginAtivo(y) && y.Chave && !y.Senha; })[0];
+    var u = loginUsuarios().filter(function (y) { return loginNome(y.Nome) === x[0] && loginAtivo(y) && loginCred(y); })[0];
     return u && loginIgual(loginAssina(t[0], u), t[1]) ? { nome: u.Nome, funcao: u.Funcao } : null;
   } catch (e) { return null; }
 }
@@ -88,7 +75,7 @@ function loginDe(token) {
 // Primeira instalacao: aproveita os PINs que ja existem como senha inicial.
 function loginInstalar() {
   var aba = eqAba('USUARIOS'); aba.getRange(1, 1, aba.getMaxRows(), EQ_ABAS.USUARIOS.length).setNumberFormat('@');
-  if (loginUsuarios(false).length) return;
+  if (loginUsuarios().length) return;
   var p = PropertiesService.getScriptProperties(), plant = String(p.getProperty('PLANTONISTAS') || '').split(';').map(loginNome);
   String(p.getProperty('PINS') || '').split(';').forEach(function (par) {
     var x = par.split('='), n = (x[0] || '').trim(); if (x.length !== 2 || !n || !x[1].trim()) return;
