@@ -193,13 +193,18 @@
     return b.length ? b : [10, 20, 30, 50].flatMap((t) => Array.from({ length: Number(p["B" + t]) || 0 }, () => ({ n: "", t: t + "L", pr: "" })));
   }
   const marcados = () => Object.keys(lac).filter((k) => k !== "nenhum");
+  // Barril marcado precisa de numero; no consignado, a resposta e obrigatoria.
+  function lacOk(p) {
+    if (form !== "ok" || p.op !== "RECOLHA") return true;
+    const b = barris(p); return marcados().every((k) => b[k].n || lac[k].trim()) && (!consignado(p) || !b.length || !!lac.nenhum || marcados().length > 0);
+  }
   function lacrados(p) {
     if (form !== "ok" || p.op !== "RECOLHA") return "";
-    const b = barris(p); return lac.nenhum ? "Nenhum" : marcados().map((k) => [b[k].n || lac[k].trim() || "sem número", b[k].t, b[k].pr].filter(Boolean).join(" ")).join("; ");
+    const b = barris(p); return lac.nenhum ? "Nenhum" : marcados().map((k) => [b[k].n || lac[k].trim(), b[k].t, b[k].pr].filter(Boolean).join(" ")).join("; ");
   }
   function formLacrados(p) {
     const b = barris(p); if (form !== "ok" || p.op !== "RECOLHA" || !b.length) return "";
-    return `<b>${consignado(p) ? "Barril consignado: algum voltou lacrado?" : "Algum barril voltou lacrado?"}</b><div class="lcs">${b.map((x, k) => { const on = lac[k] !== undefined; return `<div><button class="lc" data-a="lac" data-i="${k}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${x.n ? esc(x.n) + ", " : ""}${esc(x.t)}</b>${x.pr ? ` <span class="soft">${esc(x.pr)}</span>` : ""}${x.n ? "" : ' <span class="soft">(sem número)</span>'}</span></button>${on && !x.n ? `<input type="text" maxlength="20" data-lac="${k}" placeholder="Número do barril" aria-label="Número do barril ${k + 1}" value="${esc(lac[k])}">` : ""}</div>`; }).join("")}
+    return `<b>${consignado(p) ? "Barril consignado: algum voltou lacrado?" : "Algum barril voltou lacrado?"}</b><div class="lcs">${b.map((x, k) => { const on = lac[k] !== undefined; return `<div><button class="lc" data-a="lac" data-i="${k}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${x.n ? esc(x.n) + ", " : ""}${esc(x.t)}</b>${x.pr ? ` <span class="soft">${esc(x.pr)}</span>` : ""}${x.n ? "" : ' <span class="soft">(sem número)</span>'}</span></button>${on && !x.n ? `<input type="text" maxlength="20" data-lac="${k}" placeholder="Número do barril (obrigatório)" aria-label="Número do barril ${k + 1}, obrigatório" required value="${esc(lac[k])}">` : ""}</div>`; }).join("")}
       <button class="lc" data-a="lac" data-i="nenhum" aria-pressed="${!!lac.nenhum}"><i>${lac.nenhum ? "✓" : ""}</i><span><b>Nenhum</b></span></button></div>`;
   }
   // Minutos ate a parada, pela previsao com transito recalculada na ultima baixa. 0 = nao da para calcular.
@@ -265,7 +270,7 @@
         if (form === "nao") h += `<label>O que aconteceu?<select id="mot"><option value="">Escolha o motivo</option>${MOTIVOS.map((m) => `<option ${m === motivo ? "selected" : ""}>${m}</option>`).join("")}</select></label>${motivo === "Outro motivo" ? `<label>Escreva em poucas palavras<input id="txt" type="text" maxlength="80" value="${esc(texto)}"></label>` : ""}`;
         else h += formLacrados(p) + `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar."}</div>`;
         if (foto) h += `<img class="foto" src="${foto}" alt="Foto tirada agora">`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo.</div>';
-        const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : (!obrig || temFoto) && (!consignado(p) || !barris(p).length || !!lac.nenhum || marcados().length > 0);
+        const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : (!obrig || temFoto) && lacOk(p);
         h += `<button class="sec cam" data-a="foto">${CAMERA}${foto ? "Tirar outra" : form === "nao" ? "Tirar foto (opcional)" : "Tirar foto"}</button><div class="bt dois"><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div></div>`;
       }
       h += "</div>";
@@ -325,7 +330,7 @@
       folha.min = v; document.getElementById("tx").textContent = t; document.querySelectorAll(".mn button").forEach((x) => x.setAttribute("aria-pressed", "false"));
       if (v) { ir.href = link(q, t); ir.style.cssText = "width:100%"; ir.removeAttribute("aria-disabled"); } else { ir.removeAttribute("href"); ir.style.cssText = "width:100%;opacity:.4;pointer-events:none"; ir.setAttribute("aria-disabled", "true"); } return;
     }
-    if (e.target.dataset.lac) { lac[e.target.dataset.lac] = e.target.value; return; }
+    if (e.target.dataset.lac) { lac[e.target.dataset.lac] = e.target.value; document.getElementById("salvar").disabled = !lacOk(rota.paradas.find((q) => q.id === aberta)); return; }
     if (e.target.id === "txt") { texto = e.target.value; document.getElementById("salvar").disabled = !texto.trim(); }
   });
 
