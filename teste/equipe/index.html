@@ -19,6 +19,7 @@
   select,input[type=text],input[type=number]{font-size:16px;}
   button{cursor:pointer;} button:disabled{opacity:.4;}
   .pri{background:var(--ink);color:var(--paper);border:0;} .sec{background:var(--card);border:1.5px solid var(--amber);color:var(--amber-deep);}
+  .pri.feito{background:#4B7A1F;color:#fff;} .sec.naofoi{background:#FBE3DF;border-color:#E0A198;color:#8E2417;} .cam{display:flex;align-items:center;justify-content:center;gap:8px;}
   .lnk{background:var(--card);border:1px solid #A89A82;}
   select,input[type=text],input[type=number]{background:var(--card);border:1px solid #A89A82;padding:0 12px;margin-top:6px;}
   label{font-weight:600;font-size:15px;display:block;}
@@ -171,6 +172,8 @@
   }
   // ---------- Contato do cliente ----------
   const ZAP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5 0a6.5 6.5 0 0 1-1.9-1.2 7.3 7.3 0 0 1-1.3-1.7c-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.4c0-.1-.5-1.3-.7-1.8s-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11 11 0 0 0 4.3 3.8c.6.3 1.1.4 1.5.5a3.5 3.5 0 0 0 1.6.1c.5-.1 1.4-.6 1.6-1.1s.2-1 .1-1.1z"/></svg>`;      // o mesmo do painel
+  const FONE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.7a12 12 0 0 0 5.8 5.8L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
+  const CAMERA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
   const LUPA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
   // Minutos ate a parada, pela previsao com transito recalculada na ultima baixa. 0 = nao da para calcular.
   function faltam(p) {
@@ -186,7 +189,7 @@
   }
   function contato(p) {
     const i = esc(p.id), f = vazio(p.tel) ? null : fone(p.tel);
-    return `<div class="ct"><span><i>Contato cliente:</i> ${f ? `<b class="mono">${esc(f.mostra)}</b>` : "não informado"}</span>${f && f.liga ? `<a class="mini" href="tel:+${f.liga}">Ligar</a><button class="mini z" data-a="zap" data-i="${i}">${ZAP}WhatsApp</button>` : ""}${vazio(p.obs) ? "" : `<button class="mini ob ${f && f.liga ? "" : "so"}" data-a="obs" data-i="${i}">${LUPA}Observação</button>`}</div>`;
+    return `<div class="ct"><span><i>Contato cliente:</i> ${f ? `<b class="mono">${esc(f.mostra)}</b>` : "não informado"}</span>${f && f.liga ? `<a class="mini" href="tel:+${f.liga}">${FONE}Ligar</a><button class="mini z" data-a="zap" data-i="${i}">${ZAP}WhatsApp</button>` : ""}${vazio(p.obs) ? "" : `<button class="mini ob ${f && f.liga ? "" : "so"}" data-a="obs" data-i="${i}">${LUPA}OBS Pedido</button>`}</div>`;
   }
   const EMPRESAS = { MISTURA: "Mistura Clássica" };
   const empresa = (e) => EMPRESAS[String(e).trim().toUpperCase()] || String(e || "").trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
@@ -230,7 +233,7 @@
         h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.foto ? " Foto enviada." : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
       } else if (!form) {
-        h += `<div class="bt dois"><button class="pri" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec" data-a="nao">Não consegui</button></div>`;
+        h += `<div class="bt dois"><button class="pri feito" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec naofoi" data-a="nao">Não consegui</button></div>`;
       } else {
         const obrig = form === "ok" && (p.op === "MONTAGEM" || p.op === "ENTREGA"), temFoto = foto || (form === "ok" && p.temFoto);
         h += '<div class="bt">';
@@ -238,7 +241,7 @@
         else h += `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar."}</div>`;
         if (foto) h += `<img class="foto" src="${foto}" alt="Foto tirada agora">`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo.</div>';
         const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : !obrig || temFoto;
-        h += `<button class="sec" data-a="foto">${foto ? "Tirar outra" : form === "nao" ? "Tirar foto (opcional)" : "Tirar foto"}</button><div class="bt dois"><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div></div>`;
+        h += `<button class="sec cam" data-a="foto">${CAMERA}${foto ? "Tirar outra" : form === "nao" ? "Tirar foto (opcional)" : "Tirar foto"}</button><div class="bt dois"><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div></div>`;
       }
       h += "</div>";
     }
