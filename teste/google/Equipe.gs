@@ -254,6 +254,7 @@ function eqMontarDia(ctx, dia) {
     delete r.usados;
     var h = ctx.horas[data + '|' + r.rota];
     r.inicio = h ? h.Inicio : ''; r.termino = h ? h.Termino : '';
+    r.fechada = !r.termino && eqOrd(ctx.agora.slice(0, 10)) > eqOrd(eqUltimoDia(ctx, data, r.rota));
     r.paradas = r.ids.map(function (id, i) {
       var p = {}, o = pool[id]; Object.keys(o).forEach(function (k) { p[k] = o[k]; });
       p.num = i + 1; p.res = eqResultado(ctx, data, dia, p);
@@ -381,7 +382,6 @@ function eqAcesso(p) {
   if (!/^[A-Za-z0-9]{20,40}$/.test(cod)) return null;
   var a = lerAba('ACESSOS').filter(function (x) { return x.Codigo === cod; })[0];
   if (!a) return null;
-  if (!EQ_TESTE && eqOrd(eqHoje()) > eqOrd(eqMais(a.Data, 1))) return { vencido: true };
   return a;
 }
 
@@ -394,10 +394,9 @@ function equipeRota(ctx, a) {
 function equipeLer(p, jaCtx) {
   var a = eqAcesso(p);
   if (!a) return erroObj('LINK', 'Link inválido. Peça um novo ao plantonista.');
-  if (a.vencido) return erroObj('LINK', 'Este link já venceu. Peça um novo ao plantonista.');
   var ctx = jaCtx || eqContexto(), x = equipeRota(ctx, a);
   if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
-  if (x.r.termino) return erroObj('ENCERRADA', 'Rota encerrada às ' + x.r.termino + '. Se precisar abrir de novo, fale com o plantonista.');
+  if (x.r.termino || x.r.fechada) return erroObj('ENCERRADA', 'Rota encerrada');
   var peds = {}; x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
   var eq = {};
   lerAba('EQUIP_DET').forEach(function (e) { if (peds[e.Pedido]) (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: e.Categoria, n: e.Numero, d: e.Descricao }); });
@@ -422,16 +421,16 @@ function eqEhSede(p) { return !p.pedido && p.op !== 'BUSCAR CARGA' && /SEDE|MAXW
 /* { acao:"equipe_baixa", codigo, id, r:"ok"|"nao"|"", por, motivo, foto:"data:image/jpeg;base64,..." , quando } */
 function equipeBaixa(p) {
   var a = eqAcesso(p);
-  if (!a || a.vencido) return erroObj('LINK', 'Link inválido ou vencido.');
+  if (!a) return erroObj('LINK', 'Link inválido ou vencido.');
   var ctx = eqContexto(), x = equipeRota(ctx, a);
   if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
   var alvo = eqAcharParada(x.d, String(p.id));
   if (!alvo || alvo.rota.rota !== x.r.rota) return erroObj('MUDOU', 'Esta parada saiu da sua rota.');
   var q = alvo.parada, r = String(p.r || ''), atrasada = false;
-  if (x.r.termino) {                                    // encerrada: so entra baixa salva sem sinal antes do encerramento
+  if (x.r.termino || x.r.fechada) {                     // encerrada: so entra baixa salva sem sinal antes do encerramento
     var h = ctx.horas[x.d.data + '|' + x.r.rota], ord = function (s) { return eqOrd(s.slice(0, 10)) + s.slice(11); };
-    atrasada = !!r && !q.res && /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && ord(p.quando) <= ord(h.Quando);
-    if (!atrasada) return erroObj('ENCERRADA', 'Rota encerrada às ' + x.r.termino + '. Se precisar abrir de novo, fale com o plantonista.');
+    atrasada = !!r && !q.res && /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && ord(p.quando) <= (x.r.termino ? ord(h.Quando) : eqOrd(eqUltimoDia(ctx, x.d.data, x.r.rota)) + '23:59');
+    if (!atrasada) return erroObj('ENCERRADA', 'Rota encerrada');
   }
   if (['ok', 'nao', ''].indexOf(r) < 0) return erroObj('DADOS', 'Resultado inválido.');
   if (q.res && q.res.adiada) return erroObj('MUDOU', 'Esta parada já foi passada para outro dia. Fale com o plantonista.');
@@ -440,7 +439,7 @@ function equipeBaixa(p) {
   var motivo = r === 'nao' ? eqLivre(p.motivo) : '';
   if (r === 'nao' && !motivo) return erroObj('MOTIVO', 'Informe o motivo.');
   var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
-  // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura.
+  // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura (ou de antes do encerramento).
   var quando = atrasada ? p.quando : /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
   eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando, lacrados: eqLivre(p.lacrados, 400) });
   SpreadsheetApp.flush();
@@ -566,7 +565,7 @@ function acOrdem(p) {
   if (!eqMesmos(pend, p.ordem || [])) return erroObj('MUDOU', EQ_VELHO);
   var aj = eqAjusteAtual(ctx, d); aj.ordem[r.rota] = eqMesclar(r.paradas, p.ordem);
   eqGravarAjuste(d, aj, p.quemNome);
-  if (r.termino) eqReabrirRota(d, r, p.quemNome);
+  if (r.termino || r.fechada) eqReabrirRota(d, r, p.quemNome);
   eqLog(d.data, p.quemNome, 'mudou a ordem da Rota ' + r.rota);
   eqSoltar(d.data, p.quemNome);
   eqRecalcular(p.dia, r.rota);
@@ -607,13 +606,18 @@ function acQuebra(p) {
   if (aj.quebrou.indexOf(r.rota) < 0) aj.quebrou.push(r.rota);
   pend.forEach(function (q) { if (adiar.indexOf(q.id) >= 0) eqSalvarBaixa(ctx, d, { rota: r, parada: q }, { r: 'nao', por: p.quemNome, motivo: 'Carro quebrado' }); });
   eqGravarAjuste(d, aj, p.quemNome);
-  mudaram.forEach(function (o) { if (o.termino) eqReabrirRota(d, o, p.quemNome); });
+  mudaram.forEach(function (o) { if (o.termino || o.fechada) eqReabrirRota(d, o, p.quemNome); });
   eqLog(d.data, p.quemNome, 'redistribuiu as paradas da Rota ' + r.rota + ' (carro quebrado)');
   eqSoltar(d.data, p.quemNome);
   mudaram.forEach(function (o) { eqRecalcular(p.dia, o.rota); });
   return eqResposta({ mudaram: mudaram.map(function (o) { return o.rota; }) });
 }
 
+// Sem termino informado, o link fecha a meia-noite do dia da rota. Reaberta depois disso, vale ate a meia-noite do dia em que reabriu.
+function eqUltimoDia(ctx, data, rota) {
+  var h = ctx.horas[data + '|' + rota], q = h && !h.Termino ? String(h.Quando || '').slice(0, 10) : '';
+  return q && eqOrd(q) > eqOrd(data) ? q : data;
+}
 function eqReabrirRota(d, r, quem) {
   eqGravar('HORAS_ROTA', 'Chave', d.data + '|' + r.rota, { Chave: d.data + '|' + r.rota, Data: d.data, Rota: r.rota, Inicio: r.inicio, Termino: '', Quem: quem, Quando: eqAgora() });
 }
@@ -635,7 +639,7 @@ function acAdiar(p) {
     pend.splice(Math.min(pos, pend.length), 0, p.id);
     aj.ordem[alvo.rota] = eqMesclar(alvo.paradas.filter(function (q) { return q.id !== p.id; }), pend);
     eqGravarAjuste(d, aj, p.quemNome);
-    if (alvo.termino) eqReabrirRota(d, alvo, p.quemNome);
+    if (alvo.termino || alvo.fechada) eqReabrirRota(d, alvo, p.quemNome);
     eqLog(d.data, p.quemNome, 'colocou ' + nome + ' na Rota ' + p.rota + ', mais tarde no mesmo dia');
     eqSoltar(d.data, p.quemNome); eqRecalcular(p.dia, p.rota);
     return eqResposta();
@@ -686,6 +690,11 @@ function acReabrir(p) {
 
 function acHora(p) {
   var ctx = eqContexto(), data = ctx.datas[p.dia], ok = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (p.reabrir) {
+    var d = eqMontarDia(ctx, p.dia), r = eqAcharRota(d, p.rota); if (!r) return erroObj('DADOS', 'Rota não encontrada.');
+    eqReabrirRota(d, r, p.quemNome); eqLog(data, p.quemNome, 'reabriu a Rota ' + p.rota); eqRecalcular(p.dia, p.rota);
+    return eqResposta();
+  }
   if (!ok.test(p.inicio || '') || (p.termino && !ok.test(p.termino))) return erroObj('DADOS', 'Horário inválido.');
   var chave = data + '|' + p.rota;
   eqGravar('HORAS_ROTA', 'Chave', chave, { Chave: chave, Data: data, Rota: p.rota, Inicio: p.inicio, Termino: p.termino || '', Quem: p.quemNome, Quando: eqAgora() });

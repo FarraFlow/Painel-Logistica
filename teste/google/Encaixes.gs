@@ -123,7 +123,7 @@ function acEncaixar(p) {
   var recolha = x.op === 'RECOLHA' ? '' : encData((p.parada || {}).recolha);
   encGravar(x, p, { Data: d.data, Rota: r.rota, Pos: aj.ordem[r.rota].indexOf(x.id), Estado: 'ok', Recolha: recolha });
   eqGravarAjuste(d, aj, p.quemNome);
-  if (r.termino) eqReabrirRota(d, r, p.quemNome);
+  if (r.termino || r.fechada) eqReabrirRota(d, r, p.quemNome);
   if (recolha) {                                        // a recolha espera a vez dela no dia certo
     var rc = {}; Object.keys(x).forEach(function (k) { rc[k] = x[k]; }); rc.op = 'RECOLHA'; rc.id = x.id.split('|')[0] + '|RECOLHA'; rc.partir = rc.evento = '';
     var tem = ctx.rotas.some(function (l) { return x.pedido && l.Pedido === x.pedido && String(l.Operacao).toUpperCase().trim() === 'RECOLHA'; }) ||
