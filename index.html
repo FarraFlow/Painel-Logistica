@@ -906,8 +906,8 @@ Obrigado e um excelente evento! 🍻`;
     const p=(window.__vendList||[])[idx];
     const tel=p&&p.telefone?p.telefone.replace(/\D/g,''):'';
     const msg=encodeURIComponent(buildMsgVendedor(idx));
-    const base=tel?('https://wa.me/55'+tel):'https://wa.me/';
-    window.open(base+'?text='+msg,'_blank');
+    // Endereco direto: pelo wa.me os emojis chegam quebrados no computador.
+    window.open('https://api.whatsapp.com/send?'+(tel?'phone=55'+tel+'&':'')+'text='+msg,'_blank');
   }
 
   async function copyMsg(idx, btn){
