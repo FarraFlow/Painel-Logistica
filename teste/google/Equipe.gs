@@ -45,7 +45,7 @@ var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 45, RECOLHA: 30, RECARREGAR: 30, DE
                       CARREGAR: 30, DESCARGA: 30, 'BUSCAR CARGA': 30 };
 var EQ_ABAS = {
   HISTORICO: ['Chave', 'Data', 'Dia', 'Rota', 'Num', 'Pedido', 'Operacao', 'Cliente', 'Empresa',
-              'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada'],
+              'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada', 'Lacrados'],
   AJUSTES: ['Data', 'Ajuste', 'Quem', 'Quando'],
   ADIADAS: ['Id', 'DeData', 'DeRota', 'ParaData', 'ParaDia', 'ParaRota', 'Pos', 'Parada',
             'Motivo', 'Quem', 'Quando'],
@@ -113,7 +113,7 @@ function eqAba(nome) {
   if (!aba) {
     aba = ss.insertSheet(nome);
     aba.getRange(1, 1, 1, cab.length).setNumberFormat('@').setValues([cab]);
-  }
+  } else if (aba.getLastColumn() < cab.length) aba.getRange(1, 1, 1, cab.length).setValues([cab]);      // coluna nova no fim
   return aba;
 }
 
@@ -279,7 +279,7 @@ function eqMarcarSede(r) {
 
 function eqResultado(ctx, data, dia, p) {
   var h = ctx.hist[data + '|' + p.id];
-  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada };
+  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada, lacrados: h.Lacrados || '' };
   var s = p.pedido ? ctx.status[dia + '|' + p.pedido + '|' + p.op] : null;     // marcado direto na aba Rotas
   if (s && s.status) {
     var dif = (eqDate(s.quando.slice(0, 10)) - eqDate(data)) / 864e5;
@@ -363,7 +363,8 @@ function eqSalvarBaixa(ctx, d, a, b) {
   }
   eqGravar('HISTORICO', 'Chave', chave, { Chave: chave, Data: d.data, Dia: d.dia, Rota: a.rota.rota, Num: p.num, Pedido: p.pedido,
     Operacao: p.op, Cliente: p.cliente, Empresa: p.empresa, Vendedor: p.vendedor, Resultado: b.r, Quando: b.r ? (b.quando || eqAgora()) : '',
-    Por: b.r ? b.por : '', Motivo: b.r ? b.motivo || '' : '', Foto: b.foto != null ? b.foto : ant.Foto || '', Adiada: b.adiada || '' });
+    Por: b.r ? b.por : '', Motivo: b.r ? b.motivo || '' : '', Foto: b.foto != null ? b.foto : ant.Foto || '', Adiada: b.adiada || '',
+    Lacrados: b.r === 'ok' && p.op === 'RECOLHA' ? b.lacrados || '' : '' });      // barris que voltaram fechados
   if (p.pedido && p.op) salvarStatus({ dia: d.dia, pedido: p.pedido, operacao: p.op, status: b.r });
 }
 
@@ -409,7 +410,7 @@ function equipeLer(p, jaCtx) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: q.itens || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
         endereco: q.endereco, evento: q.evento, partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
-        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada } : null,
+        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || [] };
     }) };
 }
@@ -435,7 +436,7 @@ function equipeBaixa(p) {
   var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
   // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura.
   var quando = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
-  eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando });
+  eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando, lacrados: eqLivre(p.lacrados, 400) });
   SpreadsheetApp.flush();
   eqRecalcular(x.d.dia, x.r.rota);
   return { ok: true, equipe: p };                       // eqConcluir le de novo, ja com o transito recalculado
@@ -662,7 +663,7 @@ function acFechar(p) {
   if (p.r !== 'ok' && p.r !== 'nao') return erroObj('DADOS', 'Resultado inválido.');
   var foto = (ctx.hist[d.data + '|' + p.id] || {}).Foto, motivo = eqLivre(p.motivo);
   if (!motivo && (p.r === 'nao' || (!foto && (a.parada.op === 'MONTAGEM' || a.parada.op === 'ENTREGA')))) return erroObj('MOTIVO', 'Informe o motivo.');
-  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo });
+  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, lacrados: eqLivre(p.lacrados, 400) });
   eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não feita: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
   eqRecalcular(p.dia, a.rota.rota);
   return eqResposta();
