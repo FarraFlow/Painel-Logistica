@@ -45,6 +45,7 @@
   .ev{text-align:right;} .ev span{display:block;font-size:12px;color:var(--soft);font-weight:500;}
   .st{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:7px;} .st.ok{background:#DDEED6;color:#24551F;} .st.nao{background:#F9D79F;color:#5E3A06;} .st.esp{background:#E3DDF5;color:#46308A;}
   .det{padding:0 12px 14px;display:flex;flex-direction:column;gap:11px;}
+  .nome .pg{display:table;margin-top:6px;background:#F9D79F;color:#5E3A06;font-size:12.5px;font-weight:700;padding:3px 8px;border-radius:6px;}
   .nome .pd{display:block;font-size:13px;color:var(--soft);}
   .tres{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14.5px;} .tres div span{display:block;font-size:12.5px;color:var(--soft);}
   .eq{background:var(--paper-2);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:9px 14px;} .eq>.tudo{flex:1 1 100%;}
@@ -175,6 +176,14 @@
   const FONE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.7a12 12 0 0 0 5.8 5.8L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
   const CAMERA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
   const LUPA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
+  // Cobranca na entrega: "CLIENTE PAGARA NO DIA R$ 590,00" (ou na entrega, no local, na hora, cobrar R$). "TOTAL" sozinho nao conta.
+  function pagamento(p) {
+    if (p.op !== "MONTAGEM" && p.op !== "ENTREGA") return "";
+    const t = String(p.obs || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""), m = /\b(?:paga|pagar|pagara|pagamento|pgto)\b[^\n.]{0,30}?\b(?:no dia|na entrega|no local|na hora)\b|\bcobrar\b(?=[^\n]{0,30}R\$)/i.exec(t);
+    if (!m || /\b(nao|ja)\s+(?:foi\s+|vai\s+|precisa\s+)?$/i.test(t.slice(0, m.index))) return "";
+    const v = /^[^\n]{0,40}?R\$\s*(\d[\d.]*(?:,\d{2})?)/i.exec(t.slice(m.index + m[0].length));
+    return "Pagamento no dia" + (v ? ": R$ " + v[1] : "");
+  }
   // Minutos ate a parada, pela previsao com transito recalculada na ultima baixa. 0 = nao da para calcular.
   function faltam(p) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(p.prev || ""); if (!m || rota.fonte !== "google" || falha || Object.keys(fila).length) return 0;
@@ -191,8 +200,6 @@
     const i = esc(p.id), f = vazio(p.tel) ? null : fone(p.tel);
     return `<div class="ct"><span><i>Contato cliente:</i> ${f ? `<b class="mono">${esc(f.mostra)}</b>` : "não informado"}</span>${f && f.liga ? `<a class="mini" href="tel:+${f.liga}">${FONE}Ligar</a><button class="mini z" data-a="zap" data-i="${i}">${ZAP}WhatsApp</button>` : ""}${vazio(p.obs) ? "" : `<button class="mini ob ${f && f.liga ? "" : "so"}" data-a="obs" data-i="${i}">${LUPA}OBS Pedido</button>`}</div>`;
   }
-  const EMPRESAS = { MISTURA: "Mistura Clássica" };
-  const empresa = (e) => EMPRESAS[String(e).trim().toUpperCase()] || String(e || "").trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
   // min: a mensagem leva o tempo de chegada, escolhido pelo freteiro na hora.
   function mensagens(p) {
     const rec = p.op === "RECOLHA", o = rec ? "a recolha dos equipamentos" : p.op === "ENTREGA" ? "a entrega do seu pedido" : "a montagem do seu chopp";
@@ -208,14 +215,14 @@
     ].filter(Boolean);
   }
   const link = (p, t) => `https://wa.me/${fone(p.tel).liga}${t ? "?text=" + encodeURIComponent(t) : ""}`;
-  const assina = (p, t) => `${t}\n\nAtt,\nLogística ${empresa(p.empresa) || "Farra"}`;
+  const assina = (t) => `${t}\n\nAtt,\nEquipe Logística`;
   const opcoes = () => [...new Set([10, 20, 30, 45, 60].concat(folha.calc || []))].sort((a, b) => a - b);
   function folhaHtml() {
     const p = folha && rota.paradas.find((q) => q.id === folha.id); if (!p) return "";
     let h;
     if (folha.tipo === "obs") h = `<p class="soft p" style="margin-bottom:8px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p><div class="obs">${esc(p.obs)}</div>`;
     else h = `<p class="soft p" style="margin-bottom:10px">${esc(p.cliente)}, ${esc(fone(p.tel).mostra)}</p>` + mensagens(p).map((m, k) => {
-      const on = folha.k === k, ok = !m.min || folha.min > 0, t = assina(p, m.x(ok ? folha.min : "__"));
+      const on = folha.k === k, ok = !m.min || folha.min > 0, t = assina(m.x(ok ? folha.min : "__"));
       return `<div class="ms ${on ? "on" : ""}"><button data-a="msg" data-i="${k}" aria-expanded="${on}">${m.t}</button>${on ? `<div class="c">${m.min ? `<b class="p">Chega em quantos minutos?</b>${folha.calc ? `<div class="soft p">${folha.calc} min pelo trânsito, desde a última parada. Mude se precisar.</div>` : m.calc ? '<div class="soft p">Sem cálculo agora. Escolha o tempo.</div>' : ""}<div class="mn">${opcoes().map((n) => `<button data-a="min" data-i="${n}" aria-pressed="${folha.min === n}">${n}</button>`).join("")}<input id="mn" type="number" inputmode="numeric" min="1" max="300" placeholder="Outro" aria-label="Outro tempo em minutos" value="${folha.min && !opcoes().includes(folha.min) ? folha.min : ""}"></div>` : ""}<div class="tx" id="tx">${esc(t)}</div><a class="mini z" id="ir" style="width:100%;${ok ? "" : "opacity:.4;pointer-events:none"}" ${ok ? `href="${esc(link(p, t))}"` : 'aria-disabled="true"'} target="_blank" rel="noopener">Abrir no WhatsApp</a></div>` : ""}</div>`;
     }).join("") + `<a class="mini" style="width:100%;margin-top:4px" href="${esc(link(p))}" target="_blank" rel="noopener">Abrir conversa sem mensagem</a>`;
     return `<div class="fundo" data-a="fecha"><div class="folha" role="dialog" aria-modal="true" aria-label="${folha.tipo === "obs" ? "Observação do pedido" : "Mensagem para o cliente"}"><div class="t"><h2>${folha.tipo === "obs" ? "Observação" : "Mensagem para o cliente"}</h2><button class="mini" data-a="fecha">Fechar</button></div>${h}</div></div>`;
@@ -225,7 +232,7 @@
   function parada(p) {
     if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
     const r = resultado(p), ab = aberta === p.id, ev = vazio(p.evento) ? "-" : p.evento, i = esc(p.id);
-    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span><span class="soft p">${esc(p.local)}</span></span>${r ? selo(r) : `<span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span>`}</button>`;
+    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span><span class="soft p">${esc(p.local)}</span>${!r && pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}</span>${r ? selo(r) : `<span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span>`}</button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
         ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${vazio(p.itens) ? "" : `<div class="it"><span>Itens</span>${esc(p.itens)}</div>`}${contato(p)}`;
@@ -295,7 +302,7 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && folha) { folha = null; desenhar(); } });
   app.addEventListener("input", (e) => {
     if (e.target.id === "mn") {                               // atualiza sem redesenhar, para o teclado nao fechar
-      const v = Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0)), q = rota.paradas.find((x) => x.id === folha.id), t = assina(q, mensagens(q)[folha.k].x(v || "__")), ir = document.getElementById("ir");
+      const v = Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0)), q = rota.paradas.find((x) => x.id === folha.id), t = assina(mensagens(q)[folha.k].x(v || "__")), ir = document.getElementById("ir");
       folha.min = v; document.getElementById("tx").textContent = t; document.querySelectorAll(".mn button").forEach((x) => x.setAttribute("aria-pressed", "false"));
       if (v) { ir.href = link(q, t); ir.style.cssText = "width:100%"; ir.removeAttribute("aria-disabled"); } else { ir.removeAttribute("href"); ir.style.cssText = "width:100%;opacity:.4;pointer-events:none"; ir.setAttribute("aria-disabled", "true"); } return;
     }
