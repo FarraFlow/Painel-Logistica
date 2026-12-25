@@ -769,6 +769,84 @@
   // Contato do suporte, no fim da mensagem ao cliente.
   const SUPORTE="🛠️ *Suporte técnico e operacional*\nWhatsapp.: (21) 97098-0429\nAtendimento: de 12h às 18h\nAssuntos comerciais e financeiros: fale comigo por aqui.";
 
+  // Orientacoes de uso, so para pedido que recebe chopeira.
+  const RECOMENDACOES=`*RECOMENDAÇÕES IMPORTANTES PARA USO DAS CHOPEIRAS*
+
+⚠️ *Muito importante — atenção, leia antes do evento começar:*
+
+- Façam um teste na chopeira o mais cedo possível, para verificar se está tudo funcionando corretamente. Apesar de o técnico ter realizado todos os testes no momento da instalação, essa dupla checagem é fundamental para evitar qualquer imprevisto durante o evento.
+
+- Assistam aos vídeos enviados anteriormente. Eles contêm diversas dicas operacionais essenciais, incluindo regulagens, uso correto e prevenção de problemas comuns.
+
+- Verifique se o cilindro de gás está aberto.
+
+⚡ *Chopeiras Elétricas*
+
+- Não deixem as chopeiras ligadas sem uso. Isso pode fazer com que o chope dentro da serpentina congele.
+
+Caso o chope congele e não saia pela torneira:
+
+- Desligue a chopeira da tomada
+- Aguarde alguns minutos até o chope descongelar
+- Após isso, o fluxo voltará ao normal.
+
+Sempre que não estiverem em uso, mantenham a chopeira desligada da tomada.
+
+- Atenção à voltagem: Nunca liguem as chopeiras 110v em tomadas 220V, pois isso queima o equipamento e gera custo de conserto.
+
+- A chopeira elétrica trabalha com a velocidade de resfriamento para serviço de 50L/h. Caso sejam tirados muitos copos em sequência, ela não entregará todos os copos bem gelados. Tire aos poucos, dando tempo da chopeira trabalhar.
+
+❄️ *Chopeiras a Gelo*
+
+Basta manter a chopeira completamente carregada de gelo.
+
+- Dessa forma, ela irá servir chope estupidamente gelado durante todo o evento.
+- Não coloquem sal nem álcool no gelo. Isso pode congelar a serpentina, impedindo a saída do chope.
+
+Caso a serpentina congele e o chope pare de sair:
+
+- Retire todo o gelo da chopeira
+- Aguarde até o chope voltar a fluir
+- Depois, recoloque o gelo normalmente, permitindo o derretimento do chope que congelou dentro da serpentina.
+
+🍺 *Regulagem do Fluxo do Chope*
+
+Caso o chope esteja com alta vazão ou baixa vazão, a regulagem pode ser feita pela válvula de vazão, que é:
+
+- Um anel localizado na base da torneira
+- Fica no corpo da torneira, em uma parte rugosa, facilitando o ajuste manual.
+- Essas orientações também estão detalhadas nos vídeos enviados.
+
+🔧 *Cuidados Gerais*
+
+- Não movam a chopeira de lugar após instalada.
+- Não puxem as mangueiras.
+- Se alguma mangueira estiver pingando, basta empurrar a mangueira firmemente contra o engate, que o vazamento irá cessar.
+
+Sempre que parar de usar:
+
+- Desligue da tomada (caso seja elétrica)
+- Feche o cilindro de CO₂, evitando qualquer possibilidade de vazamento.
+
+Todas as chopeiras foram enviadas com gás suficiente para empurrar pelo menos o dobro do volume de chope contratado, portanto não há risco de faltar gás.
+
+Seguindo as orientações, o funcionamento será perfeito e o chope estará sempre gelado e bem servido.
+
+🛠️ *Suporte técnico - Apenas via mensagem de WhatsApp*
+
+Plantonista: (21) 97098-0429
+Atendimento: de 12h às 18h.
+
+*Atendimento comercial nesse número*
+Atendimento: de 10h às 14h.
+
+Obrigado e um excelente evento! 🍻`;
+  // Recolha e entrega so de barril continuam com o final de antes.
+  function finalMsg(p,ent){
+    const d=realPedido(p.pedido)?DETALHES[p.pedido]:null, temChop=ent&&((ent.op||p.op)==='MONTAGEM'||!!(d&&d.chop&&d.chop.length));
+    return temChop?RECOMENDACOES:`${SUPORTE}\n\nQualquer dúvida, estou à disposição!`;
+  }
+
   function buildMsgVendedor(idx){
     const p=window.__vendList[idx];
     const entry=(DADOS.pedidoMap&&DADOS.pedidoMap[p.pedido])||{};
@@ -786,7 +864,7 @@
     const rec = sides.includes('recolha') ? getSide('recolha') : null;
 
     const equipeStr=(s)=> s&&s.motorista ? `${s.motorista}${s.ajudante?` e ${s.ajudante}`:''}` : '';
-    const jan=(s)=> s ? (janela(s.previo)||'a combinar') : '';
+    const jan=(s)=>{ const j=s?janela(s.previo):''; return j?`Previsão: Entre *${j.replace(' – ',' e ')}*`:'Previsão: *a combinar*'; };
     const diaMsg=(s)=> s ? tituloDia(s.dia) : '';
 
     // Caso combinado: entrega + recolha numa única mensagem (sem duplicar)
@@ -796,11 +874,11 @@
       let m=`Olá! Sobre o seu pedido 🍻\n\n*${p.cliente}*\n`;
       if(sameAddr && ent.endereco) m+=`\n📍 ${ent.endereco}\n`;
 
-      m+=`\n🗓️ Entrega: ${diaMsg(ent)} — *${jan(ent)}*`;
+      m+=`\n🗓️ Entrega: ${diaMsg(ent)}\n🕐 ${jan(ent)}`;
       if(!sameAddr && ent.endereco) m+=`\n📍 ${ent.endereco}`;
       if(!sameCrew && equipeStr(ent)) m+=`\n🚚 ${equipeStr(ent)}`;
 
-      m+=`\n\n🗓️ Recolha: ${diaMsg(rec)} — *${jan(rec)}*`;
+      m+=`\n\n🗓️ Recolha: ${diaMsg(rec)}\n🕐 ${jan(rec)}`;
       if(!sameAddr && rec.endereco) m+=`\n📍 ${rec.endereco}`;
       if(!sameCrew && equipeStr(rec)) m+=`\n🚚 ${equipeStr(rec)}`;
 
@@ -809,7 +887,7 @@
       const itensArr=(ent.itens&&ent.itens.length)?ent.itens:(rec.itens||[]);
       const itensTxt=itensArr.map(i=>'• '+i).join('\n');
       if(itensTxt) m+=`\n\n*Itens do pedido:*\n${itensTxt}`;
-      m+=`\n\n${SUPORTE}\n\nQualquer dúvida, estou à disposição!`;
+      m+=`\n\n${finalMsg(p,ent)}`;
       return m;
     }
 
@@ -818,11 +896,10 @@
     if(!s) return '';
     const isRec=!!rec && !ent;
     const acao=isRec?"a recolha dos seus equipamentos":"a sua entrega";
-    const labelJ=isRec?"Janela de recolha":"Janela de entrega";
     const itensLbl=isRec?"Equipamentos a recolher":"Itens do pedido";
     const eq=equipeStr(s);
     const itens=(s.itens||[]).map(i=>'• '+i).join('\n');
-    return `Olá! Confirmada ${acao} para ${diaMsg(s)} 🍻\n\n*${p.cliente}*\n\n📍 ${s.endereco}\n\n🕐 ${labelJ}: *${jan(s)}*\n\n${eq?`🚚 Equipe responsável: ${eq}\n\n`:''}*${itensLbl}:*\n${itens}\n\n${SUPORTE}\n\nQualquer dúvida, estou à disposição!`;
+    return `Olá! Confirmada ${acao} para ${diaMsg(s)} 🍻\n\n*${p.cliente}*\n\n📍 ${s.endereco}\n\n🕐 ${jan(s)}\n\n${eq?`🚚 Equipe responsável: ${eq}\n\n`:''}*${itensLbl}:*\n${itens}\n\n${finalMsg(p,ent)}`;
   }
 
   function shareWhats(idx){
