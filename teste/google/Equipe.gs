@@ -89,7 +89,7 @@ function eqConcluir(o) {
   if (!o || !o.ok) return o;
   EQ_FILA.forEach(function (x) { eqCalcularPrevisao(x.dia, x.rota); });
   EQ_FILA = [];
-  if (o.equipe) return equipeLer(o.equipe);
+  if (o.equipe) { var l = equipeLer(o.equipe); if (!l.ok) l.gravou = true; return l; }
   return o.montar ? eqMontarResposta(o.extra) : o;
 }
 
@@ -397,6 +397,7 @@ function equipeLer(p, jaCtx) {
   if (a.vencido) return erroObj('LINK', 'Este link já venceu. Peça um novo ao plantonista.');
   var ctx = jaCtx || eqContexto(), x = equipeRota(ctx, a);
   if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  if (x.r.termino) return erroObj('ENCERRADA', 'Rota encerrada às ' + x.r.termino + '. Se precisar abrir de novo, fale com o plantonista.');
   var peds = {}; x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
   var eq = {};
   lerAba('EQUIP_DET').forEach(function (e) { if (peds[e.Pedido]) (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: e.Categoria, n: e.Numero, d: e.Descricao }); });
@@ -426,7 +427,12 @@ function equipeBaixa(p) {
   if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
   var alvo = eqAcharParada(x.d, String(p.id));
   if (!alvo || alvo.rota.rota !== x.r.rota) return erroObj('MUDOU', 'Esta parada saiu da sua rota.');
-  var q = alvo.parada, r = String(p.r || '');
+  var q = alvo.parada, r = String(p.r || ''), atrasada = false;
+  if (x.r.termino) {                                    // encerrada: so entra baixa salva sem sinal antes do encerramento
+    var h = ctx.horas[x.d.data + '|' + x.r.rota], ord = function (s) { return eqOrd(s.slice(0, 10)) + s.slice(11); };
+    atrasada = !!r && !q.res && /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && ord(p.quando) <= ord(h.Quando);
+    if (!atrasada) return erroObj('ENCERRADA', 'Rota encerrada às ' + x.r.termino + '. Se precisar abrir de novo, fale com o plantonista.');
+  }
   if (['ok', 'nao', ''].indexOf(r) < 0) return erroObj('DADOS', 'Resultado inválido.');
   if (q.res && q.res.adiada) return erroObj('MUDOU', 'Esta parada já foi passada para outro dia. Fale com o plantonista.');
   var jaTem = (ctx.hist[x.d.data + '|' + q.id] || {}).Foto || '';
@@ -435,7 +441,7 @@ function equipeBaixa(p) {
   if (r === 'nao' && !motivo) return erroObj('MOTIVO', 'Informe o motivo.');
   var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
   // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura.
-  var quando = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
+  var quando = atrasada ? p.quando : /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
   eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando, lacrados: eqLivre(p.lacrados, 400) });
   SpreadsheetApp.flush();
   eqRecalcular(x.d.dia, x.r.rota);

@@ -76,7 +76,7 @@
 
   const codigo = location.hash.slice(1).replace(/[^A-Za-z0-9]/g, "");
   const app = document.getElementById("app");
-  let rota = null, erro = "", aberta = null, form = null, foto = "", motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "", folha = null, lac = {};      // lac: { indice: numero digitado } ou { nenhum: 1 }
+  let rota = null, erro = "", aberta = null, form = null, foto = "", motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "", folha = null, encerrada = false, lac = {};      // lac: { indice: numero digitado } ou { nenhum: 1 }
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const guardar = (k, v) => { try { localStorage.setItem("eq_" + k + "_" + codigo, v); } catch (_) {} };
@@ -105,16 +105,18 @@
     const ordem = r.paradas.map((p) => p.id).join("\n"), antes = guardado("ordem");
     if (antes && antes !== ordem) { const prox = r.paradas.find((p) => !p.res && !p.sede); aviso = prox ? "Próxima parada: " + prox.cliente + "." : "Confira as paradas."; if (!form) aberta = prox ? prox.id : null; }
     guardar("ordem", ordem); guardar("rota", JSON.stringify(r));
-    const nova = !rota; rota = r; erro = "";
+    const nova = !rota; rota = r; erro = ""; encerrada = false;
     if (nova && !aberta) abrirProxima();
   }
   function abrirProxima() { const p = rota.paradas.find((q) => !resultado(q) && !q.sede); aberta = p ? p.id : null; }
 
+  // Rota encerrada pelo plantonista: a tela fecha e a copia salva no celular e apagada. Se ele reabrir, volta sozinha.
+  function encerrar(m) { if (encerrada && !m.includes("não foi gravada")) return; rota = null; encerrada = true; erro = m; falha = aviso = ""; form = folha = null; foto = ""; lac = {}; try { localStorage.removeItem("eq_rota_" + codigo); } catch (_) {} }
   async function carregar() {
     if (!codigo) { erro = "Abra a página pelo link enviado pelo plantonista."; return desenhar(); }
     try {
       const r = await pedir({ acao: "equipe_ler", codigo });
-      if (r.ok) { receber(r); falha = ""; } else { rota = null; erro = r.mensagem || "Não consegui abrir a rota."; }
+      if (r.ok) { receber(r); falha = ""; } else if (r.codigo === "ENCERRADA") encerrar(r.mensagem); else { rota = null; erro = r.mensagem || "Não consegui abrir a rota."; }
     } catch (_) {
       falha = "Sem sinal. Mostrando a última versão salva neste celular.";
       if (!rota) { try { rota = JSON.parse(guardado("rota")); abrirProxima(); } catch (_) { rota = null; erro = "Sem sinal. Tente de novo em instantes."; } }
@@ -128,7 +130,8 @@
       Object.defineProperty(x, "tentada", { value: true, configurable: true });
       try {
         const r = await pedir(Object.assign({ acao: "equipe_baixa", codigo }, x));
-        if (r.ok) { await tirarDaFila(x); receber(r); falha = ""; }
+        if (r.codigo === "ENCERRADA") { const n = nomeDe(x.id); await tirarDaFila(x); encerrar(r.mensagem + (r.gravou ? "" : ` A última alteração (${n}) não foi gravada.`)); }
+        else if (r.ok) { await tirarDaFila(x); receber(r); falha = ""; }
         else if (r.codigo === "OCUPADO" || !r.codigo) { break; }
         else { await tirarDaFila(x); aviso = ""; falha = nomeDe(x.id) + ": " + r.mensagem; aberta = x.id; }
       } catch (_) { break; }
@@ -189,7 +192,7 @@
   // ---------- Barris que voltaram lacrados (recolha) ----------
   const consignado = (p) => p.op === "RECOLHA" && /consigna/i.test(String(p.obs || ""));
   function barris(p) {
-    const b = p.equip.filter((e) => e.cat === "BARRIL").map((e) => ({ n: vazio(e.n) ? "" : e.n, t: String(e.d || "").replace(/\s+/g, ""), pr: e.produto || "" }));
+    const b = p.equip.filter((e) => e.cat === "BARRIL").map((e) => ({ n: vazio(e.n) ? "" : e.n, t: String(e.d || "").replace(/\s+/g, ""), pr: String(e.produto || "").replace(/\s*\d+\s*L(TS?)?\s*$/i, "") }));
     return b.length ? b : [10, 20, 30, 50].flatMap((t) => Array.from({ length: Number(p["B" + t]) || 0 }, () => ({ n: "", t: t + "L", pr: "" })));
   }
   const marcados = () => Object.keys(lac).filter((k) => k !== "nenhum");
@@ -286,7 +289,7 @@
 
   function desenhar() {
     const teste = '<div class="faixa">AMBIENTE DE TESTE</div>';
-    if (!rota) { app.innerHTML = teste + `<div class="tela"><h1>Minha rota</h1>${erro ? `<div class="erro">${esc(erro)}</div>${codigo ? '<button class="sec" data-a="tentar">Tentar de novo</button>' : ""}` : '<p class="soft">Carregando...</p>'}</div>`; return; }
+    if (!rota) { app.innerHTML = teste + `<div class="tela"><h1>${encerrada ? "Rota encerrada" : "Minha rota"}</h1>${erro ? `<div class="${encerrada ? "aviso" : "erro"}">${esc(erro)}</div>${codigo ? '<button class="sec" data-a="tentar">Tentar de novo</button>' : ""}` : '<p class="soft">Carregando...</p>'}</div>`; return; }
     if (!nome || trocando) {
       const pess = [rota.motorista, rota.ajudante].filter((n) => !vazio(n));
       app.innerHTML = teste + `<div class="tela"><h1>Rota ${esc(rota.rota)}, ${DIAS[rota.dia]}</h1><p class="soft">Quem vai usar o aplicativo?</p>${pess.map((n) => `<button class="sec" data-a="usar" data-i="${esc(n)}">${esc(n)}</button>`).join("")}<label>Outra pessoa<input id="outro" type="text" maxlength="40" placeholder="Nome"></label><button class="pri" data-a="outro">Entrar</button></div>`;

@@ -55,6 +55,7 @@ const AC = (() => {
   const equipe = (r) => esc(r.motorista || 'Sem motorista') + (r.ajudante ? ' <span style="font-weight:500">/ ' + esc(r.ajudante) + '</span>' : '');
   const IC = { ordem: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>', quebra: '<path d="M3 16V8h10v8M13 11h4l4 3v2h-2M3 16h2M9 16h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>', hora: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', acesso: '<path d="M22 3L11 14M22 3l-7 19-4-8-8-4z"/>',
     fechar: '<path d="M4 12l5 5L20 6"/>', reabrir: '<path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/>', adiar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 15h5M13 13l2 2-2 2"/>', volta: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>', foto: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', sobe: '<path d="M6 15l6-6 6 6"/>', desce: '<path d="M6 9l6 6 6-6"/>', copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>', zap: '<path d="M4 20l1.5-4.5A8 8 0 1 1 9 19z"/>' };
+  IC.reabrirRota = IC.reabrir;
   const ic = (n) => IC[n] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>` : '';
   // c: '' comum, 'p' principal, 'q' discreto, 'g' grande, 'i' so icone
   const btn = (c, a, t, x) => `<button class="bt ${c}" data-ac="${a}" ${x || ''}>${ic(a)}${t}</button>`;
@@ -108,7 +109,7 @@ const AC = (() => {
       ${ed.r === 'nao' ? `<label>O que aconteceu?<select data-ch="fm">${opt('', 'Escolha o motivo', ed.mot)}${MOTIVOS.map((m) => opt(m, m, ed.mot)).join('')}</select></label>` : ''}
       ${txt ? `<label>${outro ? 'Escreva em poucas palavras' : foto ? 'Por que está sem foto?' : 'Observação (opcional)'}<input type="text" maxlength="80" data-in="ft" value="${esc(ed.txt)}"></label>` : ''}${ed.r === 'ok' && a.p.op === 'RECOLHA' ? `<label>Barris que voltaram lacrados<input type="text" maxlength="200" data-in="fl" placeholder="Ex.: OTTO 30/258 30L, ou Nenhum" value="${esc(ed.lac || '')}"></label>` : ''}</div>${falhaTxt()}${acoes('sFechar')}</div>`;
   }
-  function formHora() { return `<div class="cx"><div class="fx"><label>Início da rota<input type="time" data-in="hi" value="${esc(ed.ini)}"></label><label>Término (vazio se ainda está na rua)<input type="time" data-in="hf" value="${esc(ed.fim)}"></label></div>${falhaTxt()}${acoes('sHora')}</div>`; }
+  function formHora() { return `<div class="cx"><div class="fx"><label>Início da rota<input type="time" data-in="hi" value="${esc(ed.ini)}"></label><label>Término (vazio se ainda está na rua)<input type="time" data-in="hf" value="${esc(ed.fim)}"></label></div><div class="s">Ao salvar o término, o link do freteiro é encerrado.${pend(rota(ed.rota)).filter((p) => !p.sede).length ? ` <b>Esta rota ainda tem ${pend(rota(ed.rota)).filter((p) => !p.sede).length} parada(s) sem informação.</b>` : ''}</div>${falhaTxt()}${acoes('sHora')}</div>`; }
 
   const DOW2 = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
   function proximos() {                                     // os 6 dias seguintes ao dia aberto
@@ -189,7 +190,7 @@ const AC = (() => {
     const h = min(r.termino) - min(r.inicio), dur = r.termino ? `, total ${Math.floor(h / 60)}h${String(h % 60).padStart(2, '0')}` : '';
     return `<section class="ro"><div class="rh"><button class="rn" data-ac="abre" ${d} aria-expanded="${!!aberta}" aria-label="Recolher ou expandir a Rota ${esc(r.rota)}"><b>${esc(r.rota)}</b><span>${aberta ? '▾' : '▸'}</span></button>
       <div style="flex:1 1 200px"><b style="font-size:16px">${equipe(r)}</b><div class="s">${r.quebrou ? 'Carro quebrado. ' : ''}${r.inicio ? 'Início ' + esc(r.inicio) + '. ' : 'Início não informado. '}${n} de ${uteis.length} informadas. ${r.termino ? 'Término ' + esc(r.termino) + dur + '.' : n < uteis.length && r.fim ? 'Volta à sede por volta de ' + esc(r.fim) + '.' : ''}</div></div>
-      ${livre ? `<div class="tb">${tbt('acesso', 'Enviar Rota', d)}${tbt('hora', 'Início e Término', d)}${uteis.some((p) => !p.res || (p.res.r === 'nao' && !p.res.adiada)) ? tbt('ordem', 'Reordenar', d) : ''}${pend(r).some((p) => !p.sede) ? tbt('quebra', 'Carro quebrou', d) : ''}</div>` : ''}${doOutro ? `<span class="tg no">${esc(res.quem)} está alterando</span>` : ''}</div>
+      ${livre ? `<div class="tb">${tbt('acesso', 'Enviar Rota', d)}${tbt('hora', 'Início e Término', d)}${uteis.some((p) => !p.res || (p.res.r === 'nao' && !p.res.adiada)) ? tbt('ordem', 'Reordenar', d) : ''}${pend(r).some((p) => !p.sede) ? tbt('quebra', 'Carro quebrou', d) : ''}${r.termino ? tbt('reabrirRota', 'Reabrir rota', d) : ''}</div>` : ''}${doOutro ? `<span class="tg no">${esc(res.quem)} está alterando</span>` : ''}</div>
       ${msgs.length && msgR === r.rota ? mensagens() : ''}${ed && ed.rota === r.rota && ed.tipo === 'hora' ? formHora() : ''}
       ${aberta ? ps.map((p, i) => linha(r, p, i + 1, ordena ? ed.lista.indexOf(p.id) : 0, ordena ? ed.lista.length : 0)).join('') : ''}
       ${ordena ? `<div class="cx" style="margin:0;border-radius:0"><div>${esc(efeito(r, ed.lista))}</div>${alerta({ [r.rota]: ed.lista })}${falhaTxt()}${acoes('sOrdem', ed.lista.join() === pend(r).map((p) => p.id).join())}</div>` : ''}</section>`;
@@ -420,6 +421,7 @@ const AC = (() => {
     if (a === 'sAdiar') { const t = destino(); return gravar({ acao: 'ac_adiar', id: ed.id, para: ed.para, rota: ed.rota, pos: t.pos }, () => { if (t.mesmo) { msgR = t.r.rota; msgs = [recado(t.r.rota)]; } }); }
     if (a === 'hTodos' || a === 'hLac') { soLac = a === 'hLac'; return render(); }
     if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim() });
+    if (a === 'reabrirRota') return gravar({ acao: 'ac_hora', rota: n, inicio: rota(n).inicio, termino: '' });
     if (a === 'sHora') { if (ed.fim && ed.fim <= ed.ini) { erro = 'O término precisa ser depois do início.'; return render(); } return gravar({ acao: 'ac_hora', rota: ed.rota, inicio: ed.ini, termino: ed.fim }); }
     pintar();
   });
