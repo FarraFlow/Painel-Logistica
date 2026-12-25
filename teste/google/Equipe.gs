@@ -89,6 +89,7 @@ function eqConcluir(o) {
   if (!o || !o.ok) return o;
   EQ_FILA.forEach(function (x) { eqCalcularPrevisao(x.dia, x.rota); });
   EQ_FILA = [];
+  if (o.equipe) return equipeLer(o.equipe);
   return o.montar ? eqMontarResposta(o.extra) : o;
 }
 
@@ -403,11 +404,11 @@ function equipeLer(p, jaCtx) {
   });
   x.r.paradas.forEach(function (q) { if (q.encaixe) peds[q.id.split('|')[0]] = 1; });
   var ct = encContatos(ctx, peds);
-  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou,
+  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '',
     paradas: x.r.paradas.map(function (q) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: q.itens || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
-        endereco: q.endereco, evento: q.evento, sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
+        endereco: q.endereco, evento: q.evento, partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
         res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || [] };
     }) };
@@ -437,7 +438,7 @@ function equipeBaixa(p) {
   eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando });
   SpreadsheetApp.flush();
   eqRecalcular(x.d.dia, x.r.rota);
-  return equipeLer(p);
+  return { ok: true, equipe: p };                       // eqConcluir le de novo, ja com o transito recalculado
 }
 
 // ---------------------------------------------------------------------------

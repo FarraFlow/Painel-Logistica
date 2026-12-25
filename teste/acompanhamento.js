@@ -344,8 +344,9 @@ const AC = (() => {
     const c = document.getElementById('ac-cont'); if (!c || !ped) return;
     c.innerHTML = '<div class="eqm-eqt">Cliente</div><div class="s">Buscando...</div>'; let r = null; try { r = await enviarServidor({ acao: 'ac_contato', pedido: ped }); } catch (_) {}
     if (!document.body.contains(c)) return;
-    const n = r && r.tel ? r.tel.replace(/\D/g, '').replace(/^0+/, '') : '', z = n.length > 11 ? n : '55' + n;
-    c.innerHTML = (r && r.itens ? `<div class="eqm-line"><span class="lbl">Itens</span>${esc(r.itens)}</div>` : '') + '<div class="eqm-eqt">Cliente</div>' + (!r || !r.ok ? `<div class="al">${esc(r ? r.mensagem : 'Sem internet.')}</div>` : `${r.tel ? `<div class="fx"><b class="mo" style="font-size:16px">${esc(r.tel)}</b><a class="bt" href="tel:+${z}">Ligar</a><a class="bt w" href="https://wa.me/${z}" target="_blank" rel="noopener">${ic('zap')}WhatsApp</a></div>` : '<div class="s">Telefone não informado no pedido.</div>'}${r.obs ? `<div class="tx" style="margin-top:9px">${esc(r.obs)}</div>` : ''}`);
+    let n = r && r.tel ? r.tel.split(/\/|;|,/)[0].replace(/\D/g, '').replace(/^0+/, '') : ''; if (n.length > 11 && n.startsWith('55')) n = n.slice(2);
+    const br = n.length === 10 || n.length === 11, z = br ? '55' + n : n, tel = br ? `(${n.slice(0, 2)}) ${n.slice(2, -4)}-${n.slice(-4)}` : r && r.tel;
+    c.innerHTML = (r && r.itens ? `<div class="eqm-line"><span class="lbl">Itens</span>${esc(r.itens)}</div>` : '') + '<div class="eqm-eqt">Cliente</div>' + (!r || !r.ok ? `<div class="al">${esc(r ? r.mensagem : 'Sem internet.')}</div>` : `${r.tel ? `<div class="fx"><b class="mo" style="font-size:16px">${esc(tel)}</b><a class="bt" href="tel:+${z}">Ligar</a><a class="bt w" href="https://wa.me/${z}" target="_blank" rel="noopener">${ic('zap')}WhatsApp</a></div>` : '<div class="s">Telefone não informado no pedido.</div>'}${r.obs ? `<div class="tx" style="margin-top:9px">${esc(r.obs)}</div>` : ''}`);
   }
 
   function comeca(tipo, x) {
