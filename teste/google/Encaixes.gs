@@ -129,8 +129,8 @@ function encDoDia(ctx, data, pool) {
 // Acoes do painel (todas com login)
 // ---------------------------------------------------------------------------
 function acEncLista(p) {
-  // p.dia: dia da rota que vai receber o pedido. p.data: data do evento (vazio = o mesmo dia).
-  var ctx = eqContexto(), dRota = ctx.datas[p.dia], data = encData(p.data) || dRota, site = [], aviso = '';
+  // p.data: data do evento (vazio = a do dia aberto). A lista e so por ela; a rota e escolhida depois, no quadro.
+  var ctx = eqContexto(), data = encData(p.data) || ctx.datas[p.dia], site = [], aviso = '';
   try { site = encLerSite(); } catch (e) { Logger.log('Site: ' + e); aviso = 'Não consegui abrir a planilha de pedidos do site. Use Colar mensagem ou Digitar.'; }
   var naRota = {}; ctx.rotas.forEach(function (r) { if (String(r.Operacao).toUpperCase().trim() !== 'RECOLHA') naRota[r.Pedido] = 1; });
   var meus = {}; ctx.encaixes.forEach(function (e) { var q = JSON.parse(e.Parada); if (q.pedido && q.op !== 'RECOLHA') meus[q.pedido] = 1; });
@@ -146,7 +146,7 @@ function acEncLista(p) {
   };
   var feitos = [];
   ctx.encaixes.forEach(function (e) {
-    var q = JSON.parse(e.Parada); if (e.Data !== dRota && (q.data || e.Data) !== data) return;
+    var q = JSON.parse(e.Parada); if ((q.data || e.Data) !== data) return;
     var m = doDia(e.Data), pool = m.pool, onde = m.onde, ex = encNoExcel(pool, e.Id, q), o = q; o.id = e.Id; o.telefone = e.Telefone; o.obs = e.Obs; o.recolha = e.Recolha; o.origem = e.Origem;
     if (e.Id.indexOf('@enc') === 0) o.chave = e.Id.slice(4).split('|')[0];
     if (ex) { if (e.Estado === 'ok') feitos.push({ p: o, estado: 'ok', rota: onde[ex], dia: m.dia, data: e.Data, quem: e.Quem, excel: true }); return; }
@@ -191,7 +191,7 @@ function encGravar(x, p, o) {
 }
 
 function acEncNao(p) {
-  var ctx = eqContexto(), data = ctx.datas[p.dia], x = encLimpa(p.parada), motivo = eqLivre(p.motivo);
+  var ctx = eqContexto(), data = encData(p.data) || ctx.datas[p.dia], x = encLimpa(p.parada), motivo = eqLivre(p.motivo);
   if (!x.id || !motivo) return erroObj('DADOS', 'Informe o motivo.');
   encGravar(x, p, { Data: data, Rota: '', Pos: '', Estado: 'nao', Motivo: motivo, Recolha: encData((p.parada || {}).recolha) });
   eqLog(data, p.quemNome, 'recusou o encaixe de ' + x.cliente + ': ' + motivo);

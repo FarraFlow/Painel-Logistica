@@ -178,7 +178,7 @@ const AC = (() => {
         <div class="cl" data-sc="c${esc(o.rota)}">${cartoes || '<div class="s" style="padding:14px 6px;text-align:center">Rota sem paradas.</div>'}</div>
         ${mudou ? `<div class="li2">${D.sedeFica && !en ? `<label class="sd"><input type="checkbox" data-ac="qsede" data-r="${esc(o.rota)}" ${ed.sede[o.rota] ? 'checked' : ''}> Passar na sede antes para descarregar</label>` : ''}${esc(efeito(o, l))}</div>` : `<div class="li2 s">${o.fim ? 'Volta à sede por volta de ' + esc(o.fim) : 'Sem mudança'}</div>`}</section>`;
     };
-    return `<div class="acq" role="dialog" aria-modal="true" aria-label="${en ? 'Encaixar pedido' : 'Redistribuir a Rota ' + esc(r.rota)}"><div class="qt"><h2>${en ? 'Onde encaixar? Rotas de ' + esc(diaTxt(dia().data)) : 'Redistribuir a Rota ' + esc(r.rota)}</h2><div class="fx"><span class="s">Comparar com</span><div class="tb">${outros.map((o) => `<button data-ac="qver" data-r="${esc(o.rota)}" aria-pressed="${!ed.oculta[o.rota]}" style="${ed.oculta[o.rota] ? 'opacity:.45' : 'background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)'}">Rota ${esc(o.rota)}</button>`).join('')}</div></div></div>
+    return `<div class="acq" role="dialog" aria-modal="true" aria-label="${en ? 'Encaixar pedido' : 'Redistribuir a Rota ' + esc(r.rota)}"><div class="qt"><h2>${en ? 'Onde encaixar?' : 'Redistribuir a Rota ' + esc(r.rota)}</h2>${en ? `<div class="fx"><span class="s">Dia da rota</span><div class="tb">${encDias(ed.enc).map((k) => `<button data-ac="encQDia" data-r="${k}" aria-pressed="${k === estado.dia}" ${k === estado.dia ? 'style="background:var(--ink);color:var(--paper)"' : ''}>${esc(DIAS_FULL[k])}, ${esc(D.dias[k].data.slice(0, 5))}</button>`).join('')}</div></div>` : ''}<div class="fx"><span class="s">Comparar com</span><div class="tb">${outros.map((o) => `<button data-ac="qver" data-r="${esc(o.rota)}" aria-pressed="${!ed.oculta[o.rota]}" style="${ed.oculta[o.rota] ? 'opacity:.45' : 'background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)'}">Rota ${esc(o.rota)}</button>`).join('')}</div></div>${en && encDif(ed.enc) ? `<div style="flex:1 1 100%">${encDif(ed.enc)}</div>` : ''}</div>
       <div class="qs" data-sc="q"><section class="co or" data-col="*"><div class="ch"><b>${esc(r.rota)}</b><div style="min-width:0"><div>${en ? '<b>Pedido novo</b>' : equipe(r)}</div><div class="s">${en ? (f.length ? 'Escolha a rota' : 'Já posicionado') : 'Carro quebrado. ' + (f.length ? f.length + ' para distribuir' : 'Tudo distribuído')}</div></div></div><div class="cl" data-sc="o">${origem || '<div class="s" style="padding:14px 6px;text-align:center">' + (en ? 'Confira os horários na rota escolhida.' : 'Todas as paradas já têm destino.') + '</div>'}${adia.length ? `<b style="margin-top:6px">Outro dia</b>${adia.map((id) => ficha(achar(id).p, '', `<div class="pf"><button class="bt" data-ac="qvolta" data-i="${esc(id)}">${ic('volta')}Devolver</button></div>`, 'mv')).join('')}` : ''}</div><div class="li2 s">Toque no número da rota ou arraste a parada para a posição desejada.</div></section>${vis.map(coluna).join('')}</div>
       <div class="qf">${alerta(ed.listas, adia)}${falhaTxt()}<span class="s" style="flex:1 1 240px">${f.length ? `Falta escolher o destino de ${f.length === 1 ? '1 parada' : f.length + ' paradas'}.` : en ? 'O pedido entra no Acompanhamento e no celular da equipe assim que você salvar.' : 'Quem assumir entrega ou montagem passa antes no carro para buscar a carga. O horário já conta essa parada.'}</span>${acoes(en ? 'encSalva' : 'sQuebra', f.length > 0)}</div></div>`;
   }
@@ -265,8 +265,8 @@ const AC = (() => {
   // ---------- Acoes ----------
   // ---------- Encaixes ----------
   const ENC_NAO = ['Rotas cheias', 'Não chega a tempo', 'Região fora das rotas', 'Sem equipamento disponível', 'Outro motivo'];
-  let enc = null, encForm = null, encCarrega = false, encErro = '', encEv = '', encManter = '';   // encEv: data do evento, quando nao e a do dia da rota
-  const encAlvo = () => encEv || dia().data, encSemRota = () => !dia().rotas.some((r) => !r.quebrou);
+  let enc = null, encForm = null, encCarrega = false, encErro = '', encEv = '';   // encEv: data do evento, quando nao e a do dia aberto
+  const encAlvo = () => encEv || dia().data, encSemRota = () => !Object.values(D.dias).some((d) => d.rotas.some((r) => !r.quebrou));
   const encId = (x) => (x.pedido ? x.pedido : '@enc' + x.chave) + '|' + x.op;
   const semAcento = (t) => String(t || '').toUpperCase().normalize('NFD').replace(/[^A-Z0-9]+/g, ' ').trim();
   async function encCarregar() {
@@ -335,7 +335,7 @@ const AC = (() => {
   function encFormHtml() {
     if (encForm.modo === 'colar') return `<section class="ro"><div class="cx" style="margin:0"><label>Cole aqui a mensagem do pedido<textarea data-en="texto" rows="9" placeholder="PEDIDO CHOPP IN&#10;&#10;CONTRATANTE&#10;Nome: ...">${esc(encForm.texto || '')}</textarea></label><div class="s">CPF, e-mail, nascimento e pagamento são descartados.</div>${encForm.erro ? `<div class="al">${esc(encForm.erro)}</div>` : ''}<div class="ig">${btn('p g', 'encLer', 'Ler mensagem')}${btn('g', 'encFecha', 'Cancelar')}</div></div></section>`;
     const x = encForm.x, c = (k, t, o) => `<label style="${o && o.w ? 'flex:1 1 ' + o.w : ''}">${t}<input data-en="${k}" value="${esc(x[k] == null ? '' : x[k])}" ${o && o.n ? 'type="number" min="0" max="99" inputmode="numeric"' : `type="text" maxlength="${o && o.m || 90}"`} ${o && o.p ? `placeholder="${o.p}"` : ''}></label>`;
-    return `<section class="ro"><div class="cx" style="margin:0"><b style="font-size:16px">Confira os dados</b>${encDif(x)}${encForm.avisos.map((a) => `<div class="av">${esc(a)}</div>`).join('')}
+    return `<section class="ro"><div class="cx" style="margin:0"><b style="font-size:16px">Confira os dados</b>${encForm.avisos.map((a) => `<div class="av">${esc(a)}</div>`).join('')}
       <div class="fx">${c('cliente', 'Cliente', { w: '100%' })}${c('endereco', 'Endereço (rua, número - bairro, cidade)', { w: '100%', m: 160 })}${c('local', 'Bairro')}${c('telefone', 'Telefone', { m: 25 })}
       <label>Operação<select data-en="op">${['MONTAGEM', 'ENTREGA', 'RECOLHA'].map((o) => opt(o, o[0] + o.slice(1).toLowerCase(), x.op)).join('')}</select></label>${c('pedido', 'Nº do pedido (se souber)', { m: 8 })}${c('empresa', 'Empresa', { m: 30 })}${c('vendedor', 'Vendedor', { m: 40 })}
       ${x.op === 'RECOLHA' ? '' : c('data', 'Data do evento', { w: '130px', p: 'dd/mm/aaaa', m: 10 })}${c('partir', 'A partir', { w: '110px', p: '08:00', m: 5 })}${c('evento', 'Evento', { w: '110px', p: '17:00', m: 5 })}${x.op === 'RECOLHA' ? '' : c('recolha', 'Data da recolha', { w: '130px', p: 'dd/mm/aaaa', m: 10 })}</div>
@@ -351,23 +351,34 @@ const AC = (() => {
   const produtos = () => [...new Set((enc && enc.produtos || []).map((p) => cervejaCurta(p)).filter(Boolean))].sort();
   // Aviso, sem travar: o dia da rota nao e o do evento.
   function encDif(x) {
-    const ev = x ? (x.op === 'RECOLHA' ? '' : x.data) : encAlvo(), r = dia().data; if (!ev || ev === r || !/^\d{2}\/\d{2}\/\d{4}$/.test(ev)) return '';
+    const ev = x.op === 'RECOLHA' ? '' : x.data, r = dia().data; if (!ev || ev === r || !/^\d{2}\/\d{2}\/\d{4}$/.test(ev)) return '';
     return ordD(ev) < ordD(r) ? `<div class="al" style="margin:0">Atenção: a rota escolhida (${esc(diaTxt(r))}) é depois do evento (${esc(diaTxt(ev))}).</div>` : `<div class="av">Evento: ${esc(diaTxt(ev))}. O pedido vai entrar na rota de <b>${esc(diaTxt(r))}</b>.</div>`;
   }
-  const encDias = () => Object.keys(D.dias).filter((k) => k === estado.dia || D.dias[k].rotas.length).sort((a, b) => ordD(D.dias[a].data).localeCompare(ordD(D.dias[b].data)));
+  // Dias que podem receber o pedido: com rotas e ate a data do evento. Se nao houver nenhum, todos os que tem rotas.
+  function encDias(x) {
+    const ev = x.op === 'RECOLHA' ? '' : x.data, t = Object.keys(D.dias).filter((k) => D.dias[k].rotas.some((r) => !r.quebrou)).sort((a, b) => ordD(D.dias[a].data).localeCompare(ordD(D.dias[b].data)));
+    const a = ev ? t.filter((k) => ordD(D.dias[k].data) <= ordD(ev)) : t; return a.length ? a : t;
+  }
+  // O quadro pode abrir as rotas de outro dia; ao fechar, a tela volta para o dia que estava aberto.
+  let encVolta = '';
+  function voltaDia() { if (encVolta) { estado.dia = encVolta; encVolta = ''; } }
+  function encAbre(x) {
+    const ds = encDias(x), quer = x.op === 'RECOLHA' ? encAlvo() : x.data || encAlvo(), ate = ds.filter((k) => ordD(D.dias[k].data) <= ordD(quer));
+    encVolta = estado.dia; estado.dia = ate[ate.length - 1] || ds[0]; encAnalisar(x);
+  }
   function telaEnc() {
     if (!D) return tela(); if (ed && ed.enc) return `<div class="ac">${quadro()}</div>`;
-    const topo = `<div class="day-meta"><span class="title">Encaixes</span><span class="count">${enc && enc.dia === estado.dia && enc.data === encAlvo() ? enc.itens.length + ' para decidir' : ''}</span></div><div class="fx" style="margin-bottom:12px"><label style="flex:0 1 210px">Pedidos com evento em<input type="date" id="enc-data" value="${encAlvo().split('/').reverse().join('-')}"></label><label style="flex:0 1 230px">Encaixar na rota de<select id="enc-dia">${encDias().map((k) => opt(k, `${DIAS_FULL[k]}, ${D.dias[k].data.slice(0, 5)}${D.dias[k].rotas.length ? '' : ' (sem rotas)'}`, estado.dia)).join('')}</select></label></div>${encDif() ? `<div style="margin-bottom:12px">${encDif()}</div>` : ''}`;
+    const topo = `<div class="day-meta"><span class="title">Encaixes</span><span class="count">${enc && enc.dia === estado.dia && enc.data === encAlvo() ? enc.itens.length + ' para decidir' : ''}</span></div><div class="fx" style="margin-bottom:12px"><label style="flex:0 1 210px">Pedidos com evento em<input type="date" id="enc-data" value="${encAlvo().split('/').reverse().join('-')}"></label></div>`;
     if (!enc || enc.dia !== estado.dia || enc.data !== encAlvo()) { if (!encCarrega && !encErro) setTimeout(encCarregar); return `<div class="ac">${topo}${encErro ? `<div class="al">${esc(encErro)}</div>${btn('', 'encAtual', 'Tentar de novo')}` : '<div class="empty">Buscando pedidos...</div>'}</div>`; }
     return `<div class="ac">${topo}<div class="fx" style="margin-bottom:12px"><div class="tb" style="flex:0 1 auto"><button data-ac="encColar">${ic('copiar')}Colar mensagem</button><button data-ac="encNovo">${ic('mais')}Digitar</button><button data-ac="encAtual">${ic('reabrir')}${encCarrega ? 'Atualizando...' : 'Atualizar'}</button></div></div>
-      ${encSemRota() ? '<div class="av" style="margin-bottom:12px">As rotas deste dia ainda não foram publicadas. Para encaixar, escolha outro dia em "Encaixar na rota de".</div>' : ''}${encErro || (erro && !encForm) ? `<div class="al">${esc(encErro || erro)}</div>` : ''}${enc.aviso ? `<div class="al">${esc(enc.aviso)}</div>` : ''}${msgs.length && msgR === 'enc' ? `<section class="ro"><div style="padding-top:14px">${mensagens()}</div></section>` : ''}${encForm && encForm.modo !== 'nao' ? encFormHtml() : ''}
+      ${encSemRota() ? '<div class="av" style="margin-bottom:12px">Nenhuma rota publicada no painel. O encaixe libera depois da publicação.</div>' : ''}${encErro || (erro && !encForm) ? `<div class="al">${esc(encErro || erro)}</div>` : ''}${enc.aviso ? `<div class="al">${esc(enc.aviso)}</div>` : ''}${msgs.length && msgR === 'enc' ? `<section class="ro"><div style="padding-top:14px">${mensagens()}</div></section>` : ''}${encForm && encForm.modo !== 'nao' ? encFormHtml() : ''}
       <h2>Para decidir</h2>${enc.itens.length ? `<section class="ro ls">${enc.itens.map(encItem).join('')}</section>` : '<div class="s" style="margin-bottom:16px">Nenhum pedido do site esperando neste dia. Se o pedido veio pelo grupo, use Colar mensagem.</div>'}
-      ${enc.feitos.length ? `<h2>Decididos</h2><section class="ro ls">${enc.feitos.map((f) => `<div class="li f" style="--c:${COR[opClass(f.p.op)]}"><div class="in"><div class="hd">${linkPed('ef' + f.p.id, f.p, null, f.p)}${op(f.p)}</div><b>${esc(f.p.cliente)}</b><div class="s">${f.excel ? 'Já veio pela planilha de rotas.' : `${f.estado === 'ok' ? 'Encaixado' : 'Recusado'} por ${esc(f.quem)}${f.quando ? ' às ' + esc(f.quando.slice(11)) : ''}.${f.motivo ? ' Motivo: ' + esc(f.motivo) + '.' : ''}`}</div></div><div class="di"><span class="tg ${f.estado === 'ok' ? 'ok' : 'no'}">${f.estado === 'ok' ? 'Rota ' + esc(f.rota) + (f.data && f.data !== dia().data ? ', ' + esc(f.data.slice(0, 5)) : '') : 'Não encaixado'}</span>${f.excel || encForm || !f.dia ? '' : btn('', 'encDesf', 'Desfazer', `data-i="${esc(f.p.id)}" data-r="${esc(f.dia)}"`)}</div></div>`).join('')}</section>` : ''}</div>`;
+      ${enc.feitos.length ? `<h2>Decididos</h2><section class="ro ls">${enc.feitos.map((f) => `<div class="li f" style="--c:${COR[opClass(f.p.op)]}"><div class="in"><div class="hd">${linkPed('ef' + f.p.id, f.p, null, f.p)}${op(f.p)}</div><b>${esc(f.p.cliente)}</b><div class="s">${f.excel ? 'Já veio pela planilha de rotas.' : `${f.estado === 'ok' ? 'Encaixado' : 'Recusado'} por ${esc(f.quem)}${f.quando ? ' às ' + esc(f.quando.slice(11)) : ''}.${f.motivo ? ' Motivo: ' + esc(f.motivo) + '.' : ''}`}</div></div><div class="di"><span class="tg ${f.estado === 'ok' ? 'ok' : 'no'}">${f.estado === 'ok' ? 'Rota ' + esc(f.rota) + (f.data && f.data !== dia().data ? ', ' + esc(f.data.slice(0, 5)) : '') : 'Não encaixado'}</span>${f.excel || encForm || (f.estado === 'ok' && !f.dia) ? '' : btn('', 'encDesf', 'Desfazer', `data-i="${esc(f.p.id)}" data-r="${esc(f.dia || estado.dia)}"`)}</div></div>`).join('')}</section>` : ''}</div>`;
   }
   function encClique(a, i, n) {
     if (a === 'encAtual') return encCarregar(); erro = encErro = '';
     if (a === 'encFecha') { encForm = null; return render(); } if (a === 'encColar') { msgs = []; encForm = { modo: 'colar' }; return render(); } if (a === 'encNovo') { msgs = []; encForm = { modo: 'form', x: encEditavel(Object.assign(novoEnc('digitado'), { data: encAlvo() })), avisos: [] }; return render(); }
-    if (a === 'encLer') return encLerColado(); if (a === 'encVer') return encAnalisar(enc.itens[i]); if (a === 'encNao') { msgs = []; encForm = { modo: 'nao', k: +i, mot: '', txt: '' }; return render(); }
+    if (a === 'encLer') return encLerColado(); if (a === 'encVer') return encAbre(enc.itens[i]); if (a === 'encQDia') { if (n === estado.dia) return; const x = ed.enc; estado.dia = n; return encAnalisar(x); } if (a === 'encNao') { msgs = []; encForm = { modo: 'nao', k: +i, mot: '', txt: '' }; return render(); }
     if (a === 'encEdita') { msgs = []; encForm = { modo: 'form', x: encEditavel(enc.itens[i]), avisos: [] }; render(); const f = document.querySelector('.ac .cx'); if (f) f.scrollIntoView({ block: 'center' }); return; }
     if (a === 'encMais') { encForm.x.barris.push({ q: '', p: '', t: '', n: '' }); return render(); } if (a === 'encTira') { encForm.x.barris.splice(+i, 1); return render(); }
     if (a === 'encSegue') {
@@ -375,25 +386,24 @@ const AC = (() => {
       encForm.erro = !x.cliente.trim() || !x.endereco.trim() ? 'Informe cliente e endereço.' : !h(x.partir) || !h(x.evento) ? 'Escreva a hora assim: 08:00.' : x.recolha && !/^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})$/.test(x.recolha) ? 'Escreva a data da recolha assim: 26/12/2026.' : x.op !== 'RECOLHA' && !/^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})$/.test(x.data || '') ? 'Escreva a data do evento assim: 26/12/2026.' : x.pedido && !/^\d{3,8}$/.test(x.pedido.trim()) ? 'O número do pedido só tem algarismos.' : '';
       const bs = x.barris.filter((b) => b.q || b.p.trim() || b.t || b.n.trim()).map((b) => ({ q: Math.max(+b.q || 1, nums(b.n).length), p: b.p.trim().toUpperCase(), t: +b.t || 0, n: b.n.trim().toUpperCase() }));
       if (!encForm.erro && bs.some((b) => !b.t)) encForm.erro = 'Escolha o tamanho de cada barril.';
-      if (encForm.erro) return render(); x.pedido = x.pedido.trim(); const y = Object.assign({}, x, { barris: bs, data: x.op === 'RECOLHA' ? '' : x.data.split('/').map((v, k) => k < 2 ? v.padStart(2, '0') : v.length === 2 ? '20' + v : v).join('/') }); [10, 20, 30, 50].forEach((t) => { y['B' + t] = bs.reduce((s, b) => s + (b.t === t ? b.q : 0), 0); }); return encAnalisar(y);
+      if (encForm.erro) return render(); x.pedido = x.pedido.trim(); const y = Object.assign({}, x, { barris: bs, data: x.op === 'RECOLHA' ? '' : x.data.split('/').map((v, k) => k < 2 ? v.padStart(2, '0') : v.length === 2 ? '20' + v : v).join('/') }); [10, 20, 30, 50].forEach((t) => { y['B' + t] = bs.reduce((s, b) => s + (b.t === t ? b.q : 0), 0); }); return encAbre(y);
     }
     const depois = (txt) => () => { encForm = null; msgR = 'enc'; msgs = txt(); encCarregar(); };
-    if (a === 'encSNao') { const x = enc.itens[encForm.k], m = encForm.mot === 'Outro motivo' ? encForm.txt.trim() : encForm.mot; if (!m) { erro = 'Informe o motivo.'; return render(); } return gravar({ acao: 'ac_enc_nao', parada: x, motivo: m }, depois(() => [{ t: 'Resposta para o comercial', txt: encTexto(Object.assign({}, x, { motivo: m })) }])); }
+    if (a === 'encSNao') { const x = enc.itens[encForm.k], m = encForm.mot === 'Outro motivo' ? encForm.txt.trim() : encForm.mot; if (!m) { erro = 'Informe o motivo.'; return render(); } return gravar({ acao: 'ac_enc_nao', parada: x, motivo: m, data: encAlvo() }, depois(() => [{ t: 'Resposta para o comercial', txt: encTexto(Object.assign({}, x, { motivo: m })) }])); }
     if (a === 'encDesf') return gravar({ acao: 'ac_enc_desfazer', id: i, dia: n }, depois(() => []));
   }
   function encSalvar() {
     const x = ed.enc, n = ed.dest[x.id], pos = ed.listas[n].indexOf(x.id);
-    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Resposta para o comercial', txt: encTexto(x, rota(n)) }, recado(n)]; encCarregar(); });
+    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Resposta para o comercial', txt: encTexto(x, rota(n)) }, recado(n)]; voltaDia(); encCarregar(); });
   }
   document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.en; if (!k || !encForm) return; if (encForm.x) encForm.x[k] = e.target.value; else encForm[k] = e.target.value; });
   const encBarril = (e) => { const k = e.target.dataset && e.target.dataset.eb; if (!k || !encForm || !encForm.x) return; const [a, b] = k.split(':'); (a === 'eq' ? encForm.x.eq : encForm.x.barris[a])[b] = e.target.value; };
   document.addEventListener('input', encBarril); document.addEventListener('change', encBarril);
-  // Data do evento: se o dia ja tem rotas, vai para ele; o dia da rota pode ser trocado depois, sem mudar o evento.
+  // Filtro por data do evento. Se a data e de um dia do painel, a aba do dia acompanha.
   document.addEventListener('change', (e) => {
-    if (e.target.id !== 'enc-data' || !/^20\d\d-/.test(e.target.value)) return; const v = e.target.value.split('-').reverse().join('/'), k = Object.keys(D.dias).find((x) => D.dias[x].data === v && D.dias[x].rotas.length);
-    if (k) return setDia(k); if (!podeSair()) return; encEv = v === dia().data ? '' : v; enc = encForm = null; encErro = erro = ''; msgs = []; render();
+    if (e.target.id !== 'enc-data' || !/^20\d\d-/.test(e.target.value)) return; const v = e.target.value.split('-').reverse().join('/'), k = Object.keys(D.dias).find((x) => D.dias[x].data === v);
+    if (k) return setDia(k); if (!podeSair()) return; encEv = v; enc = encForm = null; encErro = erro = ''; msgs = []; render();
   });
-  document.addEventListener('change', (e) => { if (e.target.id !== 'enc-dia') return; const v = encAlvo(), k = e.target.value; encManter = v === D.dias[k].data ? '' : v; setDia(k); encManter = ''; });
   document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.en; if (encForm && (k === 'mot' || k === 'op' || k === 'data')) render(); });
 
   // Telefone e observacao no detalhe do pedido.
@@ -442,7 +452,7 @@ const AC = (() => {
       if (r.ok) { ed = null; sim = null; hist = null; receberTudo(r); if (fim) fim(r); }
       else { erro = r.mensagem || 'Não consegui salvar.'; if (r.codigo === 'MUDOU') { ed = null; await atualizar(true); } }
     } catch (_) { erro = 'Não consegui salvar. Verifique a internet e tente de novo.'; }
-    ocupado = false; render();
+    if (!ed) voltaDia(); ocupado = false; render();
   }
   function receberTudo(r) { if (r.acomp) D = r.acomp; if (r.rotas) reconstruir(r.rotas, r.status); }
   async function acesso(n) {
@@ -460,7 +470,7 @@ const AC = (() => {
     if (a === 'abre') { const k = estado.dia + n; fech[k] = !fech[k]; } if (a === 'todas') { const f = dia().rotas.some((r) => !fech[estado.dia + r.rota]); dia().rotas.forEach((r) => { fech[estado.dia + r.rota] = f; }); }
     if (['ordem', 'quebra', 'hora', 'acesso'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar'].includes(a)) return pede(a, { id: i });
     if (a === 'fechaMsg') msgs = [];
-    if (a === 'cancelar') { if (ed && !ed.enc && (ed.tipo === 'ordem' || ed.tipo === 'quebra')) enviarServidor({ acao: 'ac_liberar', dia: estado.dia }).catch(() => {}); ed = sim = null; erro = ''; }
+    if (a === 'cancelar') { if (ed && !ed.enc && (ed.tipo === 'ordem' || ed.tipo === 'quebra')) enviarServidor({ acao: 'ac_liberar', dia: estado.dia }).catch(() => {}); ed = sim = null; erro = ''; voltaDia(); }
     if (a === 'copiar') { try { await navigator.clipboard.writeText(msgs[i].txt); b.textContent = 'Copiada'; } catch (_) { b.textContent = 'Selecione o texto e copie'; } return; }
     if (a === 'sobe' || a === 'desce') { const l = ed.lista, k = l.indexOf(i), z = k + (a === 'sobe' ? -1 : 1); l.splice(k, 1); l.splice(z, 0, i); pedirSim({ [ed.rota]: l }); }
     if (a === 'volta') { ed.voltar.push(i); ed.lista.push(i); pedirSim({ [ed.rota]: ed.lista }); }
@@ -520,5 +530,5 @@ const AC = (() => {
   }
 
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  return { sessao(n) { quem = n; ed = sim = enc = encForm = hist = null; msgs = []; }, tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = null; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); encForm = null; encErro = encEv = ''; if (v === 'enc' && quem) { enc = null; } if (v === 'hist') { hist = null; histErro = ''; } }, telaEnc, contato, mudouDia() { ed = sim = null; encErro = ''; encEv = encManter; if (encForm && encForm.modo === 'nao') encForm = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
+  return { sessao(n) { quem = n; ed = sim = enc = encForm = hist = null; msgs = []; }, tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = null; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); encForm = null; encErro = encEv = ''; if (v === 'enc' && quem) { enc = null; } if (v === 'hist') { hist = null; histErro = ''; } }, telaEnc, contato, mudouDia() { ed = sim = null; encErro = ''; encEv = ''; if (encForm && encForm.modo === 'nao') encForm = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
 })();
