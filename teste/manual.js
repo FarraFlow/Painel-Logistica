@@ -39,8 +39,8 @@ const MANUAL = (() => {
       ['Como a previsão de chegada é calculada', [
         ['p', 'É o horário da coluna **Agora**. O app não rastreia o carro: a conta parte da hora da última baixa.'],
         ['n', ['**Próxima parada:** hora da última baixa + tempo de trajeto até ela.', '**Paradas seguintes:** chegada na parada anterior + tempo de atendimento + trajeto até a próxima. E assim por diante, na ordem da rota.', '**Volta à sede:** saída da última parada + trajeto até a sede.']],
-        ['p', '**Tempo de atendimento usado na conta:** montagem 45 minutos, recolha 30 minutos, entrega 15 minutos, recarga ou descarga na sede 30 minutos.'],
-        ['p', '**Exemplo:** baixa às 10:00 e 25 minutos até uma montagem. Chega às 10:25 e termina às 11:10. Com mais 20 minutos de trajeto, chega na parada seguinte às 11:30.'],
+        ['p', '**Tempo de atendimento usado na conta:** montagem e recolha 30 minutos, entrega 15 minutos, recarga ou descarga na sede 20 minutos.'],
+        ['p', '**Exemplo:** baixa às 10:00 e 25 minutos até uma montagem. Chega às 10:25 e termina às 10:55. Com mais 20 minutos de trajeto, chega na parada seguinte às 11:15.'],
         ['l', ['**Antes da primeira baixa:** a conta parte da sede, no **Início** informado. Sem o Início, vale o horário da planilha.', '**Quando recalcula:** a cada baixa e quando a rota muda (nova ordem, encaixe, carro quebrado, parada adiada).', '**Atrasou sem dar baixa:** quando a hora prevista passa, a próxima parada e as seguintes são empurradas junto com o relógio.', '**Trajeto:** usa o trânsito consultado no momento do cálculo. Se a consulta falhar, usa uma estimativa pelos horários da planilha.', '**A partir:** a conta não espera esse horário. Se a chegada for antes, aparece um aviso.']],
         ['a', 'A previsão depende da baixa na hora certa. Se o freteiro deixar para dar baixa depois, os horários seguintes ficam errados.'],
       ]],

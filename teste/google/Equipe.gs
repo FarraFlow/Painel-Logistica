@@ -41,8 +41,8 @@ var EQ_PASTA = 'Fotos Painel Farra Flow' + (EQ_TESTE ? ' (teste)' : '');
 // Servico de simulacao de rota (Cloud Run). So consulta; cada trecho gasta uma consulta do Google.
 var EQ_SIMULAR = 'https://roteirizacao-api-farra-325538840848.us-central1.run.app/simular';
 var EQ_DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 45, RECOLHA: 30, RECARREGAR: 30, DESCARREGAR: 30,
-                      CARREGAR: 30, DESCARGA: 30, 'BUSCAR CARGA': 30 };
+var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 30, RECOLHA: 30, RECARREGAR: 20, DESCARREGAR: 20,
+                      CARREGAR: 20, DESCARGA: 20, 'BUSCAR CARGA': 30 };
 var EQ_ABAS = {
   HISTORICO: ['Chave', 'Data', 'Dia', 'Rota', 'Num', 'Pedido', 'Operacao', 'Cliente', 'Empresa',
               'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada', 'Lacrados'],
