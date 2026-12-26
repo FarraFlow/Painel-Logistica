@@ -155,7 +155,8 @@
     if (foto) { x.foto = foto; x.fotoDe = fotoDe; }
     if (r === "nao") x.foi = foi;
     await porNaFila(x); form = null; lac = {}; foto = motivo = texto = ""; falha = "";
-    if (r) abrirProxima(); desenhar(); enviarFila();
+    if (r) aberta = null;                                 // fica tudo recolhido: abrir a seguinte confundia com a que acabou de fechar
+    desenhar(); enviarFila();
   }
 
   function lerFoto(arq) {
