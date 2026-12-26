@@ -303,7 +303,7 @@
 
   function desenhar() {
     const teste = '<div class="faixa">AMBIENTE DE TESTE</div>';
-    if (!rota) { app.innerHTML = teste + `<div class="tela"><h1>${encerrada ? "Rota encerrada" : "Minha rota"}</h1>${erro ? `<div class="${encerrada ? "aviso" : "erro"}">${esc(erro)}</div>${codigo ? '<button class="sec" data-a="tentar">Tentar de novo</button>' : ""}` : encerrada ? "" : '<p class="soft">Carregando...</p>'}</div>`; return; }
+    if (!rota) { app.innerHTML = teste + `<div class="tela"><h1>${encerrada ? "Rota encerrada." : "Minha rota"}</h1>${encerrada ? '<p style="font-size:18px;margin:0">Obrigado e bom descanso!</p>' : ""}${erro ? `<div class="${encerrada ? "aviso" : "erro"}">${esc(erro)}</div>${codigo ? '<button class="sec" data-a="tentar">Tentar de novo</button>' : ""}` : encerrada ? "" : '<p class="soft">Carregando...</p>'}</div>`; return; }
     if (!nome || trocando) {
       const pess = [rota.motorista, rota.ajudante].filter((n) => !vazio(n));
       app.innerHTML = teste + `<div class="tela"><h1>Rota ${esc(rota.rota)}, ${DIAS[rota.dia]}</h1><p class="soft">Quem vai usar o aplicativo?</p>${pess.map((n) => `<button class="sec" data-a="usar" data-i="${esc(n)}">${esc(n)}</button>`).join("")}<label>Outra pessoa<input id="outro" type="text" maxlength="40" placeholder="Nome"></label><button class="pri" data-a="outro">Entrar</button></div>`;
