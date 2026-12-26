@@ -391,6 +391,7 @@ const AC = (() => {
     if (!r) { c.innerHTML = '<div class="s">Buscando o contato...</div>'; try { r = await enviarServidor({ acao: 'ac_contato', pedido: ped, op: p.op }); } catch (_) {} }
     if (!document.body.contains(c)) return;
     let n = r && r.tel ? r.tel.split(/\/|;|,/)[0].replace(/\D/g, '').replace(/^0+/, '') : ''; if (n.length > 11 && n.startsWith('55')) n = n.slice(2);
+    if (/^\d{2}[6-9]\d{7}$/.test(n)) n = n.slice(0, 2) + '9' + n.slice(2);   // celular antigo, sem o 9
     const br = n.length === 10 || n.length === 11, z = br ? '55' + n : n, tel = br ? `(${n.slice(0, 2)}) ${n.slice(2, -4)}-${n.slice(-4)}` : r && r.tel;
     c.innerHTML = (r && r.itens ? `<div class="eqm-line"><span class="lbl">Itens</span>${esc(r.itens)}</div>` : '') + (r && avisos(r) ? `<div style="margin-bottom:11px">${avisos(r)}</div>` : '') + (!r || !r.ok ? `<div class="al">${esc(r ? r.mensagem : 'Sem internet.')}</div>` : `<div class="ctl">Contato cliente: ${r.tel ? `<b class="mo">${esc(tel)}</b>` : 'não informado'}</div>${r.tel ? `<div class="ig"><a class="bt" href="tel:+${z}">${ic('fone')}Ligar</a><a class="bt w" href="https://wa.me/${z}" target="_blank" rel="noopener">${ic('zap')}WhatsApp</a></div>` : ''}${r.obs ? `<div class="eqm-eqt" style="margin:15px 0 6px">OBS Pedido</div><div class="tx ob">${esc(r.obs)}</div>` : ''}`);
   }

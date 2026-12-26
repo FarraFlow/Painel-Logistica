@@ -219,6 +219,7 @@
   function fone(t) {                                         // { mostra: "(21) 98878-1106", liga: "5521988781106" }
     let n = String(t || "").split(/\/|;|,|\bou\b/i)[0].replace(/\D/g, "").replace(/^0+/, "");
     if (n.length > 11 && n.startsWith("55")) n = n.slice(2);
+    if (/^\d{2}[6-9]\d{7}$/.test(n)) n = n.slice(0, 2) + '9' + n.slice(2);   // celular antigo, sem o 9
     if (n.length === 10 || n.length === 11) return { mostra: `(${n.slice(0, 2)}) ${n.slice(2, -4)}-${n.slice(-4)}`, liga: "55" + n };
     return { mostra: String(t).trim(), liga: n.length > 11 ? n : "" };
   }
