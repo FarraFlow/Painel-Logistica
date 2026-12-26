@@ -73,7 +73,8 @@ const MANUAL = (() => {
       ]],
       ['Parada não feita: refazer ou adiar', [
         ['p', 'Quando a equipe marca **Não consegui**, a parada aparece em **Para decidir**, no topo do Acompanhamento.'],
-        ['n', ['Toque em **Resolver**.', 'Escolha **Hoje, mais tarde** ou outro dia.', 'Escolha a rota e a posição. Se as rotas do dia ainda não saíram, a parada fica na fila daquele dia.', 'Toque em **Salvar**.']],
+        ['n', ['Toque em **Resolver**.', 'No topo do quadro, escolha o **Dia da rota**. Aparecem o próprio dia e os próximos já publicados.', 'Toque no número da rota ou arraste a parada para a posição desejada.', 'Confira os horários e toque em **Salvar**.']],
+        ['l', ['**Escolher depois:** a parada fica em **Para decidir** no dia escolhido.', '**Dia sem rota publicada:** a parada espera na fila daquele dia até as rotas saírem.']],
       ]],
       ['Encaixar um pedido novo', [
         ['n', ['Em **Encaixes**, escolha a data em **Pedidos com evento em**. Aparecem os pedidos do site que não estão em nenhuma rota.', 'Se o pedido veio pelo grupo, use **Colar mensagem** com o texto completo do pedido.', 'Em **Completar dados**, confira os produtos e preencha os números da chopeira, extratora, cilindro e barris.', 'Toque em **Ver nas rotas**, escolha a rota e a posição e toque em **Salvar**.', 'Mande a resposta para o comercial e a nova ordem para a equipe.']],

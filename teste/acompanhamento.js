@@ -54,7 +54,7 @@ const AC = (() => {
   const dia = () => D && D.dias[estado.dia];
   const rota = (n) => dia().rotas.find((r) => r.rota === String(n));
   const pend = (r) => r.paradas.filter((p) => !p.res);
-  const achar = (id) => { if (ed && ed.enc && id === ed.enc.id) return { r: null, p: ed.enc }; for (const r of dia().rotas) for (const p of r.paradas) if (p.id === id) return { r, p }; const f = dia().fila.find((x) => x.id === id); return f ? { r: null, p: f } : null; };
+  const achar = (id) => { if (ed && ed.enc && id === ed.enc.id) return { r: null, p: ed.enc }; if (ed && ed.adi && id === ed.adi.id) return { r: null, p: ed.adi }; for (const r of dia().rotas) for (const p of r.paradas) if (p.id === id) return { r, p }; const f = dia().fila.find((x) => x.id === id); return f ? { r: null, p: f } : null; };
   const nome = (id) => { const a = achar(id); return a ? titulo(a.p) : id; };
   const titulo = (p) => p.sede ? 'Parada na sede' : zero(p.cliente) ? 'Sem nome' : p.cliente;
   const ordD = (d) => d ? d.split('/').reverse().join('') : '';
@@ -111,8 +111,8 @@ const AC = (() => {
     return out;
   }
   function alerta(novas, fora) {                            // so o que a mudanca criou
-    const base = {}, dep = {}; dia().rotas.forEach((r) => { base[r.rota] = r.paradas.filter((p) => !(p.res && p.res.adiada)).map((p) => p.id); dep[r.rota] = novas[r.rota] ? r.paradas.filter((p) => p.res && !novas[r.rota].includes(p.id)).map((p) => p.id).concat(novas[r.rota]) : base[r.rota]; });
-    if (ed && ed.tipo === 'quebra' && !ed.enc) dep[ed.rota] = [];
+    const base = {}, dep = {}; dia().rotas.forEach((r) => { base[r.rota] = r.paradas.filter((p) => !(p.res && p.res.adiada)).map((p) => p.id); dep[r.rota] = novas[r.rota] ? r.paradas.filter((p) => p.res && !novas[r.rota].includes(p.id) && !(ed && ed.adi && p.id === ed.adi.id)).map((p) => p.id).concat(novas[r.rota]) : base[r.rota]; });
+    if (ed && ed.tipo === 'quebra' && ed.rota) dep[ed.rota] = [];
     const a = problemas(base), b = problemas(dep, fora), t = Object.keys(b).filter((k) => !a[k]).map((k) => b[k]);
     return t.length ? `<div class="al">${esc(t.join(' '))}</div>` : '';
   }
@@ -123,7 +123,7 @@ const AC = (() => {
   function pedirSim(listas) {
     clearTimeout(simT); const n = ++simN; sim = { espera: true };
     simT = setTimeout(async () => {
-      let r = null; try { r = await enviarServidor({ acao: 'ac_simular', dia: estado.dia, listas, ...(ed && ed.enc ? { nova: ed.enc } : ed && ed.tipo === 'quebra' ? { quebra: ed.rota, sede: passaSede() } : {}) }); } catch (_) {}
+      let r = null; try { r = await enviarServidor({ acao: 'ac_simular', dia: estado.dia, listas, ...(ed && ed.enc ? { nova: ed.enc } : ed && ed.adi ? (ed.para === ed.orig ? {} : { nova: Object.assign({}, ed.adi, { chave: /^@enc/.test(ed.adi.id) ? ed.adi.id.slice(4).split('|')[0] : '' }) }) : ed && ed.tipo === 'quebra' ? { quebra: ed.rota, sede: passaSede() } : {}) }); } catch (_) {}
       if (n !== simN || !ed) return; sim = r && r.ok ? r.previsoes : { falhou: true }; pintar();
     }, 900);
   }
@@ -174,20 +174,29 @@ const AC = (() => {
     for (let i = 1; i <= 6; i++) { const x = new Date(a, m - 1, d + i, 12), s = DOW2[x.getDay()], t = [x.getDate(), x.getMonth() + 1].map((n) => String(n).padStart(2, '0')).join('/'); out.push({ s, t, data: t + '/' + x.getFullYear() }); }
     return out;
   }
-  function destino() {
-    const mesmo = ed.para === 'HOJE' || ed.para === estado.dia, q = mesmo ? null : proximos().find((x) => x.s === ed.para), d = mesmo ? dia() : D.dias[ed.para];
-    const rs = mesmo ? d.rotas.filter((r) => !r.quebrou) : d.data === q.data ? d.rotas : [];
-    const r = rs.find((x) => x.rota === ed.rota) || null, l = r ? pend(r).map((p) => p.id).filter((i) => i !== ed.id) : [];
-    const pos = Math.min(ed.pos, l.length); return { mesmo, rs, r, l, d, pos, nova: r ? l.slice(0, pos).concat(ed.id, l.slice(pos)) : [] };
+  // Passar uma parada para outra rota ou outro dia: o mesmo quadro do encaixe, com os dias no topo.
+  function adAbre(id) {
+    const a = achar(id), o = estado.dia, od = dia().data, f = a.r ? null : dia().fila.find((x) => x.id === id); let p = a.p;
+    if (f) Object.values(D.dias).forEach((d) => d.rotas.forEach((r) => r.paradas.forEach((q) => { if (q.id === id && (q.pedido || q.endereco)) p = q; })));   // a fila so traz o resumo
+    const adi = Object.assign({}, p, { id, prev: '', res: null, data: p.op === 'RECOLHA' ? p.data : p.data || (f ? f.deData : od) });
+    const txt = f ? `Veio de ${f.deData.slice(0, 5)}, espera uma rota` : p.res ? `Não feita. ${p.res.motivo ? 'Motivo: ' + p.res.motivo : ''}` : 'Ainda não feita';
+    const av = alerta({}, [id]), ds = proximos().filter((x) => ordD(x.data) >= ordD(D.hoje || od)), pub = (x) => D.dias[x.s] && D.dias[x.s].data === x.data && D.dias[x.s].rotas.some((r) => !r.quebrou);
+    const base = { tipo: 'quebra', adi, orig: o, fila: !!f, txt, av, deRota: a.r, dias: [{ s: o, t: od.slice(0, 5), data: od }].concat(ds.filter(pub)), sem: ds.filter((x) => !pub(x)), rota: '', sede: {} };
+    encVolta = o; ed = base; adDia((base.dias[1] || base.dias[0]).s);
   }
-  function nomeEm(d, id) { for (const r of d.rotas) for (const p of r.paradas) if (p.id === id) return titulo(p); return nome(id); }
-  function formAdiar() {
-    const a = achar(ed.id), t = destino(), fila = !a.r, ops = [opt(fila ? estado.dia : 'HOJE', fila ? DIAS_FULL[estado.dia] : 'Hoje, mais tarde', ed.para)].concat(proximos().map((x) => opt(x.s, `${DIAS_FULL[x.s]}, ${x.t}`, ed.para)));
-    const pos = [opt(0, '1ª posição', t.pos)].concat(t.l.map((id, i) => opt(i + 1, `${i + 2}ª, depois de ${nomeEm(t.d, id)}`, t.pos))).join('');
-    let al = ''; if (!t.mesmo) { al = alerta({}, [ed.id]); const alvo = (proximos().find((v) => v.s === ed.para) || dia()).data; if (a.p.op !== 'RECOLHA' && !zero(a.p.evento) && !(a.p.data && ordD(alvo) <= ordD(a.p.data))) al += `<div class="al">O evento é às ${esc(evTxt(a.p))}. Passar para outro dia significa não atender este evento.</div>`; }
-    return `<div class="cx" style="margin:0"><b>${esc(a.p.op)}, ${esc(titulo(a.p))}</b><div class="fx"><label>Dia<select data-ch="ad">${ops.join('')}</select></label>
-      ${t.rs.length ? `<label>Rota<select data-ch="ar">${t.mesmo ? '' : opt('', 'Escolher depois', ed.rota)}${t.rs.map((r) => opt(r.rota, `Rota ${r.rota}, ${r.motorista || r.ajudante || 'sem equipe'}${r.termino ? ' (encerrada)' : ''}`, ed.rota)).join('')}</select></label>` : ''}${t.r ? `<label>Posição<select data-ch="ap">${pos}</select></label>` : ''}</div>
-      ${!t.rs.length ? '<div>A rota desse dia ainda não foi publicada. A parada fica na fila do dia para você escolher a rota depois.</div>' : ''}${t.mesmo && t.r ? `<div>${esc(efeito(t.r, t.nova))}</div>` : ''}${al}${falhaTxt()}${acoes('sAdiar', t.mesmo && !t.r)}</div>`;
+  function adDia(k) {                                       // k: dia do quadro; sem rota publicada, so da para deixar na fila
+    const fora = ed.sem.find((x) => x.s === k) || null, listas = {}; estado.dia = fora ? ed.orig : k;
+    if (!fora) dia().rotas.forEach((o) => { if (!o.quebrou) listas[o.rota] = pend(o).map((q) => q.id).filter((i) => i !== ed.adi.id); });
+    ed = Object.assign({}, ed, { fora, para: k, listas, dest: {}, oculta: {}, ids: [ed.adi.id] }); clearTimeout(simT); simN++; sim = null; erro = ''; render();
+  }
+  function adAvisos() {
+    if (ed.para === ed.orig) return alerta(ed.listas, []);
+    const p = ed.adi, alvo = ed.fora ? ed.fora.data : dia().data;
+    return ed.av + (p.op !== 'RECOLHA' && !zero(p.evento) && p.data && ordD(alvo) > ordD(p.data) ? `<div class="al">O evento é em ${esc(p.data.slice(0, 5))}, às ${esc(p.evento)}. Passar para este dia significa não atender o evento.</div>` : '');
+  }
+  function adSalvar() {
+    const id = ed.adi.id, n = ed.dest[id], mesmo = ed.para === ed.orig, pos = n ? ed.listas[n].indexOf(id) : 0;
+    gravar({ acao: 'ac_adiar', dia: ed.orig, id, para: mesmo && !ed.fila ? 'HOJE' : ed.para, rota: n, pos }, () => { if (mesmo) { msgR = n; msgs = [recado(n)]; } });
   }
   // Quadro do carro quebrado: a rota de origem a esquerda e as outras ao lado.
   function mover(id, n, k) {                                // n: rota, '' = outro dia, null = devolver
@@ -202,21 +211,21 @@ const AC = (() => {
   }
   const feita = (p, antes) => `<div class="ca fe" style="--c:${COR[opClass(p.op)]}" data-antes="${antes}"><b>${esc(titulo(p))}</b><div style="margin:3px 0">${op(p)} <span class="s">${zero(p.local) ? '' : esc(p.local)}</span></div>${p.res.r === 'sede' ? '<span class="tg">Sede</span>' : `<span class="tg ${p.res.r === 'ok' ? 'ok' : p.res.adiada ? 'no' : 'nf'}">${p.res.r === 'ok' ? 'Concluída' : p.res.adiada ? 'Adiada' : 'Não feita'} ${esc((p.res.quando || '').slice(11))}</span>`}</div>`;
   function quadro() {
-    const en = ed.enc, r = en ? { rota: '+' } : rota(ed.rota), outros = dia().rotas.filter((o) => ed.listas[o.rota]), vis = outros.filter((o) => !ed.oculta[o.rota]), f = faltam(), adia = ed.ids.filter((id) => ed.dest[id] === '');
-    const origem = f.map((id) => ficha(achar(id).p, '', `<div class="pf"><span class="s">Passar para</span>${outros.map((o) => `<button class="bt" data-ac="qpara" data-i="${esc(id)}" data-r="${esc(o.rota)}" aria-label="Passar para a Rota ${esc(o.rota)}">${esc(o.rota)}</button>`).join('')}<button class="bt" data-ac="qpara" data-i="${esc(id)}" data-r="" ${en ? 'hidden' : ''}>Outro dia</button></div>`, '', true)).join('');
+    const en = ed.enc, ad = ed.adi, r = en ? { rota: '+' } : ad ? ed.deRota || { rota: '+' } : rota(ed.rota), outros = dia().rotas.filter((o) => ed.listas[o.rota]), vis = outros.filter((o) => !ed.oculta[o.rota]), f = faltam(), adia = ed.ids.filter((id) => ed.dest[id] === '');
+    const origem = f.map((id) => ficha(achar(id).p, '', `<div class="pf"><span class="s">${ad && ed.fora ? 'As rotas desse dia ainda não foram publicadas.' : 'Passar para'}</span>${outros.map((o) => `<button class="bt" data-ac="qpara" data-i="${esc(id)}" data-r="${esc(o.rota)}" aria-label="Passar para a Rota ${esc(o.rota)}">${esc(o.rota)}</button>`).join('')}<button class="bt" data-ac="qpara" data-i="${esc(id)}" data-r="" ${en || (ad && ed.para === ed.orig) ? 'hidden' : ''}>${ad ? (ed.fora ? 'Deixar na fila de ' + DIAS_FULL[ed.para] : 'Escolher depois') : 'Outro dia'}</button></div>`, '', true)).join('');
     const coluna = (o) => {
       const l = ed.listas[o.rota], mudou = l.some((id) => ed.ids.includes(id)), v = mudou && sim && sim[o.rota], fez = o.paradas.filter((p) => p.res).length;
       // Mesma ordem que sera salva: as ja informadas ficam no lugar e as pendentes ocupam as outras posicoes.
-      const seq = []; let kp = 0; o.paradas.forEach((p) => { if (p.res) seq.push({ p, antes: kp }); else if (kp < l.length) seq.push({ id: l[kp], k: kp++ }); }); while (kp < l.length) seq.push({ id: l[kp], k: kp++ });
+      const seq = []; let kp = 0; o.paradas.forEach((p) => { if (ad && p.id === ad.id) return; if (p.res) seq.push({ p, antes: kp }); else if (kp < l.length) seq.push({ id: l[kp], k: kp++ }); }); while (kp < l.length) seq.push({ id: l[kp], k: kp++ });
       const pendente = (id, k) => { const p = achar(id).p, mv = ed.ids.includes(id), eta = v ? v.prev[id] : mudou ? '' : p.prev, i = `data-i="${esc(id)}"`; const ex = v && v.extras && v.extras.length && v.ids.indexOf(id) === v.ids.indexOf(v.extras[v.extras.length - 1].id) + 1 ? v.extras.map((x) => `<div class="ca ex"><b>${x.op === 'BUSCAR CARGA' ? 'Buscar a carga da Rota ' + esc(ed.rota) : 'Sede: descarregar'}</b><div class="s">Chega <b class="mo">${esc(v.prev[x.id])}</b></div></div>`).join('') : ''; return `${ex}<div data-pos="${k}">${ficha(p, eta, mv ? `<div class="pf">${btn('i', 'qsobe', '', `${i} aria-label="Subir" ${k ? '' : 'disabled'}`).replace('</button>', ic('sobe') + '</button>')}${btn('i', 'qdesce', '', `${i} aria-label="Descer" ${k < l.length - 1 ? '' : 'disabled'}`).replace('</button>', ic('desce') + '</button>')}<button class="bt" data-ac="qvolta" ${i}>${ic('volta')}Devolver</button></div>` : '', mv ? 'mv' : '', mv)}</div>`; };
       const cartoes = seq.map((x) => x.p ? feita(x.p, x.antes) : pendente(x.id, x.k)).join('');
       return `<section class="co" data-col="${esc(o.rota)}"><div class="ch"><b>${esc(o.rota)}</b><div style="min-width:0"><div>${equipe(o)}</div><div class="s">${o.termino ? 'Encerrada às ' + esc(o.termino) : o.inicio ? 'Início ' + esc(o.inicio) : 'Início não informado'}. ${fez} feitas, ${l.length} pendentes</div></div></div>
         <div class="cl" data-sc="c${esc(o.rota)}">${cartoes || '<div class="s" style="padding:14px 6px;text-align:center">Rota sem paradas.</div>'}</div>
-        ${mudou ? `<div class="li2">${D.sedeFica && !en ? `<label class="sd"><input type="checkbox" data-ac="qsede" data-r="${esc(o.rota)}" ${ed.sede[o.rota] ? 'checked' : ''}> Passar na sede antes para descarregar</label>` : ''}${esc(efeito(o, l))}</div>` : `<div class="li2 s">${o.fim ? 'Volta à sede por volta de ' + esc(o.fim) : 'Sem mudança'}</div>`}</section>`;
+        ${mudou ? `<div class="li2">${D.sedeFica && !en && !ad ? `<label class="sd"><input type="checkbox" data-ac="qsede" data-r="${esc(o.rota)}" ${ed.sede[o.rota] ? 'checked' : ''}> Passar na sede antes para descarregar</label>` : ''}${esc(efeito(o, l))}</div>` : `<div class="li2 s">${o.fim ? 'Volta à sede por volta de ' + esc(o.fim) : 'Sem mudança'}</div>`}</section>`;
     };
-    return `<div class="acq" role="dialog" aria-modal="true" aria-label="${en ? 'Encaixar pedido' : 'Redistribuir a Rota ' + esc(r.rota)}"><div class="qt"><h2>${en ? 'Onde encaixar?' : 'Redistribuir a Rota ' + esc(r.rota)}</h2>${en ? `<div class="fx"><span class="s">Dia da rota</span><div class="tb">${encDias(ed.enc).map((k) => `<button data-ac="encQDia" data-r="${k}" aria-pressed="${k === estado.dia}" ${k === estado.dia ? 'style="background:var(--ink);color:var(--paper)"' : ''}>${esc(DIAS_FULL[k])}, ${esc(D.dias[k].data.slice(0, 5))}</button>`).join('')}</div></div>` : ''}<div class="fx"><span class="s">Comparar com</span><div class="tb">${outros.map((o) => `<button data-ac="qver" data-r="${esc(o.rota)}" aria-pressed="${!ed.oculta[o.rota]}" style="${ed.oculta[o.rota] ? 'opacity:.45' : 'background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)'}">Rota ${esc(o.rota)}</button>`).join('')}</div></div>${en && encDif(ed.enc) ? `<div style="flex:1 1 100%">${encDif(ed.enc)}</div>` : ''}</div>
-      <div class="qs" data-sc="q"><section class="co or" data-col="*"><div class="ch"><b>${esc(r.rota)}</b><div style="min-width:0"><div>${en ? '<b>Pedido novo</b>' : equipe(r)}</div><div class="s">${en ? (f.length ? 'Escolha a rota' : 'Já posicionado') : 'Carro quebrado. ' + (f.length ? f.length + ' para distribuir' : 'Tudo distribuído')}</div></div></div><div class="cl" data-sc="o">${origem || '<div class="s" style="padding:14px 6px;text-align:center">' + (en ? 'Confira os horários na rota escolhida.' : 'Todas as paradas já têm destino.') + '</div>'}${adia.length ? `<b style="margin-top:6px">Outro dia</b>${adia.map((id) => ficha(achar(id).p, '', `<div class="pf"><button class="bt" data-ac="qvolta" data-i="${esc(id)}">${ic('volta')}Devolver</button></div>`, 'mv')).join('')}` : ''}</div><div class="li2 s">Toque no número da rota ou arraste a parada para a posição desejada.</div></section>${vis.map(coluna).join('')}</div>
-      <div class="qf">${alerta(ed.listas, adia)}${falhaTxt()}<span class="s" style="flex:1 1 240px">${f.length ? `Falta escolher o destino de ${f.length === 1 ? '1 parada' : f.length + ' paradas'}.` : en ? 'O pedido entra no Acompanhamento e no celular da equipe assim que você salvar.' : 'Quem assumir entrega ou montagem passa antes no carro para buscar a carga. O horário já conta essa parada.'}</span>${acoes(en ? 'encSalva' : 'sQuebra', f.length > 0)}</div></div>`;
+    return `<div class="acq" role="dialog" aria-modal="true" aria-label="${en ? 'Encaixar pedido' : ad ? 'Escolher outra rota' : 'Redistribuir a Rota ' + esc(r.rota)}"><div class="qt"><h2>${en ? 'Onde encaixar?' : ad ? 'Para qual rota vai?' : 'Redistribuir a Rota ' + esc(r.rota)}</h2>${en ? `<div class="fx"><span class="s">Dia da rota</span><div class="tb">${encDias(ed.enc).map((k) => `<button data-ac="encQDia" data-r="${k}" aria-pressed="${k === estado.dia}" ${k === estado.dia ? 'style="background:var(--ink);color:var(--paper)"' : ''}>${esc(DIAS_FULL[k])}, ${esc(D.dias[k].data.slice(0, 5))}</button>`).join('')}</div></div>` : ''}${ad ? `<div class="fx"><span class="s">Dia da rota</span><div class="tb">${ed.dias.map((x) => `<button data-ac="adDia" data-r="${x.s}" aria-pressed="${x.s === ed.para}" ${x.s === ed.para ? 'style="background:var(--ink);color:var(--paper)"' : ''}>${esc(DIAS_FULL[x.s])}, ${esc(x.t)}</button>`).join('')}</div>${ed.sem.length ? `<select data-ch="adx" aria-label="Dia sem rota publicada" style="width:auto;flex:0 1 auto">${opt('', 'Dia sem rota publicada', ed.fora ? ed.para : '')}${ed.sem.map((x) => opt(x.s, `${DIAS_FULL[x.s]}, ${x.t}`, ed.fora ? ed.para : '')).join('')}</select>` : ''}</div>` : ''}<div class="fx" ${ad && ed.fora ? 'hidden style="display:none"' : ''}><span class="s">Comparar com</span><div class="tb">${outros.map((o) => `<button data-ac="qver" data-r="${esc(o.rota)}" aria-pressed="${!ed.oculta[o.rota]}" style="${ed.oculta[o.rota] ? 'opacity:.45' : 'background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)'}">Rota ${esc(o.rota)}</button>`).join('')}</div></div>${en && encDif(ed.enc) ? `<div style="flex:1 1 100%">${encDif(ed.enc)}</div>` : ''}</div>
+      <div class="qs" data-sc="q"><section class="co or" data-col="*"><div class="ch"><b>${esc(r.rota)}</b><div style="min-width:0"><div>${en ? '<b>Pedido novo</b>' : ad && !ed.deRota ? '<b>Na fila</b>' : equipe(r)}</div><div class="s">${en ? (f.length ? 'Escolha a rota' : 'Já posicionado') : ad ? esc(ed.txt) : 'Carro quebrado. ' + (f.length ? f.length + ' para distribuir' : 'Tudo distribuído')}</div></div></div><div class="cl" data-sc="o">${origem || '<div class="s" style="padding:14px 6px;text-align:center">' + (en || (ad && !adia.length) ? 'Confira os horários na rota escolhida.' : ad ? 'Fica na fila até alguém escolher a rota.' : 'Todas as paradas já têm destino.') + '</div>'}${adia.length ? `<b style="margin-top:6px">${ad ? 'Fila de ' + DIAS_FULL[ed.para] : 'Outro dia'}</b>${adia.map((id) => ficha(achar(id).p, '', `<div class="pf"><button class="bt" data-ac="qvolta" data-i="${esc(id)}">${ic('volta')}Devolver</button></div>`, 'mv')).join('')}` : ''}</div><div class="li2 s">${ad && ed.fora ? 'Quando as rotas desse dia forem publicadas, escolha a rota em Para decidir.' : 'Toque no número da rota ou arraste a parada para a posição desejada.'}</div></section>${vis.map(coluna).join('')}</div>
+      <div class="qf">${ad ? adAvisos() : alerta(ed.listas, adia)}${falhaTxt()}<span class="s" style="flex:1 1 240px">${ad ? (f.length ? (ed.fora ? 'Deixe a parada na fila desse dia ou escolha outro dia.' : 'Escolha a rota de destino.') : adia.length ? `A parada aparece em Para decidir, no dia ${esc(ed.fora ? ed.fora.t : dia().data.slice(0, 5))}, para escolher a rota.` : 'A parada entra na rota escolhida assim que você salvar.') : f.length ? `Falta escolher o destino de ${f.length === 1 ? '1 parada' : f.length + ' paradas'}.` : en ? 'O pedido entra no Acompanhamento e no celular da equipe assim que você salvar.' : 'Quem assumir entrega ou montagem passa antes no carro para buscar a carga. O horário já conta essa parada.'}</span>${acoes(en ? 'encSalva' : ad ? 'adSalva' : 'sQuebra', f.length > 0)}</div></div>`;
   }
   // Redesenha sem perder a rolagem das colunas.
   function pintar() {
@@ -244,7 +253,7 @@ const AC = (() => {
   function noPainel(p) { for (const r of DADOS.dias[estado.dia] || []) for (const q of r.paradas) if (q.pedido === p.pedido && String(q.op).toUpperCase().trim() === p.op) return Object.create(q); return null; }
 
   function cartao(r) {
-    const meu = (ed && ed.rota === r.rota && ed.tipo !== 'adiar'), aberta = meu || !fech[estado.dia + r.rota], ordena = ed && ed.tipo === 'ordem' && ed.rota === r.rota, livre = !ed, d = `data-r="${esc(r.rota)}"`;
+    const meu = (ed && ed.rota === r.rota), aberta = meu || !fech[estado.dia + r.rota], ordena = ed && ed.tipo === 'ordem' && ed.rota === r.rota, livre = !ed, d = `data-r="${esc(r.rota)}"`;
     const uteis = r.paradas.filter((p) => !p.sede), n = uteis.filter((p) => p.res).length, res = D.reservas[dia().data + '|' + r.rota], doOutro = res && res.quem !== quem;
     let ps = r.paradas; if (ordena) { const l = ed.lista.slice(); ps = []; r.paradas.forEach((p) => { if (p.res && !ed.voltar.includes(p.id)) ps.push(p); else if (l.length) ps.push(copia(l.shift())); }); l.forEach((id) => ps.push(copia(id))); }
     const h = min(r.termino) - min(r.inicio), dur = r.termino ? `, total ${Math.floor(h / 60)}h${String(h % 60).padStart(2, '0')}` : '';
@@ -270,14 +279,14 @@ const AC = (() => {
     const ruins = []; d.rotas.forEach((r) => pend(r).forEach((p) => { if (risco(p, p.prev)) ruins.push(`${titulo(p)} (Rota ${r.rota}, chega ${p.prev}, evento ${p.evento})`); }));
     const dec = []; d.rotas.forEach((r) => r.paradas.forEach((p) => { if (p.res && p.res.r === 'nao' && !p.res.adiada) dec.push({ id: p.id, n: titulo(p), t: `${p.op}, Rota ${r.rota}. ${p.res.motivo ? 'Motivo: ' + p.res.motivo + '. ' : ''}Informado por ${p.res.por}.` }); }));
     d.fila.forEach((f) => dec.push({ id: f.id, n: f.cliente, t: `${f.op}, veio de ${f.deData.slice(0, 5)}. Falta escolher a rota.` }));
-    const adi = ed && ed.tipo === 'adiar', todas = d.rotas.some((r) => !fech[estado.dia + r.rota]);
+    const todas = d.rotas.some((r) => !fech[estado.dia + r.rota]);
     const foram = D.adiadas.filter((a) => a.deData === d.data);
     if (ed && ed.tipo === 'quebra') return `<div class="ac">${quadro()}</div>`;
     return `<div class="ac"><div class="day-meta"><span class="title">${tituloDia(estado.dia)}</span><span class="count">${d.rotas.length} rotas</span></div>
       ${ruins.length ? `<div class="al">Chega com menos de 1h antes do evento: ${esc(ruins.join('; '))}.</div>` : ''}${erro && !ed ? `<div class="al">${esc(erro)}</div>` : ''}
       <div class="fx" style="justify-content:space-between;margin-bottom:12px"><span></span>${btn('q', 'todas', todas ? 'Recolher todas' : 'Expandir todas')}</div>
       ${d.encFora ? `<div class="al">${d.encFora === 1 ? '1 encaixe ficou' : d.encFora + ' encaixes ficaram'} sem rota depois da última publicação. Decida na aba Encaixes.</div>` : ''}
-      ${dec.length || adi ? `<section class="ro" style="border:2px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:11px"><h2 style="margin:0">Para decidir</h2>${dec.map((x) => `<div class="fx"><div class="in"><b>${esc(x.n)}</b><span class="s">${esc(x.t)}</span></div>${!adi ? btn('', 'adiar', 'Resolver', `data-i="${esc(x.id)}"`) : ''}</div>`).join('')}${adi ? formAdiar() : ''}</section>` : ''}
+      ${dec.length ? `<section class="ro" style="border:2px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:11px"><h2 style="margin:0">Para decidir</h2>${dec.map((x) => `<div class="fx"><div class="in"><b>${esc(x.n)}</b><span class="s">${esc(x.t)}</span></div>${btn('', 'adiar', 'Resolver', `data-i="${esc(x.id)}"`)}</div>`).join('')}</section>` : ''}
       ${d.rotas.map(cartao).join('')}
       ${foram.length ? `<h2>Adiadas</h2>${foram.map((a) => `<div class="lg"><b>${esc(a.cliente)}</b> foi para ${esc(a.paraData.slice(0, 5))}${a.paraRota ? ', Rota ' + esc(a.paraRota) : ', rota a definir'}. Motivo: ${esc(a.motivo)}.</div>`).join('')}<br>` : ''}</div>`;
   }
@@ -498,7 +507,7 @@ const AC = (() => {
     if (tipo === 'fechar') ed = { tipo, rota: achar(x.id).r.rota, id: x.id, r: 'ok', mot: '', txt: '', fotos: [], hora: horaJa(), hora0: horaJa(), foi: (pend(achar(x.id).r).filter((p) => !p.sede)[0] || {}).id === x.id ? '1' : '' };
     if (tipo === 'quando') { const a = achar(x.id); ed = { tipo, rota: a.r.rota, id: x.id, hora: a.p.res.quando.slice(11) }; }
     if (tipo === 'equipe') { const r = rota(x.rota); ed = { tipo, rota: x.rota, mot: zero(r.motorista) ? '' : r.motorista, aju: zero(r.ajudante) ? '' : r.ajudante }; }
-    if (tipo === 'adiar') { const fila = !achar(x.id).r; ed = { tipo, id: x.id, para: fila ? estado.dia : proximos()[0].s, rota: '', pos: 0 }; }
+    if (tipo === 'adiar') return adAbre(x.id);
     if (tipo === 'quebra') abrirQuadro(x.rota);
     if (tipo === 'ordem' || tipo === 'quebra') reservar(x.rota);
     if (tipo === 'enc') { ed = null; encCarregar(); return; }
@@ -514,8 +523,7 @@ const AC = (() => {
     const r = rota(n), listas = {}; dia().rotas.forEach((o) => { if (o.rota !== r.rota && !o.quebrou) listas[o.rota] = pend(o).map((p) => p.id); });
     ed = { tipo: 'quebra', rota: r.rota, listas, dest: {}, oculta: {}, ids: pend(r).filter((p) => !(p.sede && D.sedeFica)).map((p) => p.id), sede: {} };
   }
-  function simQuebra() { const l = {}; dia().rotas.forEach((o) => { if (ed.listas[o.rota] && ed.listas[o.rota].length !== pend(o).length) l[o.rota] = ed.listas[o.rota]; }); if (Object.keys(l).length) pedirSim(l); }
-  function simAdiar() { const t = destino(); sim = null; if (t.mesmo && t.r) pedirSim({ [t.r.rota]: t.nova }); }
+  function simQuebra() { const l = {}; dia().rotas.forEach((o) => { if (ed.listas[o.rota] && (ed.listas[o.rota].length !== pend(o).length || ed.listas[o.rota].some((id) => ed.ids.includes(id)))) l[o.rota] = ed.listas[o.rota]; }); if (Object.keys(l).length) pedirSim(l); }
 
   async function reservar(n) {
     try { const r = await enviarServidor({ acao: 'ac_reservar', dia: estado.dia, rota: n }); if (!r.ok) { ed = null; erro = r.mensagem; render(); } } catch (_) {}
@@ -548,7 +556,7 @@ const AC = (() => {
     if (a === 'fotoTira') { ed.fotos.splice(+i, 1); return render(); }
     if (['ordem', 'quebra', 'hora', 'acesso', 'equipe'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar', 'quando'].includes(a)) return pede(a, { id: i });
     if (a === 'fechaMsg') msgs = [];
-    if (a === 'cancelar') { if (ed && !ed.enc && (ed.tipo === 'ordem' || ed.tipo === 'quebra')) enviarServidor({ acao: 'ac_liberar', dia: estado.dia }).catch(() => {}); ed = sim = null; erro = ''; voltaDia(); }
+    if (a === 'cancelar') { if (ed && !ed.enc && (ed.tipo === 'ordem' || ed.tipo === 'quebra')) enviarServidor({ acao: 'ac_liberar', dia: encVolta || estado.dia }).catch(() => {}); ed = sim = null; erro = ''; voltaDia(); }
     if (a === 'copiar') { try { await navigator.clipboard.writeText(msgs[i].txt); b.textContent = 'Copiada'; } catch (_) { b.textContent = 'Selecione o texto e copie'; } return; }
     if (a === 'sobe' || a === 'desce') { const l = ed.lista, k = l.indexOf(i), z = k + (a === 'sobe' ? -1 : 1); l.splice(k, 1); l.splice(z, 0, i); pedirSim({ [ed.rota]: l }); }
     if (a === 'volta') { ed.voltar.push(i); ed.lista.push(i); pedirSim({ [ed.rota]: ed.lista }); }
@@ -561,7 +569,7 @@ const AC = (() => {
     if (a === 'encSalva') return encSalvar();
     if (a.startsWith('enc')) return encClique(a, i, n);
     if (a === 'sQuebra') { const m = ed.rota; return gravar({ acao: 'ac_quebra', rota: m, listas: ed.listas, sede: passaSede(), adiar: Object.keys(ed.dest).filter((k) => !ed.dest[k]) }, (r) => { msgR = m; msgs = r.mudaram.map(recado); }); }
-    if (a === 'sAdiar') { const t = destino(); return gravar({ acao: 'ac_adiar', id: ed.id, para: ed.para, rota: ed.rota, pos: t.pos }, () => { if (t.mesmo) { msgR = t.r.rota; msgs = [recado(t.r.rota)]; } }); }
+    if (a === 'adSalva') return adSalvar(); if (a === 'adDia') { if (n !== ed.para) adDia(n); return; }
     if (a === 'hAba') { hAba = i; return render(); } if (a === 'hHoje') { hDia = D.hoje; return render(); } if (a === 'hSemDia') { hDia = ''; return render(); }
     if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim(), foto: ed.fotos[0] || '', foto2: ed.fotos[1] || '', foi: !!ed.foi, hora: ed.hora === ed.hora0 ? '' : ed.hora });
     if (a === 'sQuando') return gravar({ acao: 'ac_quando', id: ed.id, hora: ed.hora });
@@ -574,7 +582,7 @@ const AC = (() => {
   document.addEventListener('change', (e) => {
     const c = e.target.dataset && e.target.dataset.ch, v = e.target.value, i = e.target.dataset && e.target.dataset.i; if (!c || !ed) return;
     if (c === 'fr') ed.r = v; if (c === 'fm') ed.mot = v; if (c === 'foi') ed.foi = v;
-    if (c === 'ad') { ed.para = v; ed.pos = 0; ed.rota = v === 'HOJE' ? achar(ed.id).r.rota : ''; simAdiar(); } if (c === 'ar') { ed.rota = v; ed.pos = 0; simAdiar(); } if (c === 'ap') { ed.pos = +v; simAdiar(); }
+    if (c === 'adx') { if (v) adDia(v); return; }
     render();
   });
   document.addEventListener('input', (e) => {
