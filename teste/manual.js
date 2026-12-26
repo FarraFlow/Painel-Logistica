@@ -34,7 +34,15 @@ const MANUAL = (() => {
         ['a', 'Se a equipe ainda estiver na rua depois da meia-noite, toque em Reabrir rota para ela continuar.'],
       ]],
       ['Entender os horários', [
-        ['l', ['**A partir:** o horário a partir do qual o cliente recebe.', '**Previsto:** o horário calculado na planilha.', '**Agora:** a previsão atual de chegada. É recalculada a cada baixa, com o trânsito quando disponível.', '**Conclusão** ou **Tentativa:** a hora em que a baixa foi dada.', '**Evento:** a hora do evento. Com data junto, o evento é em outro dia.']],
+        ['l', ['**A partir:** o horário a partir do qual o cliente recebe.', '**Previsto:** o horário calculado na planilha.', '**Agora:** a previsão atual de chegada. Veja o tópico seguinte.', '**Conclusão** ou **Tentativa:** a hora em que a baixa foi dada.', '**Evento:** a hora do evento. Com data junto, o evento é em outro dia.']],
+      ]],
+      ['Como a previsão de chegada é calculada', [
+        ['p', 'É o horário da coluna **Agora**. O app não rastreia o carro: a conta parte da hora da última baixa.'],
+        ['n', ['**Próxima parada:** hora da última baixa + tempo de trajeto até ela.', '**Paradas seguintes:** chegada na parada anterior + tempo de atendimento + trajeto até a próxima. E assim por diante, na ordem da rota.', '**Volta à sede:** saída da última parada + trajeto até a sede.']],
+        ['p', '**Tempo de atendimento usado na conta:** montagem 45 minutos, recolha 30 minutos, entrega 15 minutos, recarga ou descarga na sede 30 minutos.'],
+        ['p', '**Exemplo:** baixa às 10:00 e 25 minutos até uma montagem. Chega às 10:25 e termina às 11:10. Com mais 20 minutos de trajeto, chega na parada seguinte às 11:30.'],
+        ['l', ['**Antes da primeira baixa:** a conta parte da sede, no **Início** informado. Sem o Início, vale o horário da planilha.', '**Quando recalcula:** a cada baixa e quando a rota muda (nova ordem, encaixe, carro quebrado, parada adiada).', '**Atrasou sem dar baixa:** quando a hora prevista passa, a próxima parada e as seguintes são empurradas junto com o relógio.', '**Trajeto:** usa o trânsito consultado no momento do cálculo. Se a consulta falhar, usa uma estimativa pelos horários da planilha.', '**A partir:** a conta não espera esse horário. Se a chegada for antes, aparece um aviso.']],
+        ['a', 'A previsão depende da baixa na hora certa. Se o freteiro deixar para dar baixa depois, os horários seguintes ficam errados.'],
       ]],
       ['Ver o pedido e falar com o cliente', [
         ['p', 'Toque no **número do pedido**. Abre o detalhe com endereço, equipamentos, barris, telefone e a **OBS Pedido**. Use **Ligar** ou **WhatsApp** direto dali.'],
