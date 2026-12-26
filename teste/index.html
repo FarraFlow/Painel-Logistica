@@ -308,7 +308,7 @@
 </style>
 
 <script src="acompanhamento.js?v=26"></script>
-<script src="manual.js?v=13"></script>
+<script src="manual.js?v=14"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -641,6 +641,8 @@
         </div>
       </div>
       <div class="content">${body}</div>`;
+    // Celular: o dia e a aba abertos ficam sempre a vista.
+    document.querySelectorAll('.days>.active,.views>.active').forEach(e=>{const c=e.parentElement,x=e.getBoundingClientRect(),y=c.getBoundingClientRect();if(x.left<y.left||x.right>y.right)c.scrollLeft+=x.left-y.left-(y.width-x.width)/2;});
   }
 
   function renderRotas(rotas,totalParadas){

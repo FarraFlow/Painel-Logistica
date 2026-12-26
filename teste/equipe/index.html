@@ -106,7 +106,8 @@
     const ordem = r.paradas.map((p) => p.id).join("\n"), antes = guardado("ordem");
     if (antes && antes !== ordem) { const prox = r.paradas.find((p) => !p.res && !p.sede); aviso = prox ? "Próxima parada: " + prox.cliente + "." : "Confira as paradas."; if (!form) aberta = null; }
     // Trocaram a equipe: quem estava com o nome antigo escolhe de novo.
-    const eram = rota ? [rota.motorista, rota.ajudante] : [], sao = [r.motorista, r.ajudante];
+    let velha = rota; if (!velha) try { velha = JSON.parse(guardado("rota")); } catch (_) {}      // trocaram com o app fechado: compara com a copia salva
+    const eram = velha ? [velha.motorista, velha.ajudante] : [], sao = [r.motorista, r.ajudante];
     if (eram.includes(nome) && !sao.includes(nome)) { nome = ""; guardar("nome", ""); form = folha = null; }
     guardar("ordem", ordem); guardar("rota", JSON.stringify(r));
     rota = r; erro = ""; encerrada = false;              // as paradas comecam recolhidas; so abre o que a pessoa tocar

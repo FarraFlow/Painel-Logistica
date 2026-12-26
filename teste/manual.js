@@ -13,15 +13,15 @@ const MANUAL = (() => {
         ['a', 'A planilha sempre prevalece. O que foi mudado no painel pode ser desfeito por uma nova publicação. Veja "A planilha foi publicada de novo".'],
       ]],
       ['Rotina do dia, passo a passo', [
-        ['n', ['Publique as rotas pela planilha.', 'Em **Barris**, preencha o número dos barris que faltam.', 'Em **Acompanhamento**, toque em **Enviar Rota** e mande o link para cada equipe.', 'Informe o **Início** de cada rota em **Início e Término**.', 'Acompanhe as baixas e os avisos em vermelho. Resolva o que aparecer em **Para decidir**.', 'Quando a equipe voltar, informe o **Término**. O link do freteiro fecha.']],
+        ['n', ['Publique as rotas pela planilha.', 'Em **Barris**, preencha o número dos barris que faltam.', 'Em **Acompanhamento**, toque em **Enviar Rota** e mande o link para cada equipe. Pode ser na véspera: ele só abre às 7h do dia da rota.', 'Informe o **Início** de cada rota em **Início e Término**.', 'Acompanhe as baixas e os avisos em vermelho. Resolva o que aparecer em **Para decidir**.', 'Quando a equipe voltar, informe o **Término**. O link do freteiro fecha.']],
       ]],
       ['Troca de semana', [
         ['n', ['Na planilha de rotas, rode a macro **LimparPainelTeste** antes da primeira publicação da semana.', 'Publique as rotas da semana nova.', 'Envie os pedidos para a aba Barris.']],
         ['l', ['**Sai:** rotas, contatos, equipamentos e pedidos da semana anterior.', '**Fica:** histórico, fotos, encaixes, usuários e produtos.', '**Barris já recolhidos** ficam livres para um pedido novo. **Barris que ainda estão com o cliente** continuam no pedido até a recolha.']],
       ]],
       ['Para que serve cada aba', [
-        ['l', ['**Rotas:** as rotas do dia para consulta, na visão Detalhada ou Geral. As mudanças feitas no Acompanhamento aparecem aqui.', '**Barris:** número dos barris de cada pedido.', '**Vendedor:** pedidos de um vendedor, com a mensagem pronta para o cliente.', '**Acompanhamento:** o dia em andamento. É onde o plantonista trabalha.', '**Encaixes:** pedidos que entraram depois das rotas prontas.', '**Histórico:** o que já foi feito, com foto e motivo.']],
-        ['p', 'Os botões dos dias, no topo, valem para todas as abas, menos o Histórico.'],
+        ['l', ['**Rotas:** as rotas do dia para consulta, na visão Detalhada ou Geral. As mudanças feitas no Acompanhamento aparecem aqui.', '**Barris:** número dos barris de cada pedido.', '**Vendedor:** pedidos de um vendedor, com a mensagem pronta para o cliente.', '**Acompanhamento:** o dia em andamento. É onde o plantonista trabalha.', '**Encaixes:** pedidos que entraram depois das rotas prontas.', '**Histórico:** o que já foi feito, os barris que voltaram lacrados e as alterações de cada dia.']],
+        ['p', 'Os botões dos dias, no topo, valem para todas as abas, menos Histórico e Manual.'],
         ['p', 'No Acompanhamento, as rotas começam recolhidas. Toque no número da rota para abrir, ou em **Expandir todas**.'],
       ]],
       ['Entrar no painel', [
@@ -44,19 +44,19 @@ const MANUAL = (() => {
       ['Como a previsão de chegada é calculada', [
         ['p', 'É o horário da coluna **Agora**. O app não rastreia o carro: a conta parte da hora da última baixa.'],
         ['n', ['**Próxima parada:** hora da última baixa + tempo de trajeto até ela.', '**Paradas seguintes:** chegada na parada anterior + tempo de atendimento + trajeto até a próxima. E assim por diante, na ordem da rota.', '**Volta à sede:** saída da última parada + trajeto até a sede.']],
-        ['p', '**Tempo de atendimento usado na conta:** montagem e recolha 30 minutos, entrega 15 minutos, recarga ou descarga na sede 20 minutos.'],
+        ['p', '**Tempo de atendimento usado na conta:** montagem e recolha 30 minutos, entrega 15 minutos, recarga ou descarga na sede 20 minutos, buscar a carga de um carro quebrado 30 minutos.'],
         ['p', '**Exemplo:** baixa às 10:00 e 25 minutos até uma montagem. Chega às 10:25 e termina às 10:55. Com mais 20 minutos de trajeto, chega na parada seguinte às 11:15.'],
         ['l', ['**Antes da primeira baixa:** a conta parte da sede, no **Início** informado. Sem o Início, vale o horário da planilha.', '**Quando recalcula:** a cada baixa e quando a rota muda (nova ordem, encaixe, carro quebrado, parada adiada).', '**Atrasou sem dar baixa:** quando a hora prevista passa, a próxima parada e as seguintes são empurradas junto com o relógio.', '**Trajeto:** usa o trânsito consultado no momento do cálculo. Se a consulta falhar, usa uma estimativa pelos horários da planilha.', '**A partir:** a conta não espera esse horário. Se a chegada for antes, aparece um aviso.']],
         ['a', 'A previsão depende da baixa na hora certa. Se o freteiro deixar para dar baixa depois, os horários seguintes ficam errados.'],
       ]],
       ['Ver o pedido e falar com o cliente', [
-        ['p', 'Toque no **número do pedido**. Abre o detalhe com endereço, equipamentos, barris, telefone e a **OBS Pedido**. Use **Ligar** ou **WhatsApp** direto dali.'],
+        ['p', 'Abra a rota e toque no **número do pedido**. Abre o detalhe com endereço, equipamentos, barris, telefone e a **OBS Pedido**. Use **Ligar** ou **WhatsApp** direto dali.'],
         ['a', 'Os avisos de dedicada, pagamento no dia e barril consignado são lidos da OBS Pedido. Se não estiver escrito lá, o aviso não aparece.'],
       ]],
       ['Dar baixa pelo painel', [
         ['p', 'O normal é o freteiro dar a baixa. Use o painel quando ele não conseguir.'],
-        ['n', ['Na parada, toque em **Fechar pedido**.', 'Escolha **Concluída** ou **Não feita** e informe o motivo, se for o caso.', 'Se a equipe terminou antes, corrija a **Hora**.', 'Se recebeu a foto, use **Incluir foto**.', 'Toque em **Salvar**.']],
-        ['l', ['**A equipe foi até o local?** Em uma parada não feita, responda **Não** se ela caiu antes de a equipe chegar. A previsão das seguintes sai do último lugar visitado.', '**Mudar hora:** corrige a hora de uma parada já fechada e refaz a previsão. A mudança fica registrada.', '**Incluir foto:** serve também para parada já fechada, até o limite de 2 fotos.', '**Errou?** Toque em **Reabrir pedido** e dê a baixa de novo.']],
+        ['n', ['Abra a rota e, na parada, toque em **Fechar pedido**.', 'Escolha **Concluída** ou **Não feita** e informe o motivo, se for o caso.', 'Se a equipe terminou antes, corrija a **Hora**.', 'Se recebeu a foto, use **Incluir foto**.', 'Toque em **Salvar**.']],
+        ['l', ['**A equipe foi até o local?** Em uma parada não feita, responda **Não** se ela caiu antes de a equipe chegar. A previsão das seguintes sai do último lugar visitado.', '**Mudar hora:** corrige a hora de uma parada já fechada e refaz a previsão. Só dá para fazer pelo painel, e fica registrado quem mudou.', '**Incluir foto:** serve também para parada já fechada, até o limite de 2 fotos.', '**Errou?** Toque em **Reabrir pedido** e dê a baixa de novo.']],
       ]],
     ]],
     ['Quando algo muda na rua', [
@@ -65,7 +65,7 @@ const MANUAL = (() => {
         ['p', 'Só uma pessoa por vez altera cada rota. Se outra estiver mexendo, o painel mostra o nome dela.'],
       ]],
       ['Freteiro ou ajudante não apareceu', [
-        ['n', ['Na rota, toque em **Trocar equipe**.', 'Escolha ou digite o freteiro e o ajudante. O painel avisa se a pessoa já está em outra rota.', 'Toque em **Salvar** e depois em **Enviar Rota**, para mandar o link a quem entrou.']],
+        ['n', ['Na rota, toque em **Trocar equipe**.', 'Escolha ou digite o freteiro e o ajudante. O painel avisa se a pessoa já está em outra rota.', 'Toque em **Salvar** e depois em **Enviar Rota**, para mandar o link a quem entrou. O link é o mesmo de antes.']],
         ['p', 'A troca vale só para aquela rota, naquele dia. Se a planilha for publicada com outros nomes, vale a planilha.'],
       ]],
       ['Carro quebrou', [
@@ -75,6 +75,7 @@ const MANUAL = (() => {
       ['Parada não feita: refazer ou adiar', [
         ['p', 'Quando a equipe marca **Não consegui**, a parada aparece em **Para decidir**, no topo do Acompanhamento.'],
         ['n', ['Toque em **Resolver**.', 'No topo do quadro, escolha o **Dia da rota**. Aparecem o próprio dia e os próximos já publicados.', 'Toque no número da rota ou arraste a parada para a posição desejada.', 'Confira os horários e toque em **Salvar**.']],
+        ['p', 'Para adiar antes de a equipe tentar, toque em **Reordenar** e depois em **Adiar**, na parada.'],
         ['l', ['**Escolher depois:** a parada fica em **Para decidir** no dia escolhido.', '**Dia sem rota publicada:** a parada espera na fila daquele dia até as rotas saírem.']],
       ]],
       ['Encaixar um pedido novo', [
@@ -83,14 +84,14 @@ const MANUAL = (() => {
         ['a', 'O número de barril digitado no encaixe não vai para a aba Barris. Passe o encaixe para a planilha assim que puder.'],
       ]],
       ['A planilha foi publicada de novo', [
-        ['l', ['**Paradas ou ordem mudaram na planilha:** todas as rotas daquele dia voltam a ser as da planilha. Reordenação e carro quebrado feitos no painel se perdem.', '**Só mudou endereço, horário ou motorista:** entra o dado novo, e a ordem do painel fica.', '**Baixas, fotos e motivos:** nunca se perdem.', '**Encaixe:** continua na rota até o pedido vir pela planilha. Aí vale a planilha. Se já teve baixa e vier em outro dia, fica nos dois dias com um aviso em vermelho.']],
+        ['l', ['**Paradas ou ordem mudaram na planilha:** todas as rotas daquele dia voltam a ser as da planilha. Reordenação e carro quebrado feitos no painel se perdem.', '**Só mudou endereço, horário ou motorista:** entra o dado novo, e a ordem do painel fica.', '**Baixas, fotos e motivos:** nunca se perdem.', '**Parada adiada:** se o pedido vier na planilha do novo dia, vale a rota da planilha.', '**Troca de equipe:** continua, a não ser que a planilha traga outros nomes.', '**Encaixe:** continua na rota até o pedido vir pela planilha. Aí vale a planilha. Se já teve baixa e vier em outro dia, fica nos dois dias com um aviso em vermelho.']],
         ['a', 'Se a mudança feita no painel precisa valer, passe para a planilha antes de publicar.'],
       ]],
     ]],
     ['App do freteiro', [
       ['Como o freteiro usa', [
         ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'As paradas começam recolhidas: toque na parada para abrir e veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
-        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
+        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.', 'Se a rota mudar, aparece **Rota alterada**, com a próxima parada.', 'Fora do horário, o app mostra só o aviso: a rota abre às 7h do dia ou já foi encerrada.']],
       ]],
       ['Sem sinal', [
         ['p', 'Com a página já aberta, o freteiro pode dar baixa sem internet. Fica **Aguardando sinal** e é enviada quando o sinal voltar, com a hora em que ele salvou.'],
@@ -98,7 +99,7 @@ const MANUAL = (() => {
       ]],
       ['Recolha: barril que voltou lacrado', [
         ['p', 'Na recolha, o app pergunta se algum barril voltou lacrado. O freteiro marca quais e informa o número, se faltar. Em pedido consignado, a resposta é obrigatória.'],
-        ['p', 'O comercial e o estoque veem em **Histórico**, no filtro **Barris lacrados**.'],
+        ['p', 'O comercial e o estoque veem em **Histórico**, na opção **Barris lacrados**.'],
       ]],
     ]],
     ['Outras abas', [
