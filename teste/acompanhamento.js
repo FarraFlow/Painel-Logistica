@@ -542,7 +542,7 @@ const AC = (() => {
   function receberTudo(r) { if (r.acomp) D = r.acomp; if (r.rotas) reconstruir(r.rotas, r.status); }
   async function acesso(n) {
     ocupado = true; render();
-    try { const r = await enviarServidor({ acao: 'ac_acesso', dia: estado.dia, rota: n }); if (r.ok) { msgR = n; msgs = [{ t: `Acesso da Rota ${n}`, txt: `*Rota ${n}, ${DIAS_FULL[estado.dia].toLowerCase()} ${r.data.slice(0, 5)}*\nAbra o link para ver as paradas e dar baixa:\n${new URL('equipe/', location.href.split('#')[0])}#${r.codigo}\nO link vale só para esta rota.` }]; } else erro = r.mensagem; } catch (_) { erro = 'Não consegui gerar o acesso. Verifique a internet.'; }
+    try { const r = await enviarServidor({ acao: 'ac_acesso', dia: estado.dia, rota: n }); if (r.ok) { msgR = n; msgs = [{ t: `Acesso da Rota ${n}`, txt: `*Rota ${n}, ${DIAS_FULL[estado.dia].toLowerCase()} ${r.data.slice(0, 5)}*\nAbra o link para ver as paradas e dar baixa:\n${new URL('equipe/', location.href.split('#')[0])}#${r.codigo}\nO link vale só para esta rota.${r.abre ? ` Ele abre às ${r.abre}.` : ''}` }]; } else erro = r.mensagem; } catch (_) { erro = 'Não consegui gerar o acesso. Verifique a internet.'; }
     ocupado = false; render();
   }
   async function atualizar(quieto) {

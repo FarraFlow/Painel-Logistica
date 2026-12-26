@@ -37,6 +37,7 @@ var EQ_TESTE = true;
 
 var EQ_DIAS_FOTOS = 60;
 var EQ_SEDE = 'RUA MAXWELL, 418 - ANDARAÍ, RIO DE JANEIRO';
+var EQ_ABRE = '07:00';                                // o link do freteiro so abre a partir desta hora, no dia da rota
 var EQ_PASTA = 'Fotos Painel Farra Flow' + (EQ_TESTE ? ' (teste)' : '');
 // Servico de simulacao de rota (Cloud Run). So consulta; cada trecho gasta uma consulta do Google.
 var EQ_SIMULAR = 'https://roteirizacao-api-farra-325538840848.us-central1.run.app/simular';
@@ -403,11 +404,18 @@ function equipeRota(ctx, a) {
   return r ? { d: d, r: r } : null;
 }
 
+// Antes da hora, o link nao mostra nem recebe nada. Devolve o aviso, ou '' quando ja pode abrir.
+function eqCedo(ctx, data) {
+  if (eqOrd(ctx.agora.slice(0, 10)) + ctx.agora.slice(11, 16) >= eqOrd(data) + EQ_ABRE) return '';
+  return EQ_ABRE.replace(/^0/, '').replace(/:00$/, 'h').replace(':', 'h') + ' do dia ' + data.slice(0, 5);
+}
+
 function equipeLer(p, jaCtx) {
   var a = eqAcesso(p);
   if (!a) return erroObj('LINK', 'Link inválido. Peça um novo ao plantonista.');
   var ctx = jaCtx || eqContexto(), x = equipeRota(ctx, a);
   if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var cedo = eqCedo(ctx, x.d.data); if (cedo) return erroObj('CEDO', 'Esta rota abre às ' + cedo + '.');
   if (x.r.termino || x.r.fechada) return erroObj('ENCERRADA', 'Rota encerrada');
   var peds = {}; x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
   var eq = {};
@@ -436,6 +444,7 @@ function equipeBaixa(p) {
   if (!a) return erroObj('LINK', 'Link inválido ou vencido.');
   var ctx = eqContexto(), x = equipeRota(ctx, a);
   if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var cedo = eqCedo(ctx, x.d.data); if (cedo) return erroObj('CEDO', 'Esta rota abre às ' + cedo + '.');
   var alvo = eqAcharParada(x.d, String(p.id));
   if (!alvo || alvo.rota.rota !== x.r.rota) return erroObj('MUDOU', 'Esta parada saiu da sua rota.');
   var q = alvo.parada, r = String(p.r || ''), atrasada = false;
@@ -789,7 +798,7 @@ function acAcesso(p) {
   if (!eqAcharRota(eqMontarDia(ctx, p.dia), rota)) return erroObj('DADOS', 'Rota não encontrada.');
   var a = lerAba('ACESSOS').filter(function (x) { return x.Data === data && x.Rota === rota; })[0];
   if (!a) { a = { Codigo: Utilities.getUuid().replace(/-/g, ''), Data: data, Dia: p.dia, Rota: rota, CriadoEm: eqAgora() }; eqGravar('ACESSOS', null, null, a); }
-  return { ok: true, codigo: a.Codigo, data: data };
+  return { ok: true, codigo: a.Codigo, data: data, abre: eqCedo({ agora: eqAgora() }, data) };
 }
 
 // ---------------------------------------------------------------------------

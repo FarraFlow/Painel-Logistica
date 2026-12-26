@@ -118,7 +118,7 @@
     if (!codigo) { erro = "Abra a página pelo link enviado pelo plantonista."; return desenhar(); }
     try {
       const r = await pedir({ acao: "equipe_ler", codigo });
-      if (r.ok) { receber(r); falha = ""; } else if (r.codigo === "ENCERRADA") encerrar(""); else { rota = null; erro = r.mensagem || "Não consegui abrir a rota."; }
+      if (r.ok) { receber(r); falha = ""; } else if (r.codigo === "ENCERRADA") encerrar(""); else if (r.codigo === "CEDO") { encerrar(""); encerrada = false; erro = r.mensagem; } else { rota = null; erro = r.mensagem || "Não consegui abrir a rota."; }
     } catch (_) {
       falha = "Sem sinal. Mostrando a última versão salva neste celular.";
       if (!rota) { try { rota = JSON.parse(guardado("rota")); } catch (_) { rota = null; erro = "Sem sinal. Tente de novo em instantes."; } }

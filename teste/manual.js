@@ -35,7 +35,7 @@ const MANUAL = (() => {
         ['l', ['O link vale só para aquela rota e aquele dia. Não precisa de senha.', 'Se a rota mudar, não precisa mandar outro link: o app atualiza sozinho em até 1 minuto.']],
       ]],
       ['Início, término e validade do link', [
-        ['l', ['**Início:** quando a equipe saiu.', '**Término:** quando voltou. Ao salvar, o link do freteiro fecha.', 'Sem término, o link fecha à **meia-noite** do dia da rota.', '**Reabrir rota** libera o mesmo link de novo, até a meia-noite do dia em que foi reaberta.', 'Se a rota encerrada receber um socorro ou um encaixe, ela reabre sozinha.']],
+        ['l', ['O link abre às **7h do dia da rota**. Pode ser enviado na véspera: antes disso, o freteiro vê só o aviso do horário.', '**Início:** quando a equipe saiu.', '**Término:** quando voltou. Ao salvar, o link do freteiro fecha.', 'Sem término, o link fecha à **meia-noite** do dia da rota.', '**Reabrir rota** libera o mesmo link de novo, até a meia-noite do dia em que foi reaberta.', 'Se a rota encerrada receber um socorro ou um encaixe, ela reabre sozinha.']],
         ['a', 'Se a equipe ainda estiver na rua depois da meia-noite, toque em Reabrir rota para ela continuar.'],
       ]],
       ['Entender os horários', [
