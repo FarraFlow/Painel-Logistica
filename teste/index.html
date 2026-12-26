@@ -30,6 +30,7 @@
   .bar-fixo button,.bar-cancelar{height:46px;padding:0 14px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;}
   .bar-antes{font-size:11.5px;color:var(--ink-soft);margin-top:6px;}
   .bar-tudo{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--paper);z-index:5;}
+  .bar-lembra{margin-top:7px;padding:7px 10px;border-radius:8px;background:#F9E9C8;color:#5E3A06;font-size:12.5px;font-weight:600;}
   .bar-erro{font-size:12.5px;font-weight:600;color:#C0392B;margin-top:4px;}
   .bar-erro:not(:empty){margin-bottom:8px;}
   .bar-salvar{width:100%;height:46px;border:none;border-radius:10px;background:var(--ink);color:var(--paper);font-weight:700;font-size:14.5px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
@@ -307,7 +308,7 @@
 </style>
 
 <script src="acompanhamento.js?v=19"></script>
-<script src="manual.js?v=4"></script>
+<script src="manual.js?v=5"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -836,7 +837,7 @@
         const fixo=b.Numero&&!RASCUNHO[b.Chave]&&!EDITANDO.has(b.Chave);
         return `<div class="bar-item"><div class="bar-prod"><b>${esc(cervejaCurta(b.Descricao))}</b> · ${b.Tamanho==='?'?'tamanho a conferir':esc(b.Tamanho)}${b.SituacaoItem==='REVISAR'?' <span class="bar-rev">conferir item</span>':''}</div>
           ${fixo?`<div class="bar-fixo"><span>${esc(b.Numero)}</span><button data-k="${k}" ${trava} onclick="alterarBarril(this)">Alterar</button></div>`:`${r.bf?`<div class="bar-bf" role="group" aria-label="Prefixo do barril">${PREFIXOS_BF.map(x=>`<button data-k="${k}" data-pre="${x}" ${trava} aria-pressed="${r.pre===x}" onclick="escolherPrefixo(this)">${x}</button>`).join('')}</div>`:''}<div class="bar-campos">${r.bf?(tamBF(b)?`<span class="bar-pre bar-tam">${tamBF(b)}</span>`:''):r.pre?`<span class="bar-pre">${esc(r.pre)}</span>`:''}
-          <input aria-label="Número do barril" data-k="${k}" ${trava} inputmode="${r.pre&&!r.bf||r.bf&&tamBF(b)?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.bf?(tamBF(b)?'Nº do barril':'Ex: 30/0138'):r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)">${b.Numero?`<button class="bar-cancelar" data-k="${k}" ${trava} onclick="cancelarBarril(this)">Cancelar</button>`:''}</div>${b.Numero?`<div class="bar-antes">Gravado: ${esc(b.Numero)}. Deixe vazio para tirar o barril do pedido.</div>`:''}`}</div>`;
+          <input aria-label="Número do barril" data-k="${k}" ${trava} inputmode="${r.pre&&!r.bf||r.bf&&tamBF(b)?'numeric':'text'}" autocomplete="off" maxlength="16" placeholder="${r.bf?(tamBF(b)?'Nº do barril':'Ex: 30/0138'):r.pre?'Nº do barril':'Código completo'}" value="${esc(r.n)}" oninput="editarBarril(this)">${b.Numero?`<button class="bar-cancelar" data-k="${k}" ${trava} onclick="cancelarBarril(this)">Cancelar</button>`:''}</div>${b.Numero?`<div class="bar-antes">Gravado: ${esc(b.Numero)}. Deixe vazio para tirar o barril do pedido.</div><div class="bar-lembra">Se este barril já estiver alocado no Beer Sales, corrija lá também.</div>`:''}`}</div>`;
       }).join('')}
       <div class="bar-erro" role="alert">${esc(barErro[p.ped]||'')}</div>
       <button class="bar-salvar" ${mexeu&&!barSalvando?'':'disabled'} onclick="salvarBarris('${esc(p.ped)}')">${barSalvando===p.ped?'Salvando…':'Salvar este pedido'}</button>`;

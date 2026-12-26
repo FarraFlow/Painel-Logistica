@@ -95,6 +95,7 @@ const MANUAL = (() => {
       ['Preencher o número dos barris', [
         ['n', ['Em **Barris**, veja os **Pendentes** ou busque pelo pedido ou cliente.', 'Digite o número de cada barril.', 'Toque em **Salvar este pedido** ou em **Salvar tudo**.']],
         ['p', 'Os números continuam salvos quando a planilha é publicada de novo. Se o item do pedido mudar, aparece para conferir.'],
+        ['a', 'Ao trocar um número já salvo, corrija também no Beer Sales se o barril já estiver alocado lá.'],
       ]],
       ['Avisar o cliente pelo vendedor', [
         ['n', ['Em **Vendedor**, escolha o nome.', 'No pedido, toque em **WhatsApp** ou **Copiar mensagem**.']],
