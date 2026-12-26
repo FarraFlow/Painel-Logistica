@@ -309,7 +309,7 @@ function eqAcompanhamento(ctx) {
   var dias = {};
   EQ_DOW.forEach(function (d) { dias[d] = eqMontarDia(ctx, d); });
   var datas = {}; EQ_DOW.forEach(function (d) { datas[ctx.datas[d]] = 1; });
-  return { dias: dias, reservas: eqReservas(), sedeFica: true, fotosDias: EQ_DIAS_FOTOS,
+  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, fotosDias: EQ_DIAS_FOTOS,
     adiadas: ctx.adiadas.filter(function (a) { return datas[a.DeData]; }).map(function (a) {
       var p = JSON.parse(a.Parada);
       return { id: a.Id, cliente: p.cliente, op: p.op, pedido: p.pedido, deData: a.DeData, paraData: a.ParaData, paraDia: a.ParaDia, paraRota: a.ParaRota, pos: a.Pos, motivo: a.Motivo };

@@ -306,7 +306,7 @@
   }
 </style>
 
-<script src="acompanhamento.js?v=16"></script>
+<script src="acompanhamento.js?v=17"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -1245,7 +1245,7 @@ Obrigado e um excelente evento! 🍻`;
     const barris=nums.length?Object.values(g).map(x=>{ const f=x.q-x.n.length;
       return `<span class="det-num det-barril"><span class="det-meta">${x.q}× ${esc(cervejaCurta(x.b.produto))} · ${esc(x.b.tam)}</span>${x.n.map(n=>`<b>${esc(n)}</b>`).join('')}${f?`<span class="det-meta">${f} ${f>1?'pendentes':'pendente'}</span>`:''}</span>`;
     }):(p.barris||[]).filter(b=>b.q>0).map(b=>`<span class="det-num"><b>${b.q}×</b><span class="det-meta">${b.tam}</span></span>`);
-    const chop=(d.chop||[]).map(c=>`<span class="det-num"><b>${esc(c.n)}</b>${c.t?`<span class="det-meta">${esc(c.t)}</span>`:''}</span>`);
+    const chop=(d.chop||[]).map(c=>`<span class="det-num">${c.n?`<b>${esc(c.n)}</b>`:''}${c.t?`<span class="det-meta">${esc(c.t)}</span>`:''}</span>`);
     const extr=(d.extr||[]).map(e=>`<span class="det-num"><b>${esc(e)}</b></span>`);
     const cil=(d.cil||[]).map(c=>`<span class="det-num"><b>${esc(c.n)}</b>${c.cap?`<span class="det-meta">${esc(c.cap)} L</span>`:''}</span>`);
     return `<div class="det-cols">

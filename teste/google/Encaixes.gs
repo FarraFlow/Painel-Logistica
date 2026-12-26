@@ -34,13 +34,17 @@ function encHora(s) { var m = eqMin(s); return m == null ? '' : ('0' + Math.floo
 
 function encDoSite(l) {
   var barris = { B10: 0, B20: 0, B30: 0, B50: 0 }, cervejas = [], itens = [], lista = [];
+  // Lata, garrafa, growler e outros: t = 0. Nome que termina em 10L, 20L, 30L ou 50L e barril.
+  var solto = function (q, nome) {
+    nome = String(nome || '').toUpperCase().trim(); q = Number(q) || 1; var m = /^(.*\S)\s+(10|20|30|50)\s*L(TS?)?$/.exec(nome);
+    if (m) barris['B' + m[2]] += q; cervejas.push({ q: q, p: m ? m[1] : nome, t: m ? Number(m[2]) : 0, n: '' });
+  };
   try { lista = JSON.parse(l['Itens JSON'] || '[]'); } catch (e) { itens.push(l['Itens JSON']); }
   lista.forEach(function (i) {
-    if (i.tipo === 'barril') { var b = 'B' + i.litros, q = Number(i.qtd) || 1; if (b in barris) { barris[b] += q; cervejas.push({ q: q, p: String(i.nome || '').toUpperCase(), t: Number(i.litros), n: '' }); } else itens.push(q + 'x ' + i.nome + ' ' + i.litros + 'L'); }
-    else if (i.tipo === 'produto_bs') itens.push((i.qtdLoja || i.qtd || 1) + 'x ' + (i.nome || String(i.chave || '').split('|').pop().trim()));
-    else if (i.tipo === 'copos_extras') itens.push(i.nome || 'Copos');
+    if (i.tipo === 'barril') { var b = 'B' + i.litros, q = Number(i.qtd) || 1; if (b in barris) { barris[b] += q; cervejas.push({ q: q, p: String(i.nome || '').toUpperCase(), t: Number(i.litros), n: '' }); } else solto(q, i.nome + ' ' + i.litros + 'L'); }
+    else if (i.tipo === 'produto_bs') solto(i.qtdLoja || i.qtd, i.nome || String(i.chave || '').split('|').pop().trim());
+    else if (i.tipo === 'copos_extras') solto(i.qtd, i.nome || 'Copos');
   });
-  if (l.Equipamento) itens.push(l.Equipamento);
   var obs = l['Observações'] || '', hE = encHora(l['Hora Entrega Dedicada']), dR = l['Dia Recolha Dedicada'] || '', hR = encHora(l['Hora Recolha Dedicada']);
   if (hE && !/entrega dedicada/i.test(obs)) obs += (obs && '. ') + 'ENTREGA DEDICADA AS ' + hE;
   if ((dR || hR) && !/recolha dedicada/i.test(obs)) obs += (obs && '. ') + ('RECOLHA DEDICADA ' + dR + (hR ? ' AS ' + hR : '')).replace(/ +/g, ' ');
@@ -48,7 +52,7 @@ function encDoSite(l) {
   return { pedido: l['Pedido BS'], op: op, cliente: l.Cliente, empresa: l.Empresa, vendedor: l.Vendedor, local: l.Bairro,
     endereco: [[l.Rua, l.Numero].filter(String).join(', '), [l.Bairro, l.Cidade].filter(String).join(', ')].filter(String).join(' - '),
     partir: encHora(l['Hora Entrega Dedicada'] || l['Entrega a Partir']), evento: encHora(l['Hora do Evento']),
-    B10: barris.B10, B20: barris.B20, B30: barris.B30, B50: barris.B50, barris: cervejas, eq: { chop: '', extr: '', cil: '' }, itens: itens.join(', '),
+    B10: barris.B10, B20: barris.B20, B30: barris.B30, B50: barris.B50, barris: cervejas, eq: { chop: '', chops: [], txt: l.Equipamento || '', extr: '', cil: '' }, itens: itens.join(', '),
     telefone: l['Telefone do Responsavel'] || l['Telefone Numerico'], recolha: /DEVOLUÇÃO NA SEDE/i.test(obs) ? '' : encData(l['Data Recolha']),
     retira: /RETIRADA NA SEDE/i.test(obs), origem: 'site', data: encData(l['Data Evento']),
     obs: [l['Local de Montagem'] && 'Local de montagem: ' + l['Local de Montagem'], l.Complemento && 'Complemento: ' + l.Complemento,
@@ -64,20 +68,25 @@ function encLimpa(x) {
   var chave = /^[a-z0-9]{6,12}$/.test(String(x.chave || '')) ? x.chave : '', n = function (v) { return Math.max(0, Math.min(99, parseInt(v, 10) || 0)); };
   var M = function (v, t) { return eqLivre(v, t).toUpperCase(); };
   // Barris: uma linha por cerveja e tamanho { q, p: produto, t: litros, n: numeros separados por virgula }.
-  var barris = (Array.isArray(x.barris) ? x.barris : []).slice(0, 20).map(function (b) { return { q: n(b.q), p: M(b.p, 60), t: Number(b.t), n: M(b.n, 160) }; })
-    .filter(function (b) { return [10, 20, 30, 50].indexOf(b.t) >= 0 && b.q; });
+  var barris = (Array.isArray(x.barris) ? x.barris : []).slice(0, 40).map(function (b) { return { q: n(b.q), p: M(b.p, 80), t: Number(b.t) || 0, n: Number(b.t) ? M(b.n, 160) : '' }; })
+    .filter(function (b) { return b.q && ([10, 20, 30, 50].indexOf(b.t) >= 0 || (b.t === 0 && b.p)); });
   var tot = function (t) { return barris.length ? barris.reduce(function (s, b) { return s + (b.t === t ? b.q : 0); }, 0) : n(x['B' + t]); }, eq = x.eq || {};
+  var chops = (Array.isArray(eq.chops) ? eq.chops : []).slice(0, 10).map(function (c) { return { t: M(c.t, 50), n: M(c.n, 40) }; }).filter(function (c) { return c.t || c.n; });
   return { id: ped ? ped + '|' + op : chave ? '@enc' + chave + '|' + op : '', pedido: ped, op: op, cliente: M(x.cliente, 90), empresa: M(x.empresa, 30), vendedor: M(x.vendedor, 40),
     local: M(x.local, 50), regiao: '', endereco: M(x.endereco, 160), previo: '', partir: encHora(x.partir), evento: encHora(x.evento), data: op === 'RECOLHA' ? '' : encData(x.data),   // data do evento
-    B10: tot(10), B20: tot(20), B30: tot(30), B50: tot(50), barris: barris, eq: { chop: M(eq.chop, 80), extr: M(eq.extr, 80), cil: M(eq.cil, 80) }, itens: eqLivre(x.itens, 300) };
+    B10: tot(10), B20: tot(20), B30: tot(30), B50: tot(50), barris: barris, eq: { chop: chops.length ? chops.map(function (c) { return c.n; }).filter(String).join(', ') : M(eq.chop, 80), chops: chops, txt: eqLivre(eq.txt, 80), extr: M(eq.extr, 80), cil: M(eq.cil, 80) }, itens: eqLivre(x.itens, 300) };
 }
 function encNums(s) { return String(s || '').split(/[,;]/).map(function (v) { return v.trim(); }).filter(String); }
-function encTxtItens(x) { return (x.barris || []).map(function (b) { return b.q + 'x ' + (b.p ? b.p + ' ' : '') + b.t + 'L'; }).concat(x.itens || []).join(', '); }
+function encTxtItens(x) { return (x.barris || []).map(function (b) { return b.q + 'x ' + (b.p ? b.p + ' ' : '') + (b.t ? b.t + 'L' : ''); }).map(function (s) { return s.trim(); }).concat(x.itens || []).join(', '); }
+// Tudo o que nao e barril: vai em texto no detalhe do pedido.
+function encSoltos(x) { return encTxtItens({ barris: (x.barris || []).filter(function (b) { return !b.t; }), itens: x.itens }); }
 // Equipamentos do encaixe no mesmo formato dos que vem do Excel, para o celular da equipe.
 function encEquip(x) {
   var out = [], e = x.eq || {}, por = function (cat, s) { encNums(s).forEach(function (n) { out.push({ cat: cat, n: n, d: '' }); }); };
-  por('CHOPEIRA', e.chop); por('EXTRATORA', e.extr); por('CILINDRO', e.cil);
-  (x.barris || []).forEach(function (b) { var n = encNums(b.n); for (var i = 0; i < Math.max(b.q, n.length); i++) out.push({ cat: 'BARRIL', n: n[i] || '', d: b.t + 'L', produto: b.p }); });
+  if ((e.chops || []).length) e.chops.forEach(function (c) { var n = encNums(c.n); (n.length ? n : ['']).forEach(function (v) { out.push({ cat: 'CHOPEIRA', n: v, d: c.t }); }); });
+  else if (e.chop) por('CHOPEIRA', e.chop); else if (e.txt) out.push({ cat: 'CHOPEIRA', n: '', d: e.txt });
+  por('EXTRATORA', e.extr); por('CILINDRO', e.cil);
+  (x.barris || []).filter(function (b) { return b.t; }).forEach(function (b) { var n = encNums(b.n); for (var i = 0; i < Math.max(b.q, n.length); i++) out.push({ cat: 'BARRIL', n: n[i] || '', d: b.t + 'L', produto: b.p }); });
   return out;
 }
 // "ENTREGA DEDICADA: 19/12/2026 AS 10H", "RECOLHA DEDICADA EM 20/12/2026 AS 14H", "RECOLHA DEDICADA SABADO AS 22H".
@@ -186,7 +195,7 @@ function acEncaixar(p) {
   eqGravarAjuste(d, aj, p.quemNome);
   if (r.termino || r.fechada) eqReabrirRota(d, r, p.quemNome);
   if (recolha) {                                        // a recolha espera a vez dela no dia certo
-    var rc = {}; Object.keys(x).forEach(function (k) { rc[k] = x[k]; }); rc.op = 'RECOLHA'; rc.id = x.id.split('|')[0] + '|RECOLHA'; rc.partir = rc.evento = rc.data = '';
+    var rc = {}; Object.keys(x).forEach(function (k) { rc[k] = x[k]; }); rc.op = 'RECOLHA'; rc.id = x.id.split('|')[0] + '|RECOLHA'; rc.partir = rc.evento = rc.data = ''; rc.barris = x.barris.filter(function (b) { return b.t; });
     var tem = ctx.rotas.some(function (l) { return x.pedido && l.Pedido === x.pedido && String(l.Operacao).toUpperCase().trim() === 'RECOLHA'; }) ||
               ctx.encaixes.some(function (e) { return e.Id === rc.id && e.Estado === 'ok'; });
     if (!tem) encGravar(rc, p, { Data: recolha, Rota: '', Pos: '', Estado: 'aguarda', Recolha: '' });
@@ -255,5 +264,5 @@ function acContato(p) {
   var q = {}; q[k] = 1; var ctx = eqContexto(), c = encContatos(ctx, q)[k] || {};
   var e = ctx.encaixes.filter(function (x) { return x.Id.split('|')[0] === k; })[0];
   var a = encAvisos(c.obs, String(p.op || ''));
-  return { ok: true, tel: c.tel || '', obs: c.obs || '', itens: e ? JSON.parse(e.Parada).itens || '' : '', pgto: a.pgto, consig: a.consig };
+  return { ok: true, tel: c.tel || '', obs: c.obs || '', itens: e ? encSoltos(JSON.parse(e.Parada)) : '', pgto: a.pgto, consig: a.consig };
 }
