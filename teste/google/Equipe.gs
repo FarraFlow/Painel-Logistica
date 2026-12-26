@@ -495,7 +495,9 @@ function eqHistorico() {
   var corte = eqOrd(eqMais(eqHoje(), -EQ_DIAS_FOTOS));
   return { ok: true, dias: EQ_DIAS_FOTOS, linhas: lerAba('HISTORICO').filter(function (h) { return h.Resultado && eqOrd(h.Data) >= corte; })
     .sort(function (a, b) { return (eqOrd(b.Data) + b.Quando.slice(11)).localeCompare(eqOrd(a.Data) + a.Quando.slice(11)); })
-    .map(function (h) { delete h.Chave; return h; }) };
+    .map(function (h) { delete h.Chave; return h; }),
+    log: lerAba('LOG_PAINEL').filter(function (l) { return l.Texto && eqOrd(l.Data) >= corte; }).reverse()
+      .map(function (l) { return { Quando: l.Quando, Data: l.Data, Quem: l.Quem, Texto: l.Texto }; }) };
 }
 
 // Roda todo dia. Manda para a lixeira do Drive so as fotos registradas aqui e com mais de 60 dias.

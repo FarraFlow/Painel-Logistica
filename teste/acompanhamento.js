@@ -271,7 +271,7 @@ const AC = (() => {
     const dec = []; d.rotas.forEach((r) => r.paradas.forEach((p) => { if (p.res && p.res.r === 'nao' && !p.res.adiada) dec.push({ id: p.id, n: titulo(p), t: `${p.op}, Rota ${r.rota}. ${p.res.motivo ? 'Motivo: ' + p.res.motivo + '. ' : ''}Informado por ${p.res.por}.` }); }));
     d.fila.forEach((f) => dec.push({ id: f.id, n: f.cliente, t: `${f.op}, veio de ${f.deData.slice(0, 5)}. Falta escolher a rota.` }));
     const adi = ed && ed.tipo === 'adiar', todas = d.rotas.some((r) => !fech[estado.dia + r.rota]);
-    const foram = D.adiadas.filter((a) => a.deData === d.data), log = D.log.filter((l) => l.Data === d.data);
+    const foram = D.adiadas.filter((a) => a.deData === d.data);
     if (ed && ed.tipo === 'quebra') return `<div class="ac">${quadro()}</div>`;
     return `<div class="ac"><div class="day-meta"><span class="title">${tituloDia(estado.dia)}</span><span class="count">${d.rotas.length} rotas</span></div>
       ${ruins.length ? `<div class="al">Chega com menos de 1h antes do evento: ${esc(ruins.join('; '))}.</div>` : ''}${erro && !ed ? `<div class="al">${esc(erro)}</div>` : ''}
@@ -279,18 +279,28 @@ const AC = (() => {
       ${d.encFora ? `<div class="al">${d.encFora === 1 ? '1 encaixe ficou' : d.encFora + ' encaixes ficaram'} sem rota depois da última publicação. Decida na aba Encaixes.</div>` : ''}
       ${dec.length || adi ? `<section class="ro" style="border:2px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:11px"><h2 style="margin:0">Para decidir</h2>${dec.map((x) => `<div class="fx"><div class="in"><b>${esc(x.n)}</b><span class="s">${esc(x.t)}</span></div>${!adi ? btn('', 'adiar', 'Resolver', `data-i="${esc(x.id)}"`) : ''}</div>`).join('')}${adi ? formAdiar() : ''}</section>` : ''}
       ${d.rotas.map(cartao).join('')}
-      ${foram.length ? `<h2>Adiadas</h2>${foram.map((a) => `<div class="lg"><b>${esc(a.cliente)}</b> foi para ${esc(a.paraData.slice(0, 5))}${a.paraRota ? ', Rota ' + esc(a.paraRota) : ', rota a definir'}. Motivo: ${esc(a.motivo)}.</div>`).join('')}<br>` : ''}
-      <h2>Alterações do dia</h2>${log.length ? log.map((l) => `<div class="lg fx"><span style="flex:1 1 260px"><span class="mo">${esc(l.Quando.slice(0, 5) + ' ' + l.Quando.slice(11))}</span> <b>${esc(l.Quem)}</b> ${esc(l.Texto)}</span></div>`).join('') : '<div class="s">Nenhuma alteração ainda. Cada mudança fica registrada com nome e horário.</div>'}</div>`;
+      ${foram.length ? `<h2>Adiadas</h2>${foram.map((a) => `<div class="lg"><b>${esc(a.cliente)}</b> foi para ${esc(a.paraData.slice(0, 5))}${a.paraRota ? ', Rota ' + esc(a.paraRota) : ', rota a definir'}. Motivo: ${esc(a.motivo)}.</div>`).join('')}<br>` : ''}</div>`;
   }
   const LIG = 'style="background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)"';
   function telaHist() {
     if (!hist) { if (!histErro) carregarHist(); return histErro ? `<div class="ac"><div class="al">${esc(histErro)}</div></div>` : '<div class="empty">Carregando o histórico...</div>'; }
-    return `<div class="ac"><label>Buscar pedido, cliente, vendedor ou equipe<input id="ac-busca" type="search" value="${esc(busca)}"></label><div class="s" style="margin:8px 0 12px">Últimos ${hist.dias} dias. Limpar o painel não apaga o histórico.</div><div class="tb" style="margin-bottom:12px"><button data-ac="hTodos" aria-pressed="${!soLac}" ${soLac ? '' : LIG}>Tudo</button><button data-ac="hLac" aria-pressed="${soLac}" ${soLac ? LIG : ''}>Barris lacrados</button></div><div id="ac-hist">${listaHist()}</div></div>`;
+    const ab = [['rotas', 'Histórico das rotas'], ['lac', 'Barris lacrados'], ['log', 'Alterações do dia']], hoje = D && D.hoje || '';
+    return `<div class="ac"><div class="day-meta"><span class="title">Histórico</span></div><div class="tb" style="margin-bottom:12px">${ab.map((x) => `<button data-ac="hAba" data-i="${x[0]}" aria-pressed="${hAba === x[0]}" ${hAba === x[0] ? LIG : ''}>${x[1]}</button>`).join('')}</div>
+      <div class="fx" style="align-items:flex-end"><label style="flex:0 1 170px">Dia da rota<input type="date" id="ac-hdia" value="${hDia.split('/').reverse().join('-')}"></label>${hoje ? btn('g', 'hHoje', 'Hoje', hDia === hoje ? 'disabled' : '') : ''}${btn('g', 'hSemDia', 'Todos os dias', hDia ? '' : 'disabled')}
+      <label style="flex:1 1 240px">${hAba === 'log' ? 'Buscar por nome, cliente ou rota' : 'Buscar pedido, cliente, vendedor ou equipe'}<input id="ac-busca" type="search" value="${esc(busca)}"></label></div>
+      <div class="s" style="margin:8px 0 12px">Últimos ${hist.dias} dias. Limpar o painel não apaga o histórico.</div><div id="ac-hist">${listaHist()}</div></div>`;
   }
-  let soLac = false;                                          // filtro do estoque
+  let hAba = 'rotas', hDia = '';                              // hDia: dd/mm/aaaa, vazio = todos
+  const hVazio = () => `<div class="empty">Nada encontrado${hDia ? ' em ' + esc(hDia) : ''}.${hDia && busca.trim() ? ' Toque em Todos os dias para buscar em todo o período.' : ''}</div>`;
+  const hMais = (n, l) => l.length > n ? `<div class="s">Mostrando os ${n} mais recentes. Escolha um dia ou use a busca para achar os outros.</div>` : '';
+  function listaLog(t) {
+    const l = (hist.log || D && D.log || []).filter((x) => (!hDia || x.Data === hDia) && (!t || (x.Quem + ' ' + x.Texto).toLowerCase().includes(t)));
+    return l.length ? `<div class="ro" style="padding:4px 14px">${l.slice(0, 300).map((x, k) => `<div class="lg fx" ${k ? '' : 'style="border-top:0"'}><span style="flex:1 1 260px"><span class="mo">${esc(x.Quando.slice(0, 5) + ' ' + x.Quando.slice(11))}</span> <b>${esc(x.Quem)}</b> ${esc(x.Texto)}${x.Data !== x.Quando.slice(0, 10) ? ` <span class="s">(rotas de ${esc(x.Data.slice(0, 5))})</span>` : ''}</span></div>`).join('')}</div>` + hMais(300, l) : hVazio();
+  }
   function listaHist() {
-    const t = busca.trim().toLowerCase(), l = hist.linhas.filter((h) => (!t || Object.values(h).join(' ').toLowerCase().includes(t)) && (!soLac || (h.Lacrados && !/^nenhum$/i.test(h.Lacrados))));
-    return (l.slice(0, 200).map((h) => `<div class="ro fx" style="padding:11px 13px;margin-bottom:8px"><span class="mo">${esc(h.Data.slice(0, 5))}</span><span class="mo">${esc(h.Pedido)}</span>${op({ op: h.Operacao })}<div class="in"><b>${esc(h.Cliente)}</b><span class="s">${[h.Empresa, h.Vendedor].filter((v) => !zero(v)).map(esc).join(', ')}. Rota ${esc(h.Rota)}. ${h.Resultado === 'ok' ? 'Concluída' : h.Adiada ? 'Adiada para ' + esc(h.Adiada.slice(0, 5)) : 'Não feita'}${h.Quando ? ' às ' + esc(h.Quando.slice(11)) : ''}, por ${esc(h.Por)}.${h.Motivo ? ' ' + esc(h.Motivo) + '.' : ''}${corrigida(h.Registrado, h.HoraPor)}</span>${h.Lacrados ? lacTxt(h.Lacrados) : ''}</div>${h.Foto ? btn('', 'foto', nFotos(h.Foto) > 1 ? 'Ver 2 fotos' : 'Ver foto', `data-i="${esc(h.Foto)}"`) : '<span class="tg">Sem foto</span>'}</div>`).join('') || '<div class="empty">Nada encontrado.</div>') + (l.length > 200 ? '<div class="s">Mostrando os 200 mais recentes. Use a busca para achar os outros.</div>' : '');
+    const t = busca.trim().toLowerCase(); if (hAba === 'log') return listaLog(t);
+    const soLac = hAba === 'lac', l = hist.linhas.filter((h) => (!hDia || h.Data === hDia) && (!t || Object.values(h).join(' ').toLowerCase().includes(t)) && (!soLac || (h.Lacrados && !/^nenhum$/i.test(h.Lacrados))));
+    return (l.slice(0, 200).map((h) => `<div class="ro fx" style="padding:11px 13px;margin-bottom:8px"><span class="mo">${esc(h.Data.slice(0, 5))}</span><span class="mo">${esc(h.Pedido)}</span>${op({ op: h.Operacao })}<div class="in"><b>${esc(h.Cliente)}</b><span class="s">${[h.Empresa, h.Vendedor].filter((v) => !zero(v)).map(esc).join(', ')}. Rota ${esc(h.Rota)}. ${h.Resultado === 'ok' ? 'Concluída' : h.Adiada ? 'Adiada para ' + esc(h.Adiada.slice(0, 5)) : 'Não feita'}${h.Quando ? ' às ' + esc(h.Quando.slice(11)) : ''}, por ${esc(h.Por)}.${h.Motivo ? ' ' + esc(h.Motivo) + '.' : ''}${corrigida(h.Registrado, h.HoraPor)}</span>${h.Lacrados ? lacTxt(h.Lacrados) : ''}</div>${h.Foto ? btn('', 'foto', nFotos(h.Foto) > 1 ? 'Ver 2 fotos' : 'Ver foto', `data-i="${esc(h.Foto)}"`) : '<span class="tg">Sem foto</span>'}</div>`).join('') || hVazio()) + hMais(200, l);
   }
   async function carregarHist() {
     try { const r = await enviarServidor({ acao: 'ler_historico' }); if (!r.linhas) throw 0; hist = r; histErro = ''; } catch (_) { histErro = 'Não consegui carregar o histórico. Verifique a internet e abra a aba de novo.'; }
@@ -552,7 +562,7 @@ const AC = (() => {
     if (a.startsWith('enc')) return encClique(a, i, n);
     if (a === 'sQuebra') { const m = ed.rota; return gravar({ acao: 'ac_quebra', rota: m, listas: ed.listas, sede: passaSede(), adiar: Object.keys(ed.dest).filter((k) => !ed.dest[k]) }, (r) => { msgR = m; msgs = r.mudaram.map(recado); }); }
     if (a === 'sAdiar') { const t = destino(); return gravar({ acao: 'ac_adiar', id: ed.id, para: ed.para, rota: ed.rota, pos: t.pos }, () => { if (t.mesmo) { msgR = t.r.rota; msgs = [recado(t.r.rota)]; } }); }
-    if (a === 'hTodos' || a === 'hLac') { soLac = a === 'hLac'; return render(); }
+    if (a === 'hAba') { hAba = i; return render(); } if (a === 'hHoje') { hDia = D.hoje; return render(); } if (a === 'hSemDia') { hDia = ''; return render(); }
     if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim(), foto: ed.fotos[0] || '', foto2: ed.fotos[1] || '', foi: !!ed.foi, hora: ed.hora === ed.hora0 ? '' : ed.hora });
     if (a === 'sQuando') return gravar({ acao: 'ac_quando', id: ed.id, hora: ed.hora });
     if (a === 'sEquipe') return gravar({ acao: 'ac_equipe', rota: ed.rota, motorista: ed.mot, ajudante: ed.aju });
@@ -560,6 +570,7 @@ const AC = (() => {
     if (a === 'sHora') { if (ed.fim && ed.fim <= ed.ini) { erro = 'O término precisa ser depois do início.'; return render(); } return gravar({ acao: 'ac_hora', rota: ed.rota, inicio: ed.ini, termino: ed.fim }); }
     pintar();
   });
+  document.addEventListener('change', (e) => { if (e.target.id !== 'ac-hdia' || (e.target.value && !/^20\d\d-/.test(e.target.value))) return; hDia = e.target.value.split('-').reverse().join('/'); render(); });
   document.addEventListener('change', (e) => {
     const c = e.target.dataset && e.target.dataset.ch, v = e.target.value, i = e.target.dataset && e.target.dataset.i; if (!c || !ed) return;
     if (c === 'fr') ed.r = v; if (c === 'fm') ed.mot = v; if (c === 'foi') ed.foi = v;

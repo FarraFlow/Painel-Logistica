@@ -111,7 +111,8 @@ const MANUAL = (() => {
       ]],
       ['Consultar o que já foi feito', [
         ['p', 'O **Histórico** guarda as baixas dos últimos 60 dias, com hora, responsável, motivo e foto. Busque por pedido, cliente, vendedor ou equipe. Limpar o painel não apaga o histórico.'],
-        ['p', 'As mudanças de rota ficam em **Alterações do dia**, no fim do Acompanhamento, com o nome de quem fez.'],
+        ['l', ['**Histórico das rotas:** tudo o que foi feito ou não feito.', '**Barris lacrados:** recolhas em que algum barril voltou fechado.', '**Alterações do dia:** o que foi mudado no painel, com nome e horário de quem fez.']],
+        ['p', 'Nas três opções, escolha o **Dia da rota** ou toque em **Todos os dias**.'],
       ]],
     ]],
   ];
