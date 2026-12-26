@@ -22,6 +22,7 @@ const MANUAL = (() => {
       ['Para que serve cada aba', [
         ['l', ['**Rotas:** as rotas do dia para consulta, na visão Detalhada ou Geral. As mudanças feitas no Acompanhamento aparecem aqui.', '**Barris:** número dos barris de cada pedido.', '**Vendedor:** pedidos de um vendedor, com a mensagem pronta para o cliente.', '**Acompanhamento:** o dia em andamento. É onde o plantonista trabalha.', '**Encaixes:** pedidos que entraram depois das rotas prontas.', '**Histórico:** o que já foi feito, com foto e motivo.']],
         ['p', 'Os botões dos dias, no topo, valem para todas as abas, menos o Histórico.'],
+        ['p', 'No Acompanhamento, as rotas começam recolhidas. Toque no número da rota para abrir, ou em **Expandir todas**.'],
       ]],
       ['Entrar no painel', [
         ['p', 'Use o seu nome e a senha de 4 números. O acesso não vence. O seu nome fica registrado em tudo o que você alterar.'],

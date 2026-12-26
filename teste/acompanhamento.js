@@ -7,7 +7,7 @@
 const AC = (() => {
   const motivosDe = (p) => ['Cliente ausente', 'Evento ainda não terminou', ...(p.op === 'RECOLHA' ? ['Diária Extra'] : []), 'Local fechado', 'Acesso não liberado', 'Outro motivo'];
   const COR = { MONTAGEM: 'var(--bar-montagem)', RECOLHA: 'var(--bar-recolha)', ENTREGA: 'var(--bar-entrega)', RECARREGAR: 'var(--bar-recarregar)', OUTRO: 'var(--bar-outro)' };
-  let D = null, quem = '', ed = null, msgs = [], msgR = '', erro = '', ocupado = false, fech = {}, sim = null, simT = 0, simN = 0;
+  let D = null, quem = '', ed = null, msgs = [], msgR = '', erro = '', ocupado = false, abertas = {}, sim = null, simT = 0, simN = 0;
   let hist = null, busca = '', histErro = '';
 
   const CSS = `
@@ -254,7 +254,7 @@ const AC = (() => {
   function noPainel(p) { for (const r of DADOS.dias[estado.dia] || []) for (const q of r.paradas) if (q.pedido === p.pedido && String(q.op).toUpperCase().trim() === p.op) return Object.create(q); return null; }
 
   function cartao(r) {
-    const meu = (ed && ed.rota === r.rota), aberta = meu || !fech[estado.dia + r.rota], ordena = ed && ed.tipo === 'ordem' && ed.rota === r.rota, livre = !ed, d = `data-r="${esc(r.rota)}"`;
+    const meu = (ed && ed.rota === r.rota), aberta = meu || !!abertas[estado.dia + r.rota], ordena = ed && ed.tipo === 'ordem' && ed.rota === r.rota, livre = !ed, d = `data-r="${esc(r.rota)}"`;
     const uteis = r.paradas.filter((p) => !p.sede), n = uteis.filter((p) => p.res).length, res = D.reservas[dia().data + '|' + r.rota], doOutro = res && res.quem !== quem;
     let ps = r.paradas; if (ordena) { const l = ed.lista.slice(); ps = []; r.paradas.forEach((p) => { if (p.res && !ed.voltar.includes(p.id)) ps.push(p); else if (l.length) ps.push(copia(l.shift())); }); l.forEach((id) => ps.push(copia(id))); }
     const h = min(r.termino) - min(r.inicio), dur = r.termino ? `, total ${Math.floor(h / 60)}h${String(h % 60).padStart(2, '0')}` : '';
@@ -280,7 +280,7 @@ const AC = (() => {
     const ruins = []; d.rotas.forEach((r) => pend(r).forEach((p) => { if (risco(p, p.prev)) ruins.push(`${titulo(p)} (Rota ${r.rota}, chega ${p.prev}, evento ${p.evento})`); }));
     const dec = []; d.rotas.forEach((r) => r.paradas.forEach((p) => { if (p.res && p.res.r === 'nao' && !p.res.adiada) dec.push({ id: p.id, n: titulo(p), t: `${p.op}, Rota ${r.rota}. ${p.res.motivo ? 'Motivo: ' + p.res.motivo + '. ' : ''}Informado por ${p.res.por}.` }); }));
     d.fila.forEach((f) => dec.push({ id: f.id, n: f.cliente, t: `${f.op}, veio de ${f.deData.slice(0, 5)}. Falta escolher a rota.` }));
-    const todas = d.rotas.some((r) => !fech[estado.dia + r.rota]);
+    const todas = d.rotas.some((r) => abertas[estado.dia + r.rota]);
     const foram = D.adiadas.filter((a) => a.deData === d.data);
     if (ed && ed.tipo === 'quebra') return `<div class="ac">${quadro()}</div>`;
     return `<div class="ac"><div class="day-meta"><span class="title">${tituloDia(estado.dia)}</span><span class="count">${d.rotas.length} rotas</span></div>
@@ -552,7 +552,7 @@ const AC = (() => {
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-ac]'); if (!b) return; const a = b.dataset.ac, i = b.dataset.i, n = b.dataset.r;
     if (a === 'ped') return openPedidoModal(i); if (a === 'foto') return verFoto(i);
-    if (a === 'abre') { const k = estado.dia + n; fech[k] = !fech[k]; } if (a === 'todas') { const f = dia().rotas.some((r) => !fech[estado.dia + r.rota]); dia().rotas.forEach((r) => { fech[estado.dia + r.rota] = f; }); }
+    if (a === 'abre') { const k = estado.dia + n; abertas[k] = !abertas[k]; } if (a === 'todas') { const f = !dia().rotas.some((r) => abertas[estado.dia + r.rota]); dia().rotas.forEach((r) => { abertas[estado.dia + r.rota] = f; }); }
     if (a === 'fotoArq') return pedirFoto((f) => { if (i) return gravar({ acao: 'ac_foto', id: i, foto: f }); if (ed && ed.fotos && ed.fotos.length < 2) { ed.fotos.push(f); erro = ''; render(); } });
     if (a === 'fotoTira') { ed.fotos.splice(+i, 1); return render(); }
     if (['ordem', 'quebra', 'hora', 'acesso', 'equipe'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar', 'quando'].includes(a)) return pede(a, { id: i });
@@ -620,5 +620,5 @@ const AC = (() => {
   }
 
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  return { sessao(n) { quem = n; ed = sim = enc = encForm = hist = null; msgs = []; }, tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = null; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); encForm = null; encErro = encEv = ''; if (v === 'enc' && quem) { enc = null; } if (v === 'hist') { hist = null; histErro = ''; } }, telaEnc, contato, mudouDia() { ed = sim = null; encErro = ''; encEv = ''; if (encForm && encForm.modo === 'nao') encForm = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
+  return { sessao(n) { quem = n; ed = sim = enc = encForm = hist = null; msgs = []; }, tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = null; abertas = {}; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); encForm = null; encErro = encEv = ''; if (v === 'enc' && quem) { enc = null; } if (v === 'hist') { hist = null; histErro = ''; } }, telaEnc, contato, mudouDia() { ed = sim = null; abertas = {}; encErro = ''; encEv = ''; if (encForm && encForm.modo === 'nao') encForm = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
 })();
