@@ -34,14 +34,14 @@ function encHora(s) { var m = eqMin(s); return m == null ? '' : ('0' + Math.floo
 
 function encDoSite(l) {
   var barris = { B10: 0, B20: 0, B30: 0, B50: 0 }, cervejas = [], itens = [], lista = [];
-  // Lata, garrafa, growler e outros: t = 0. Nome que termina em 10L, 20L, 30L ou 50L e barril.
+  // O tamanho vem na descricao: 10L, 20L, 30L ou 50L e barril. Lata, garrafa, growler e outros: t = 0.
   var solto = function (q, nome) {
-    nome = String(nome || '').toUpperCase().trim(); q = Number(q) || 1; var m = /^(.*\S)\s+(10|20|30|50)\s*L(TS?)?$/.exec(nome);
-    if (m) barris['B' + m[2]] += q; cervejas.push({ q: q, p: m ? m[1] : nome, t: m ? Number(m[2]) : 0, n: '' });
+    nome = String(nome || '').toUpperCase().trim(); q = Number(q) || 1; var t = encTam(nome);
+    if (t) barris['B' + t] += q; cervejas.push({ q: q, p: nome, t: t, n: '' });
   };
   try { lista = JSON.parse(l['Itens JSON'] || '[]'); } catch (e) { itens.push(l['Itens JSON']); }
   lista.forEach(function (i) {
-    if (i.tipo === 'barril') { var b = 'B' + i.litros, q = Number(i.qtd) || 1; if (b in barris) { barris[b] += q; cervejas.push({ q: q, p: String(i.nome || '').toUpperCase(), t: Number(i.litros), n: '' }); } else solto(q, i.nome + ' ' + i.litros + 'L'); }
+    if (i.tipo === 'barril') { var b = 'B' + i.litros, q = Number(i.qtd) || 1; if (b in barris) { barris[b] += q; cervejas.push({ q: q, p: String(i.nome || '').toUpperCase() + ' ' + i.litros + 'L', t: Number(i.litros), n: '' }); } else solto(q, i.nome + ' ' + i.litros + 'L'); }
     else if (i.tipo === 'produto_bs') solto(i.qtdLoja || i.qtd, i.nome || String(i.chave || '').split('|').pop().trim());
     else if (i.tipo === 'copos_extras') solto(i.qtd, i.nome || 'Copos');
   });
@@ -67,8 +67,8 @@ function encLimpa(x) {
   var op = ['MONTAGEM', 'ENTREGA', 'RECOLHA'].indexOf(x.op) >= 0 ? x.op : 'MONTAGEM', ped = /^\d{3,8}$/.test(String(x.pedido || '').trim()) ? String(x.pedido).trim() : '';
   var chave = /^[a-z0-9]{6,12}$/.test(String(x.chave || '')) ? x.chave : '', n = function (v) { return Math.max(0, Math.min(99, parseInt(v, 10) || 0)); };
   var M = function (v, t) { return eqLivre(v, t).toUpperCase(); };
-  // Barris: uma linha por cerveja e tamanho { q, p: produto, t: litros, n: numeros separados por virgula }.
-  var barris = (Array.isArray(x.barris) ? x.barris : []).slice(0, 40).map(function (b) { return { q: n(b.q), p: M(b.p, 80), t: Number(b.t) || 0, n: Number(b.t) ? M(b.n, 160) : '' }; })
+  // Produtos: uma linha por item { q, p: descricao, t: litros do barril (0 = nao e barril), n: numeros separados por virgula }.
+  var barris = (Array.isArray(x.barris) ? x.barris : []).slice(0, 40).map(function (b) { return { q: n(b.q), p: M(b.p, 80), t: encTam(b.p) || Number(b.t) || 0, n: encTam(b.p) || Number(b.t) ? M(b.n, 160) : '' }; })
     .filter(function (b) { return b.q && ([10, 20, 30, 50].indexOf(b.t) >= 0 || (b.t === 0 && b.p)); });
   var tot = function (t) { return barris.length ? barris.reduce(function (s, b) { return s + (b.t === t ? b.q : 0); }, 0) : n(x['B' + t]); }, eq = x.eq || {};
   var chops = (Array.isArray(eq.chops) ? eq.chops : []).slice(0, 10).map(function (c) { return { t: M(c.t, 50), n: M(c.n, 40) }; }).filter(function (c) { return c.t || c.n; });
@@ -77,7 +77,25 @@ function encLimpa(x) {
     B10: tot(10), B20: tot(20), B30: tot(30), B50: tot(50), barris: barris, eq: { chop: chops.length ? chops.map(function (c) { return c.n; }).filter(String).join(', ') : M(eq.chop, 80), chops: chops, txt: eqLivre(eq.txt, 80), extr: M(eq.extr, 80), cil: M(eq.cil, 80) }, itens: eqLivre(x.itens, 300) };
 }
 function encNums(s) { return String(s || '').split(/[,;]/).map(function (v) { return v.trim(); }).filter(String); }
-function encTxtItens(x) { return (x.barris || []).map(function (b) { return b.q + 'x ' + (b.p ? b.p + ' ' : '') + (b.t ? b.t + 'L' : ''); }).map(function (s) { return s.trim(); }).concat(x.itens || []).join(', '); }
+function encTam(s) { var m = /\b(10|20|30|50)\s*(?:L|LTS?|LITROS)\b/i.exec(String(s || '')); return m ? Number(m[1]) : 0; }
+// Lista de produtos: aba "Produtos", mantida a mao. Acha sozinha a coluna do nome.
+function encProdutos() {
+  var limpa = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim(); };
+  var aba = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(function (a) { return limpa(a.getName()) === 'PRODUTOS'; })[0];
+  if (!aba || !aba.getLastRow()) return [];
+  var v = aba.getRange(1, 1, aba.getLastRow(), aba.getLastColumn()).getValues(), cab = v[0].map(limpa), col = -1;
+  [/^(PRODUTO|DESCRICAO)S?$/, /^(NOME|DESCRICAO|PRODUTO)\b(?!.*(COD|GRUPO|TIPO))/, /DESCRICAO|NOME/].forEach(function (r) { cab.forEach(function (h, i) { if (col < 0 && r.test(h)) col = i; }); });
+  var temCab = col >= 0;
+  if (!temCab) {                                        // sem cabecalho conhecido: a coluna com os textos mais longos
+    var soma = cab.map(function (h, i) { return v.reduce(function (s, l) { return s + (/[A-Z]/i.test(l[i]) ? String(l[i]).length : 0); }, 0); });
+    col = soma.indexOf(Math.max.apply(null, soma));
+  }
+  var visto = {};
+  v.slice(temCab ? 1 : 0).forEach(function (l) { var n = String(l[col] == null ? '' : l[col]).replace(/\s+/g, ' ').trim().toUpperCase(); if (n) visto[n] = 1; });
+  return Object.keys(visto).sort();
+}
+function encDesc(b) { return ((b.p || '') + (b.t && !encTam(b.p) ? ' ' + b.t + 'L' : '')).trim(); }
+function encTxtItens(x) { return (x.barris || []).map(function (b) { return b.q + 'x ' + encDesc(b); }).concat(x.itens || []).join(', '); }
 // Tudo o que nao e barril: vai em texto no detalhe do pedido.
 function encSoltos(x) { return encTxtItens({ barris: (x.barris || []).filter(function (b) { return !b.t; }), itens: x.itens }); }
 // Equipamentos do encaixe no mesmo formato dos que vem do Excel, para o celular da equipe.
@@ -128,7 +146,8 @@ function encNoExcel(pool, id, p) {
 
 // Rota em um dia diferente do evento (montagem na vespera): a hora vem com a data do evento.
 function encEvento(q, data) { return q.data && q.data !== data && q.evento ? q.data.slice(0, 5) + ' ' + q.evento : q.evento; }
-// Encaixado em um dia e publicado depois pelo Excel em outro: o painel avisa para alguem decidir.
+// Encaixado em um dia e publicado depois pelo Excel em outro: vale o Excel e o encaixe sai.
+// So fica (com aviso) se ja teve baixa, para nao perder o registro.
 function encOutroDia(ctx, p, dia) {
   var l = p.pedido && ctx.rotas.filter(function (r) { return r.Pedido === p.pedido && r.Dia !== dia && (String(r.Operacao).toUpperCase().trim() === 'RECOLHA') === (p.op === 'RECOLHA'); })[0];
   return l ? ctx.datas[l.Dia] || '' : '';
@@ -140,7 +159,9 @@ function encDoDia(ctx, data, pool) {
   ctx.encaixes.forEach(function (e) {
     if (e.Estado !== 'ok' || e.Data !== data) return;
     var p = JSON.parse(e.Parada), ex = encNoExcel(pool, e.Id, p);
-    if (!ex) { p.id = e.Id; p.encaixe = true; p.repete = encOutroDia(ctx, p, Object.keys(ctx.datas).filter(function (k) { return ctx.datas[k] === data; })[0]); out.push({ Id: e.Id, Pos: Number(e.Pos) || 0, ParaRota: e.Rota, parada: p }); return; }
+    if (!ex) { p.id = e.Id; p.encaixe = true; p.repete = encOutroDia(ctx, p, Object.keys(ctx.datas).filter(function (k) { return ctx.datas[k] === data; })[0]);
+      if (p.repete && !(ctx.hist[data + '|' + e.Id] || {}).Resultado) return;
+      out.push({ Id: e.Id, Pos: Number(e.Pos) || 0, ParaRota: e.Rota, parada: p }); return; }
     var de = data + '|' + e.Id, para = data + '|' + ex;          // baixa dada antes acompanha o pedido do Excel
     if (ex !== e.Id && ctx.hist[de] && !ctx.hist[para]) ctx.hist[para] = ctx.hist[de];
   });
@@ -157,8 +178,9 @@ function acEncLista(p) {
   var naRota = {}; ctx.rotas.forEach(function (r) { if (String(r.Operacao).toUpperCase().trim() !== 'RECOLHA') naRota[r.Pedido] = 1; });
   var meus = {}; ctx.encaixes.forEach(function (e) { var q = JSON.parse(e.Parada); if (q.pedido && q.op !== 'RECOLHA') meus[q.pedido] = 1; });
   var todos = site.map(encDoSite), nomes = {};
-  todos.forEach(function (x) { x.barris.forEach(function (b) { if (b.p) nomes[b.p] = 1; }); });
-  lerAba('ALOCACAO').forEach(function (e) { var n = String(e.Descricao || '').toUpperCase().replace(/\s*\d+\s*L(TS?)?\s*$/, '').trim(); if (e.Tipo === 'BARRIL' && n) nomes[n] = 1; });
+  var lista = encProdutos();
+  if (!lista.length) todos.forEach(function (x) { x.barris.forEach(function (b) { if (b.p) nomes[b.p] = 1; }); });
+  if (!lista.length) lerAba('ALOCACAO').forEach(function (e) { var n = String(e.Descricao || '').toUpperCase().trim(); if (e.Tipo === 'BARRIL' && n) nomes[encDesc({ p: n, t: parseInt(e.Tamanho, 10) || 0 })] = 1; });
   var itens = todos.filter(function (x) { return x.data === data && !(x.pedido && (naRota[x.pedido] || meus[x.pedido])); });
   var dias = {}, doDia = function (dt) {                 // rotas do dia de cada encaixe
     if (dias[dt]) return dias[dt];
@@ -172,11 +194,13 @@ function acEncLista(p) {
     var m = doDia(e.Data), pool = m.pool, onde = m.onde, ex = encNoExcel(pool, e.Id, q), o = q; o.id = e.Id; o.telefone = e.Telefone; o.obs = e.Obs; o.recolha = e.Recolha; o.origem = e.Origem;
     if (e.Id.indexOf('@enc') === 0) o.chave = e.Id.slice(4).split('|')[0];
     if (ex) { if (e.Estado === 'ok') feitos.push({ p: o, estado: 'ok', rota: onde[ex], dia: m.dia, data: e.Data, quem: e.Quem, excel: true }); return; }
+    var rep = e.Estado === 'ok' && !onde[e.Id] ? encOutroDia(ctx, q, m.dia) : '';
+    if (rep) { feitos.push({ p: o, estado: 'ok', rota: doDia(rep).onde[encNoExcel(doDia(rep).pool, e.Id, q)] || '', dia: '', data: rep, quem: e.Quem, excel: true }); return; }
     if (e.Estado === 'aguarda' || (e.Estado === 'ok' && m.dia && !onde[e.Id])) { o.semRota = e.Estado === 'ok'; itens.unshift(o); return; }
     feitos.push({ p: o, estado: e.Estado, rota: onde[e.Id] || (e.Estado === 'ok' ? e.Rota : ''), dia: m.dia, data: e.Data, motivo: e.Motivo, quem: e.Quem, quando: e.Quando });
   });
   itens.concat(feitos.map(function (f) { return f.p; })).forEach(function (x) { var a = encAvisos(x.obs, x.op, data); x.pgto = a.pgto; x.consig = a.consig; x.ded = a.ded; });
-  return { ok: true, dia: p.dia, data: data, itens: itens, feitos: feitos.reverse(), aviso: aviso, produtos: Object.keys(nomes).sort().slice(0, 500) };
+  return { ok: true, dia: p.dia, data: data, itens: itens, feitos: feitos.reverse(), aviso: aviso, produtos: lista.length ? lista : Object.keys(nomes).sort().slice(0, 500), semLista: !lista.length };
 }
 
 function acEncaixar(p) {

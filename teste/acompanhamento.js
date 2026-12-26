@@ -31,8 +31,8 @@ const AC = (() => {
   .ac .tg.dz{background:#E3DDF5;color:#46308A}.ac .tg.pe{background:#FBF0BF;color:#5C4A00}.ac .tg.nf{background:#FBE3DF;color:#8E2417}.ac .tg.pg{background:#F9D79F;color:#5E3A06}.ac .lac{font-size:12.5px;margin-top:5px}.ac .lac div{margin-top:2px;color:#5F564A}
   .ac .ig{display:flex;flex-wrap:wrap;gap:9px}.ac .ig .bt{flex:0 1 150px;min-height:38px;font-size:13.5px}.ac .ctl{font-size:13.5px;margin-bottom:9px}.ac .ctl b{font-size:15px;white-space:nowrap}.ac .tx.ob{font-size:12px;line-height:1.45;padding:9px 11px}
   .ac .enf{gap:9px}.ac .enf .fx{gap:8px;align-items:flex-end}.ac .enf label,.ac .enf .gr>span{font-size:11.5px;font-weight:600}.ac .enf input,.ac .enf select{font-size:13px;font-weight:500;min-height:32px;padding:0 8px;margin-top:3px;border-radius:7px}
-  .ac .gr{display:grid;gap:5px 7px;align-items:center}.ac .gr input,.ac .gr select{margin:0;min-width:0}.ac .gr>i{font-size:12px;color:#5F564A;font-style:normal}.ac .gr.pr{grid-template-columns:52px minmax(0,2fr) 104px minmax(0,1.2fr) 32px}.ac .gr.ch{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 32px;max-width:480px}
-  @media(pointer:coarse){.ac .enf input,.ac .enf select{font-size:16px;min-height:38px}}@media(max-width:600px){.ac .gr.pr{grid-template-columns:52px minmax(0,1fr) 40px}.ac .gr.pr>span:nth-child(-n+5){display:none}.ac .gr.pr>:nth-child(5n+3){grid-column:1/3;grid-row:auto}.ac .gr.pr>:nth-child(5n+4){grid-column:1/3}.ac .gr.pr>:nth-child(5n+5){grid-column:3}}.ac .cx h3{font-size:14px;margin:4px 0 0}
+  .ac .gr{display:grid;gap:5px 7px;align-items:center}.ac .gr input,.ac .gr select{margin:0;min-width:0}.ac .gr>i{font-size:12px;color:#5F564A;font-style:normal}.ac .gr.pr{grid-template-columns:52px minmax(0,2fr) minmax(0,1fr) 32px}.ac .gr.ch{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 32px;max-width:480px}
+  @media(pointer:coarse){.ac .enf input,.ac .enf select{font-size:16px;min-height:38px}}@media(max-width:600px){.ac .gr.pr{grid-template-columns:52px minmax(0,1fr) 40px}.ac .gr.pr>span:nth-child(-n+4){display:none}.ac .gr.pr>:nth-child(4n+3){grid-column:1/3}.ac .gr.pr>span:nth-child(4n+3){display:none}.ac .gr.pr>:nth-child(4n+4){grid-column:3}}.ac .cx h3{font-size:14px;margin:4px 0 0}
   .ac .tg{font-size:12px;font-weight:700;padding:4px 8px;border-radius:7px;white-space:nowrap;background:#EFE9DD;color:#4F463A}.ac .tg.ok{background:#DDEED6;color:#24551F}.ac .tg.no{background:#F9D79F;color:#5E3A06}.ac .tg.ru{background:#FBE3DF;color:#8E2417}
   .ac .pq{font-size:12.5px;color:#5F564A;margin-top:2px}.ac h2{font-family:'Bricolage Grotesque',sans-serif;font-size:19px;margin:0 0 8px}
   .ac .tx{white-space:pre-wrap;background:var(--card);border-radius:10px;padding:11px;overflow-wrap:anywhere}.ac .lg{border-top:1px solid var(--line-strong);padding:8px 0}
@@ -79,6 +79,9 @@ const AC = (() => {
   const dados3 = (p) => `<div class="dd">${[['Bairro', p.local], ['Empresa', p.empresa], ['Vendedor', p.vendedor]].filter((v) => !zero(v[1])).map((v) => `<div><span>${v[0]}</span>${esc(v[1])}</div>`).join('')}</div>`;
   const avisos = (p) => p.pgto || p.consig ? `<div class="av2">${p.pgto ? `<span class="tg pg">${esc(p.pgto)}</span>` : ''}${p.consig ? `<span class="tg pg">${p.res && p.res.r === 'ok' ? 'Barril consignado' : 'Conferir barril consignado'}</span>` : ''}</div>` : '';
   const dedic = (p) => p.ded ? `<span class="tg dz">${esc(p.ded)}</span>` : '';
+  // O tamanho do barril vem na descricao do produto (10L, 20L, 30L, 50L). Lata, garrafa e growler nao tem.
+  const tam = (b) => { const m = /\b(10|20|30|50)\s*(?:L|LTS?|LITROS)\b/i.exec(b.p || ''); return m ? +m[1] : +b.t || 0; };
+  const desc = (b) => `${b.p || ''}${+b.t && !tam({ p: b.p }) ? ' ' + b.t + 'L' : ''}`.trim();
   const CHOPEIRAS = ['CHOPEIRA A GELO 1 VIA', 'CHOPEIRA A GELO 2 VIAS', 'CHOPEIRA ELÉTRICA 1 VIA 110V', 'CHOPEIRA ELÉTRICA 2 VIAS 110V', 'CHOPEIRA ELÉTRICA 1 VIA 220V', 'CHOPEIRA ELÉTRICA 2 VIAS 220V', 'CHOPEIRA ELÉTRICA 3 VIAS 220V'];
   // "Chopeira Elétrica 2 vias 110V" -> opcao da lista. Se faltar informacao e couber mais de uma, fica em branco.
   function tipoChop(t) {
@@ -298,7 +301,7 @@ const AC = (() => {
       if (!l) return; const cab = semAcento(l.split(/[:(]/)[0]), par = /^([^:]{2,30}):\s*(.*)$/.exec(l), k = par ? semAcento(par[1]) : '';
       if (/^PEDIDO /.test(cab) && !par) { const n = /\d{4,6}/.exec(l); if (n) o.pedido = n[0]; o.empresa = cab.replace(/^PEDIDO /, '').replace(/ ?\d+$/, ''); return; }
       if (/^(CONTRATANTE|BARRIS|CHOPEIRA|EVENTO|ENDERECO DO EVENTO|PAGAMENTO|EXTRAS|ADICIONAIS|OBSERVACOES|OBSERVACAO)$/.test(cab) && !(par && par[2])) { sec = cab; return; }
-      const b = /(\d+)\s*x\s+(.+?)\s*(\d+)\s*L\b/i.exec(l); if (b && sec === 'BARRIS' && [10, 20, 30, 50].includes(+b[3])) { o.barris.push({ q: b[1], p: b[2].toUpperCase(), t: b[3], n: '' }); return; }
+      const b = /(\d+)\s*x\s+(.+?)\s*(\d+)\s*L\b/i.exec(l); if (b && sec === 'BARRIS') { o.barris.push(emLinha(`${b[1]}x ${b[2]} ${b[3]}L`)); return; }
       const it = !/^(CONTRATANTE|EVENTO|ENDERECO DO EVENTO|PAGAMENTO)$/.test(sec) && !/^OBSERVAC/.test(sec) && /^[-•\s]*(\d+\s*x\s+.+)$/i.exec(l); if (it) { o.barris.push(emLinha(it[1].replace(/\s*[-–(]?\s*\+?\s*R\$.*$/, ''))); return; }
       if (sec === 'CHOPEIRA' && !par) { o.eq.txt = [o.eq.txt, 'Chopeira ' + l.replace(/\s*\(.*\)$/, '')].filter(Boolean).join(', '); return; }
       if (/^OBSERVAC/.test(sec) && !par) { v.OBS = [v.OBS, l].filter(Boolean).join('. '); return; }
@@ -323,18 +326,18 @@ const AC = (() => {
     if (!encForm.x.pedido) encForm.avisos.push('A mensagem não traz o número do pedido. Se souber, preencha: evita duplicar quando ele entrar na planilha de rotas.');
     abreForm(); render();
   }
-  // "12x Lata IPA 473ml" -> linha de produto. t: '0' = nao e barril.
-  function emLinha(t) { const m = /^\s*(\d+)\s*x\s+(.+)$/i.exec(t), n = (m ? m[2] : t).trim().toUpperCase(), b = /^(.*\S)\s+(10|20|30|50)\s*L(TS?)?$/.exec(n); return { q: m ? m[1] : 1, p: b ? b[1] : n, t: b ? b[2] : '0', n: '' }; }
+  // "12x Lata IPA 473ml" -> linha de produto
+  function emLinha(t) { const m = /^\s*(\d+)\s*x\s+(.+)$/i.exec(t); return { q: m ? m[1] : 1, p: (m ? m[2] : t).trim().toUpperCase(), n: '' }; }
   // Copia para o formulario: sempre com pelo menos uma linha de barril (pedido antigo so tem as quantidades).
   function encEditavel(x) {
     const b = x.barris && x.barris.length ? x.barris : [10, 20, 30, 50].filter((t) => Number(x['B' + t]) > 0).map((t) => ({ q: x['B' + t], p: '', t, n: '' }));
     const eq = Object.assign({ extr: '', cil: '', txt: '' }, x.eq), its = String(x.itens || '').split(/,\s*/).filter(Boolean);
     its.filter((t) => /^chopeira/i.test(t)).forEach((t) => { if (!eq.txt) eq.txt = t; });       // encaixes salvos antes, com tudo em texto
-    const ls = b.map((y) => Object.assign({}, y, { t: String(+y.t || 0) })).concat(its.filter((t) => !/^chopeira/i.test(t)).map(emLinha));
+    const ls = b.map((y) => ({ q: y.q, p: desc(y), n: y.n || '' })).concat(its.filter((t) => !/^chopeira/i.test(t)).map(emLinha));
     const ch = (eq.chops && eq.chops.length ? eq.chops : eq.chop ? nums(eq.chop).map((n) => ({ t: tipoChop(eq.txt), n })) : [{ t: tipoChop(eq.txt), n: '' }]).map((c) => Object.assign({}, c));
-    return Object.assign({}, x, { itens: '', eq: Object.assign(eq, { chops: ch }), barris: ls.length ? ls : [{ q: '', p: '', t: '', n: '' }] });
+    return Object.assign({}, x, { itens: '', eq: Object.assign(eq, { chops: ch }), barris: ls.length ? ls : [{ q: '', p: '', n: '' }] });
   }
-  const encTxtItens = (x) => (x.barris || []).map((b) => `${b.q}x ${b.p ? b.p + ' ' : ''}${+b.t ? b.t + 'L' : ''}`.trim()).concat(x.itens || [], chopsDe(x.eq).map((c) => [c.t, c.n].filter(Boolean).join(' '))).join(', ') || encQtd(x);
+  const encTxtItens = (x) => (x.barris || []).map((b) => `${b.q}x ${desc(b)}`).concat(x.itens || [], chopsDe(x.eq).map((c) => [c.t, c.n].filter(Boolean).join(' '))).join(', ') || encQtd(x);
   const encSoltos = (x) => (x.barris || []).filter((b) => !+b.t).map((b) => `${b.q}x ${b.p}`).concat(x.itens || []).join(', ');
   function encAnalisar(x) {                                 // abre as rotas lado a lado com o pedido novo
     const p = Object.assign({}, x, { id: encId(x), res: null, prev: '', sede: false }), listas = {}; dia().rotas.forEach((o) => { if (!o.quebrou) listas[o.rota] = pend(o).map((q) => q.id); });
@@ -361,7 +364,8 @@ const AC = (() => {
       <label>Operação<select data-en="op">${['MONTAGEM', 'ENTREGA', 'RECOLHA'].map((o) => opt(o, o[0] + o.slice(1).toLowerCase(), x.op)).join('')}</select></label>${c('pedido', 'Nº do pedido (se souber)', { m: 8 })}${c('empresa', 'Empresa', { m: 30 })}${c('vendedor', 'Vendedor', { m: 40 })}
       ${x.op === 'RECOLHA' ? '' : c('data', 'Data do evento', { w: '130px', p: 'dd/mm/aaaa', m: 10 })}${c('partir', 'A partir', { w: '110px', p: '08:00', m: 5 })}${c('evento', 'Evento', { w: '110px', p: '17:00', m: 5 })}${x.op === 'RECOLHA' ? '' : c('recolha', 'Data da recolha', { w: '130px', p: 'dd/mm/aaaa', m: 10 })}</div>
       <h3>Produtos</h3><datalist id="enc-prod">${produtos().map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
-      <div class="gr pr"><span>Qtd.</span><span>Produto</span><span>Tamanho</span><span>Nº do barril</span><span></span>${x.barris.map((b, k) => `<input data-eb="${k}:q" type="number" min="1" max="99" inputmode="numeric" aria-label="Quantidade" value="${esc(b.q)}"><input data-eb="${k}:p" list="enc-prod" maxlength="80" placeholder="Digite e escolha na lista" aria-label="Produto" value="${esc(b.p)}"><select data-eb="${k}:t" aria-label="Tamanho">${opt('', 'Escolha', b.t)}${opt('0', 'Unidade', b.t)}${[10, 20, 30, 50].map((t) => opt(t, `Barril ${t}L`, b.t)).join('')}</select>${String(b.t) === '0' ? '<i>Não é barril</i>' : `<input data-eb="${k}:n" maxlength="160" placeholder="FB 50001, FB 50002" aria-label="Número do barril" value="${esc(b.n)}">`}${x.barris.length > 1 ? `<button class="bt i" data-ac="encTira" data-i="${k}" aria-label="Remover produto ${k + 1}">${ic('tira')}</button>` : '<span></span>'}`).join('')}</div>
+      ${enc && enc.semLista ? '<div class="av">Não encontrei produtos na aba Produtos da planilha do painel. As sugestões vêm dos pedidos do site e dos barris publicados.</div>' : ''}
+      <div class="gr pr"><span>Qtd.</span><span>Produto</span><span>Nº do barril</span><span></span>${x.barris.map((b, k) => `<input data-eb="${k}:q" type="number" min="1" max="99" inputmode="numeric" aria-label="Quantidade" value="${esc(b.q)}"><input data-eb="${k}:p" list="enc-prod" maxlength="80" placeholder="Digite parte do nome e escolha na lista" aria-label="Produto" value="${esc(b.p)}">${tam(b) ? `<input data-eb="${k}:n" maxlength="160" placeholder="FB 50001, FB 50002" aria-label="Número do barril" value="${esc(b.n)}">` : '<span></span>'}${x.barris.length > 1 ? `<button class="bt i" data-ac="encTira" data-i="${k}" aria-label="Remover produto ${k + 1}">${ic('tira')}</button>` : '<span></span>'}`).join('')}</div>
       <div>${btn('', 'encMais', 'Adicionar produto')}</div>
       <h3>Equipamentos</h3>${x.eq.txt ? `<div class="s">No pedido: <b>${esc(x.eq.txt)}</b></div>` : ''}
       <div class="gr ch"><span>Tipo da chopeira</span><span>Nº da chopeira</span><span></span>${x.eq.chops.map((q, k) => `<select data-eb="ch${k}:t" aria-label="Tipo da chopeira">${opt('', 'Escolha', q.t)}${CHOPEIRAS.map((t) => opt(t, t, q.t)).join('')}</select><input data-eb="ch${k}:n" maxlength="40" placeholder="E34" aria-label="Número da chopeira" value="${esc(q.n)}">${x.eq.chops.length > 1 ? `<button class="bt i" data-ac="encTiraCh" data-i="${k}" aria-label="Remover chopeira ${k + 1}">${ic('tira')}</button>` : '<span></span>'}`).join('')}</div>
@@ -371,7 +375,7 @@ const AC = (() => {
       <div class="fx">${c('obs', 'Observação para o freteiro', { m: 400, w: '100%' })}</div>
       ${encForm.erro ? `<div class="al">${esc(encForm.erro)}</div>` : ''}<div class="ig">${btn('p g', 'encSegue', 'Ver nas rotas', encSemRota() ? 'disabled' : '')}${btn('g', 'encFecha', 'Cancelar')}</div></div></section>`;
   }
-  const produtos = () => [...new Set((enc && enc.produtos || []).map((p) => cervejaCurta(p)).filter(Boolean))].sort();
+  const produtos = () => (enc && enc.produtos) || [];
   // Aviso, sem travar: o dia da rota nao e o do evento.
   function encDif(x) {
     const ev = x.op === 'RECOLHA' ? '' : x.data, r = dia().data; if (!ev || ev === r || !/^\d{2}\/\d{2}\/\d{4}$/.test(ev)) return '';
@@ -409,14 +413,13 @@ const AC = (() => {
     if (a === 'encFecha') { encForm = null; return render(); } if (a === 'encColar') { msgs = []; encForm = { modo: 'colar' }; return render(); } if (a === 'encNovo') { msgs = []; encForm = { modo: 'form', x: encEditavel(Object.assign(novoEnc('digitado'), { data: encAlvo() })), avisos: [] }; return render(); }
     if (a === 'encLer') return encLerColado(); if (a === 'encVer') return encAbre(enc.itens[i]); if (a === 'encQDia') { if (n === estado.dia) return; const x = ed.enc; estado.dia = n; return encAnalisar(x); } if (a === 'encNao') { msgs = []; encForm = { modo: 'nao', k: +i, mot: '', txt: '' }; return render(); }
     if (a === 'encEdita') { msgs = []; encForm = { modo: 'form', x: encEditavel(enc.itens[i]), avisos: [] }; render(); const f = document.querySelector('.ac .cx'); if (f) f.scrollIntoView({ block: 'center' }); return; }
-    if (a === 'encMais') { encForm.x.barris.push({ q: '', p: '', t: '', n: '' }); return render(); } if (a === 'encTira') { encForm.x.barris.splice(+i, 1); return render(); }
+    if (a === 'encMais') { encForm.x.barris.push({ q: '', p: '', n: '' }); return render(); } if (a === 'encTira') { encForm.x.barris.splice(+i, 1); return render(); }
     if (a === 'encMaisCh') { encForm.x.eq.chops.push({ t: '', n: '' }); return render(); } if (a === 'encTiraCh') { encForm.x.eq.chops.splice(+i, 1); return render(); }
     if (a === 'encSegue') {
       const x = encForm.x, h = (v) => !v || /^\d{1,2}\s*[:hH]\s*(\d{2})?$/.test(v.trim());
       encForm.erro = !x.cliente.trim() || !x.endereco.trim() ? 'Informe cliente e endereço.' : !h(x.partir) || !h(x.evento) ? 'Escreva a hora assim: 08:00.' : x.recolha && !/^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})$/.test(x.recolha) ? 'Escreva a data da recolha assim: 26/12/2026.' : x.op !== 'RECOLHA' && !/^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})$/.test(x.data || '') ? 'Escreva a data do evento assim: 26/12/2026.' : x.pedido && !/^\d{3,8}$/.test(x.pedido.trim()) ? 'O número do pedido só tem algarismos.' : '';
-      const us = x.barris.filter((b) => b.q || b.p.trim() || +b.t || b.n.trim()), bs = us.map((b) => { const n = +b.t ? b.n.trim().toUpperCase() : ''; return { q: Math.max(+b.q || 1, nums(n).length), p: b.p.trim().toUpperCase(), t: +b.t || 0, n }; });
-      if (!encForm.erro && us.some((b) => b.t === '')) encForm.erro = 'Escolha o tamanho de cada produto: o do barril, ou Unidade para lata, garrafa e growler.';
-      if (!encForm.erro && bs.some((b) => !b.t && !b.p)) encForm.erro = 'Escreva o nome do produto.';
+      const bs = x.barris.filter((b) => b.q || b.p.trim() || b.n.trim()).map((b) => { const t = tam(b), n = t ? b.n.trim().toUpperCase() : ''; return { q: Math.max(+b.q || 1, nums(n).length), p: b.p.trim().toUpperCase(), t, n }; });
+      if (!encForm.erro && bs.some((b) => !b.p)) encForm.erro = 'Escreva o nome do produto.';
       if (encForm.erro) return render(); x.pedido = x.pedido.trim(); const y = Object.assign({}, x, { barris: bs, eq: Object.assign({}, x.eq, { chops: x.eq.chops.map((c) => ({ t: c.t, n: c.n.trim().toUpperCase() })).filter((c) => c.t || c.n), chop: x.eq.chops.map((c) => c.n.trim().toUpperCase()).filter(Boolean).join(', ') }), data: x.op === 'RECOLHA' ? '' : x.data.split('/').map((v, k) => k < 2 ? v.padStart(2, '0') : v.length === 2 ? '20' + v : v).join('/') }); [10, 20, 30, 50].forEach((t) => { y['B' + t] = bs.reduce((s, b) => s + (b.t === t ? b.q : 0), 0); }); return encAbre(y);
     }
     const depois = (txt) => () => { encForm = null; msgR = 'enc'; msgs = txt(); encCarregar(); };
@@ -428,7 +431,9 @@ const AC = (() => {
     gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Resposta para o comercial', txt: encTexto(x, rota(n)) }, recado(n)]; voltaDia(); encCarregar(); });
   }
   document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.en; if (!k || !encForm) return; if (encForm.x) encForm.x[k] = e.target.value; else encForm[k] = e.target.value; });
-  const encBarril = (e) => { const k = e.target.dataset && e.target.dataset.eb; if (!k || !encForm || !encForm.x) return; const [a, b] = k.split(':'); (a === 'eq' ? encForm.x.eq : a.startsWith('ch') ? encForm.x.eq.chops[a.slice(2)] : encForm.x.barris[a])[b] = e.target.value; if (b === 't' && e.type === 'change' && a >= 0) render(); };
+  const encBarril = (e) => { const k = e.target.dataset && e.target.dataset.eb; if (!k || !encForm || !encForm.x) return; const [a, b] = k.split(':'); (a === 'eq' ? encForm.x.eq : a.startsWith('ch') ? encForm.x.eq.chops[a.slice(2)] : encForm.x.barris[a])[b] = e.target.value; if (b === 'p' && a >= 0) { encForm.x.barris[a].t = 0; if (e.type === 'change') setTimeout(encBarrilTela); } };
+  // Trocou o produto: mostra ou esconde o numero do barril, sem perder o campo em que a pessoa esta.
+  function encBarrilTela() { if (!encForm || !encForm.x) return; const f = document.activeElement, k = f && f.dataset && f.dataset.eb; render(); const n = k && document.querySelector(`[data-eb="${k}"]`); if (n) n.focus(); }
   document.addEventListener('input', encBarril); document.addEventListener('change', encBarril);
   // Filtro por data do evento. Se a data e de um dia do painel, a aba do dia acompanha.
   document.addEventListener('change', (e) => {
