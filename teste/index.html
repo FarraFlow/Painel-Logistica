@@ -306,7 +306,7 @@
   }
 </style>
 
-<script src="acompanhamento.js?v=11"></script>
+<script src="acompanhamento.js?v=12"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -1229,24 +1229,25 @@ Obrigado e um excelente evento! 🍻`;
   function temEquip(p){
     const op=(p.op||'').toUpperCase().trim();
     if(op==='RECARREGAR'||op==='CARREGAR') return false;  // recarga na base nao detalha
+    if(p.det) return !!(p.det.chop.length||p.det.extr.length||p.det.cil.length||p.nums.length);
     const d=realPedido(p.pedido)?DETALHES[p.pedido]:null;
     const temDet=d&&((d.chop&&d.chop.length)||(d.extr&&d.extr.length)||(d.cil&&d.cil.length));
     const temBarris=(p.barris||[]).some(b=>b.q>0);
     return !!(temDet||temBarris||barrisDoPedido(p.pedido).length);
   }
   function detPanelHtml(p){
-    const d=(realPedido(p.pedido)?DETALHES[p.pedido]:null)||{chop:[],extr:[],cil:[]};
+    const d=p.det||(realPedido(p.pedido)?DETALHES[p.pedido]:null)||{chop:[],extr:[],cil:[]};
     const grupo=(label,arr)=>arr.length?`<div class="det-grupo"><span class="det-lbl">${label}</span><div class="det-nums">${arr.join('')}</div></div>`:'';
-    const nums=barrisDoPedido(p.pedido);
+    const nums=p.nums||barrisDoPedido(p.pedido);
     // Um cartao por cerveja e tamanho, com os numeros embaixo do nome.
     const g={};
     nums.forEach(b=>{ const k=cervejaCurta(b.produto)+'|'+b.tam; (g[k]=g[k]||{b,q:0,n:[]}).q++; if(b.num) g[k].n.push(b.num); });
     const barris=nums.length?Object.values(g).map(x=>{ const f=x.q-x.n.length;
       return `<span class="det-num det-barril"><span class="det-meta">${x.q}× ${esc(cervejaCurta(x.b.produto))} · ${esc(x.b.tam)}</span>${x.n.map(n=>`<b>${esc(n)}</b>`).join('')}${f?`<span class="det-meta">${f} ${f>1?'pendentes':'pendente'}</span>`:''}</span>`;
     }):(p.barris||[]).filter(b=>b.q>0).map(b=>`<span class="det-num"><b>${b.q}×</b><span class="det-meta">${b.tam}</span></span>`);
-    const chop=(d.chop||[]).map(c=>`<span class="det-num"><b>${c.n}</b><span class="det-meta">${c.t}</span></span>`);
-    const extr=(d.extr||[]).map(e=>`<span class="det-num"><b>${e}</b></span>`);
-    const cil=(d.cil||[]).map(c=>`<span class="det-num"><b>${c.n}</b>${c.cap?`<span class="det-meta">${c.cap} L</span>`:''}</span>`);
+    const chop=(d.chop||[]).map(c=>`<span class="det-num"><b>${esc(c.n)}</b>${c.t?`<span class="det-meta">${esc(c.t)}</span>`:''}</span>`);
+    const extr=(d.extr||[]).map(e=>`<span class="det-num"><b>${esc(e)}</b></span>`);
+    const cil=(d.cil||[]).map(c=>`<span class="det-num"><b>${esc(c.n)}</b>${c.cap?`<span class="det-meta">${esc(c.cap)} L</span>`:''}</span>`);
     return `<div class="det-cols">
       <div class="det-col">${grupo('Chopeira',chop)}${grupo('Barris',barris)}</div>
       <div class="det-col">${grupo('Extratora',extr)}${grupo('Cilindro CO²',cil)}</div>
@@ -1260,25 +1261,25 @@ Obrigado e um excelente evento! 🍻`;
   function pedidoDetalheHtml(p){
     let h='';
     const chips=[];
-    if(!zero(p.regiao)) chips.push(`<span class="regiao">${dash(p.regiao)}</span>`);
-    if(!zero(p.empresa)) chips.push(`<span class="eqm-chip">${dash(p.empresa)}</span>`);
+    if(!zero(p.regiao)) chips.push(`<span class="regiao">${esc(dash(p.regiao))}</span>`);
+    if(!zero(p.empresa)) chips.push(`<span class="eqm-chip">${esc(dash(p.empresa))}</span>`);
     if(chips.length) h+=`<div class="eqm-chips">${chips.join('')}</div>`;
-    if(temVendedor(p.vendedor)) h+=`<div class="eqm-line"><span class="lbl">Vendedor</span>${dash(p.vendedor)}</div>`;
+    if(temVendedor(p.vendedor)) h+=`<div class="eqm-line"><span class="lbl">Vendedor</span>${esc(dash(p.vendedor))}</div>`;
     h+=`<div class="eqm-hor">
-          <div class="eqm-h"><span class="l">Hr. Pr\u00e9vio</span><span class="v">${dash(p.previo)}</span></div>
-          <div class="eqm-h"><span class="l">A partir</span><span class="v">${dash(p.partir)}</span></div>
-          <div class="eqm-h ev"><span class="l">Evento</span><span class="v">${dash(p.evento)}</span></div>
+          <div class="eqm-h"><span class="l">Hr. Pr\u00e9vio</span><span class="v">${esc(dash(p.previo))}</span></div>
+          <div class="eqm-h"><span class="l">A partir</span><span class="v">${esc(dash(p.partir))}</span></div>
+          <div class="eqm-h ev"><span class="l">Evento</span><span class="v">${esc(dash(p.evento))}</span></div>
         </div>`;
-    if(p.endereco) h+=`<div class="eqm-end">${pinSvg}<a href="${mapsLink(p.endereco)}" target="_blank" rel="noopener">${p.endereco}</a></div>`;
+    if(p.endereco) h+=`<div class="eqm-end">${pinSvg}<a href="${mapsLink(p.endereco)}" target="_blank" rel="noopener">${esc(p.endereco)}</a></div>`;
     if(temEquip(p)) h+=`<div class="eqm-eqt">Equipamentos</div>${detPanelHtml(p)}`;
     return h;
   }
   function openPedidoModal(id){
     const p=PED_REG[id]; if(!p) return;
-    document.getElementById('eqm-ped').textContent = p.pedido;
+    document.getElementById('eqm-ped').textContent = p.pedido||'sem número';
     document.getElementById('eqm-cli').textContent = dash(p.cliente);
     const b=document.getElementById('eqm-badge'); b.className='op '+opClass(p.op); b.textContent=p.op;
-    document.getElementById('eqm-body').innerHTML = pedidoDetalheHtml(p)+'<div id="ac-cont" class="ac"></div>'; AC.contato(p.pedido);
+    document.getElementById('eqm-body').innerHTML = pedidoDetalheHtml(p)+'<div id="ac-cont" class="ac"></div>'; AC.contato(p);
     const back=document.getElementById('eq-modal');
     back.classList.add('on'); back.setAttribute('aria-hidden','false');
     document.body.style.overflow='hidden';

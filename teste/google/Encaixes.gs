@@ -33,10 +33,10 @@ function encData(s) {                                   // 24/12/26 ou 24/12/202
 function encHora(s) { var m = eqMin(s); return m == null ? '' : ('0' + Math.floor(m / 60)).slice(-2) + 'H' + (m % 60 ? ('0' + m % 60).slice(-2) : ''); }
 
 function encDoSite(l) {
-  var barris = { B10: 0, B20: 0, B30: 0, B50: 0 }, itens = [], lista = [];
+  var barris = { B10: 0, B20: 0, B30: 0, B50: 0 }, cervejas = [], itens = [], lista = [];
   try { lista = JSON.parse(l['Itens JSON'] || '[]'); } catch (e) { itens.push(l['Itens JSON']); }
   lista.forEach(function (i) {
-    if (i.tipo === 'barril') { var b = 'B' + i.litros; if (b in barris) barris[b] += Number(i.qtd) || 0; itens.push((i.qtd || 1) + 'x ' + i.nome + ' ' + i.litros + 'L'); }
+    if (i.tipo === 'barril') { var b = 'B' + i.litros, q = Number(i.qtd) || 1; if (b in barris) { barris[b] += q; cervejas.push({ q: q, p: String(i.nome || '').toUpperCase(), t: Number(i.litros), n: '' }); } else itens.push(q + 'x ' + i.nome + ' ' + i.litros + 'L'); }
     else if (i.tipo === 'produto_bs') itens.push((i.qtdLoja || i.qtd || 1) + 'x ' + (i.nome || String(i.chave || '').split('|').pop().trim()));
     else if (i.tipo === 'copos_extras') itens.push(i.nome || 'Copos');
   });
@@ -45,7 +45,7 @@ function encDoSite(l) {
   return { pedido: l['Pedido BS'], op: op, cliente: l.Cliente, empresa: l.Empresa, vendedor: l.Vendedor, local: l.Bairro,
     endereco: [[l.Rua, l.Numero].filter(String).join(', '), [l.Bairro, l.Cidade].filter(String).join(', ')].filter(String).join(' - '),
     partir: encHora(l['Hora Entrega Dedicada'] || l['Entrega a Partir']), evento: encHora(l['Hora do Evento']),
-    B10: barris.B10, B20: barris.B20, B30: barris.B30, B50: barris.B50, itens: itens.join(', '),
+    B10: barris.B10, B20: barris.B20, B30: barris.B30, B50: barris.B50, barris: cervejas, eq: { chop: '', extr: '', cil: '' }, itens: itens.join(', '),
     telefone: l['Telefone do Responsavel'] || l['Telefone Numerico'], recolha: /DEVOLUÇÃO NA SEDE/i.test(obs) ? '' : encData(l['Data Recolha']),
     retira: /RETIRADA NA SEDE/i.test(obs), origem: 'site', data: encData(l['Data Evento']),
     obs: [l['Local de Montagem'] && 'Local de montagem: ' + l['Local de Montagem'], l.Complemento && 'Complemento: ' + l.Complemento,
@@ -60,9 +60,37 @@ function encLimpa(x) {
   var op = ['MONTAGEM', 'ENTREGA', 'RECOLHA'].indexOf(x.op) >= 0 ? x.op : 'MONTAGEM', ped = /^\d{3,8}$/.test(String(x.pedido || '').trim()) ? String(x.pedido).trim() : '';
   var chave = /^[a-z0-9]{6,12}$/.test(String(x.chave || '')) ? x.chave : '', n = function (v) { return Math.max(0, Math.min(99, parseInt(v, 10) || 0)); };
   var M = function (v, t) { return eqLivre(v, t).toUpperCase(); };
+  // Barris: uma linha por cerveja e tamanho { q, p: produto, t: litros, n: numeros separados por virgula }.
+  var barris = (Array.isArray(x.barris) ? x.barris : []).slice(0, 20).map(function (b) { return { q: n(b.q), p: M(b.p, 60), t: Number(b.t), n: M(b.n, 160) }; })
+    .filter(function (b) { return [10, 20, 30, 50].indexOf(b.t) >= 0 && b.q; });
+  var tot = function (t) { return barris.length ? barris.reduce(function (s, b) { return s + (b.t === t ? b.q : 0); }, 0) : n(x['B' + t]); }, eq = x.eq || {};
   return { id: ped ? ped + '|' + op : chave ? '@enc' + chave + '|' + op : '', pedido: ped, op: op, cliente: M(x.cliente, 90), empresa: M(x.empresa, 30), vendedor: M(x.vendedor, 40),
     local: M(x.local, 50), regiao: '', endereco: M(x.endereco, 160), previo: '', partir: encHora(x.partir), evento: encHora(x.evento),
-    B10: n(x.B10), B20: n(x.B20), B30: n(x.B30), B50: n(x.B50), itens: eqLivre(x.itens, 300) };
+    B10: tot(10), B20: tot(20), B30: tot(30), B50: tot(50), barris: barris, eq: { chop: M(eq.chop, 80), extr: M(eq.extr, 80), cil: M(eq.cil, 80) }, itens: eqLivre(x.itens, 300) };
+}
+function encNums(s) { return String(s || '').split(/[,;]/).map(function (v) { return v.trim(); }).filter(String); }
+function encTxtItens(x) { return (x.barris || []).map(function (b) { return b.q + 'x ' + (b.p ? b.p + ' ' : '') + b.t + 'L'; }).concat(x.itens || []).join(', '); }
+// Equipamentos do encaixe no mesmo formato dos que vem do Excel, para o celular da equipe.
+function encEquip(x) {
+  var out = [], e = x.eq || {}, por = function (cat, s) { encNums(s).forEach(function (n) { out.push({ cat: cat, n: n, d: '' }); }); };
+  por('CHOPEIRA', e.chop); por('EXTRATORA', e.extr); por('CILINDRO', e.cil);
+  (x.barris || []).forEach(function (b) { var n = encNums(b.n); for (var i = 0; i < Math.max(b.q, n.length); i++) out.push({ cat: 'BARRIL', n: n[i] || '', d: b.t + 'L', produto: b.p }); });
+  return out;
+}
+// Avisos lidos da observacao. As mesmas regras estao em equipe/index.html (pagamento e consignado).
+function encAvisos(obs, op) {
+  var t = String(obs || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), out = { pgto: '', consig: op === 'RECOLHA' && /consigna/i.test(t) };
+  if (op !== 'MONTAGEM' && op !== 'ENTREGA') return out;
+  var m = /\b(?:paga|pagar|pagara|pagamento|pgto)\b[^\n.]{0,30}?\b(?:no dia|na entrega|no local|na hora)\b|\bcobrar\b(?=[^\n]{0,30}R\$)/i.exec(t);
+  if (!m || /\b(nao|ja)\s+(?:foi\s+|vai\s+|precisa\s+)?$/i.test(t.slice(0, m.index))) return out;
+  var v = /^[^\n]{0,40}?R\$\s*(\d[\d.]*(?:,\d{2})?)/i.exec(t.slice(m.index + m[0].length));
+  out.pgto = 'Pagamento no dia' + (v ? ': R$ ' + v[1] : ''); return out;
+}
+function encObs(ctx) {                                  // numero -> observacao, sem abrir a planilha do site
+  if (ctx.obs) return ctx.obs;
+  ctx.obs = {}; ctx.encaixes.forEach(function (e) { ctx.obs[e.Id.split('|')[0]] = e.Obs; });
+  lerAba('CONTATOS').forEach(function (c) { if (c.Obs) ctx.obs[c.Pedido] = c.Obs; });
+  return ctx.obs;
 }
 function encNome(s) { return String(s || '').toUpperCase().normalize('NFD').replace(/[^A-Z0-9]+/g, ' ').trim(); }
 
@@ -93,11 +121,16 @@ function encDoDia(ctx, data, pool) {
 // Acoes do painel (todas com login)
 // ---------------------------------------------------------------------------
 function acEncLista(p) {
-  var ctx = eqContexto(), data = ctx.datas[p.dia], d = eqMontarDia(ctx, p.dia), site = [], aviso = '';
+  // p.data: evento em um dia que ainda nao foi publicado no painel (so consulta).
+  var ctx = eqContexto(), fora = encData(p.data); if (fora && Object.keys(ctx.datas).some(function (k) { return ctx.datas[k] === fora; })) fora = '';
+  var data = fora || ctx.datas[p.dia], d = fora ? { rotas: [] } : eqMontarDia(ctx, p.dia), site = [], aviso = '';
   try { site = encLerSite(); } catch (e) { Logger.log('Site: ' + e); aviso = 'Não consegui abrir a planilha de pedidos do site. Use Colar mensagem ou Digitar.'; }
   var naRota = {}; ctx.rotas.forEach(function (r) { if (String(r.Operacao).toUpperCase().trim() !== 'RECOLHA') naRota[r.Pedido] = 1; });
   var meus = {}; ctx.encaixes.forEach(function (e) { var q = JSON.parse(e.Parada); if (q.pedido && q.op !== 'RECOLHA') meus[q.pedido] = 1; });
-  var itens = site.map(encDoSite).filter(function (x) { return x.data === data && !(x.pedido && (naRota[x.pedido] || meus[x.pedido])); });
+  var todos = site.map(encDoSite), nomes = {};
+  todos.forEach(function (x) { x.barris.forEach(function (b) { if (b.p) nomes[b.p] = 1; }); });
+  lerAba('ALOCACAO').forEach(function (e) { var n = String(e.Descricao || '').toUpperCase().replace(/\s*\d+\s*L(TS?)?\s*$/, '').trim(); if (e.Tipo === 'BARRIL' && n) nomes[n] = 1; });
+  var itens = todos.filter(function (x) { return x.data === data && !(x.pedido && (naRota[x.pedido] || meus[x.pedido])); });
   var pool = {}, onde = {}; d.rotas.forEach(function (r) { r.paradas.forEach(function (q) { onde[q.id] = r.rota; if (!q.encaixe) pool[q.id] = q; }); });
   var feitos = [];
   ctx.encaixes.forEach(function (e) {
@@ -108,7 +141,8 @@ function acEncLista(p) {
     if (e.Estado === 'aguarda' || (e.Estado === 'ok' && !onde[e.Id])) { o.semRota = e.Estado === 'ok'; itens.unshift(o); return; }
     feitos.push({ p: o, estado: e.Estado, rota: onde[e.Id] || '', motivo: e.Motivo, quem: e.Quem, quando: e.Quando });
   });
-  return { ok: true, dia: p.dia, data: data, itens: itens, feitos: feitos.reverse(), aviso: aviso };
+  itens.concat(feitos.map(function (f) { return f.p; })).forEach(function (x) { var a = encAvisos(x.obs, x.op); x.pgto = a.pgto; x.consig = a.consig; });
+  return { ok: true, dia: p.dia, data: data, fora: !!fora, itens: itens, feitos: feitos.reverse(), aviso: aviso, produtos: Object.keys(nomes).sort().slice(0, 500) };
 }
 
 function acEncaixar(p) {
@@ -193,5 +227,6 @@ function acContato(p) {
   var k = String(p.pedido || ''); if (!/^(\d{1,8}|@enc[a-z0-9]+)$/.test(k)) return erroObj('DADOS', 'Pedido inválido.');
   var q = {}; q[k] = 1; var ctx = eqContexto(), c = encContatos(ctx, q)[k] || {};
   var e = ctx.encaixes.filter(function (x) { return x.Id.split('|')[0] === k; })[0];
-  return { ok: true, tel: c.tel || '', obs: c.obs || '', itens: e ? JSON.parse(e.Parada).itens || '' : '' };
+  var a = encAvisos(c.obs, String(p.op || ''));
+  return { ok: true, tel: c.tel || '', obs: c.obs || '', itens: e ? JSON.parse(e.Parada).itens || '' : '', pgto: a.pgto, consig: a.consig };
 }
