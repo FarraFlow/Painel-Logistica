@@ -307,6 +307,7 @@
 </style>
 
 <script src="acompanhamento.js?v=18"></script>
+<script src="manual.js?v=1"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -616,6 +617,8 @@
       body=AC.telaEnc();
     }else if(estado.view==="hist"){
       body=AC.telaHist();
+    }else if(estado.view==="man"){
+      body=MANUAL.tela();
     }else{
       body=renderVendedor(rotas);
     }
@@ -633,6 +636,7 @@
           <div class="view-tab ${estado.view==='acomp'?'active':''}" onclick="setView('acomp')">Acompanhamento</div>
           <div class="view-tab ${estado.view==='enc'?'active':''}" onclick="setView('enc')">Encaixes</div>
           <div class="view-tab ${estado.view==='hist'?'active':''}" onclick="setView('hist')">Histórico</div>
+          <div class="view-tab ${estado.view==='man'?'active':''}" onclick="setView('man')">Manual</div>
         </div>
       </div>
       <div class="content">${body}</div>`;

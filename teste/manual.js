@@ -1,0 +1,116 @@
+/* =====================================================================
+   MANUAL do painel de teste. So texto: nada aqui grava nem consulta dados.
+   Este arquivo e publico no site: nao escreva senhas, telefones, enderecos
+   de planilha nem dados de cliente.
+   Para mudar um topico, edite o texto em TOPICOS.
+     p: paragrafo   n: passos numerados   l: lista   a: atencao
+   ===================================================================== */
+const MANUAL = (() => {
+  const TOPICOS = [
+    ['Comece por aqui', [
+      ['Como tudo se encaixa', [
+        ['l', ['**Planilha de rotas:** é onde as rotas são montadas e publicadas.', '**Painel:** é o espelho da planilha. O plantonista acompanha o dia e resolve imprevistos quando está sem acesso a ela.', '**App do freteiro:** cada equipe vê só a própria rota, por um link, e dá baixa nas paradas.']],
+        ['a', 'A planilha sempre prevalece. O que foi mudado no painel pode ser desfeito por uma nova publicação. Veja "A planilha foi publicada de novo".'],
+      ]],
+      ['Rotina do dia, passo a passo', [
+        ['n', ['Publique as rotas pela planilha.', 'Em **Barris**, preencha o número dos barris que faltam.', 'Em **Acompanhamento**, toque em **Enviar Rota** e mande o link para cada equipe.', 'Informe o **Início** de cada rota em **Início e Término**.', 'Acompanhe as baixas e os avisos em vermelho. Resolva o que aparecer em **Para decidir**.', 'Quando a equipe voltar, informe o **Término**. O link do freteiro fecha.']],
+      ]],
+      ['Para que serve cada aba', [
+        ['l', ['**Rotas:** as rotas do dia para consulta, na visão Detalhada ou Geral. As mudanças feitas no Acompanhamento aparecem aqui.', '**Barris:** número dos barris de cada pedido.', '**Vendedor:** pedidos de um vendedor, com a mensagem pronta para o cliente.', '**Acompanhamento:** o dia em andamento. É onde o plantonista trabalha.', '**Encaixes:** pedidos que entraram depois das rotas prontas.', '**Histórico:** o que já foi feito, com foto e motivo.']],
+        ['p', 'Os botões dos dias, no topo, valem para todas as abas, menos o Histórico.'],
+      ]],
+      ['Entrar no painel', [
+        ['p', 'Use o seu nome e a senha de 4 números. O acesso não vence. O seu nome fica registrado em tudo o que você alterar.'],
+        ['l', ['Depois de 5 senhas erradas seguidas, o nome fica bloqueado por 30 minutos.', 'Para acesso novo ou senha esquecida, fale com o administrador.']],
+      ]],
+    ]],
+    ['Acompanhar as rotas', [
+      ['Enviar a rota para o freteiro', [
+        ['n', ['Em **Acompanhamento**, toque em **Enviar Rota**.', 'Toque em **Abrir WhatsApp** ou **Copiar mensagem** e mande para a equipe.']],
+        ['l', ['O link vale só para aquela rota e aquele dia. Não precisa de senha.', 'Se a rota mudar, não precisa mandar outro link: o app atualiza sozinho em até 1 minuto.']],
+      ]],
+      ['Início, término e validade do link', [
+        ['l', ['**Início:** quando a equipe saiu.', '**Término:** quando voltou. Ao salvar, o link do freteiro fecha.', 'Sem término, o link fecha à **meia-noite** do dia da rota.', '**Reabrir rota** libera o mesmo link de novo, até a meia-noite do dia em que foi reaberta.', 'Se a rota encerrada receber um socorro ou um encaixe, ela reabre sozinha.']],
+        ['a', 'Se a equipe ainda estiver na rua depois da meia-noite, toque em Reabrir rota para ela continuar.'],
+      ]],
+      ['Entender os horários', [
+        ['l', ['**A partir:** o horário a partir do qual o cliente recebe.', '**Previsto:** o horário calculado na planilha.', '**Agora:** a previsão atual de chegada. É recalculada a cada baixa, com o trânsito quando disponível.', '**Conclusão** ou **Tentativa:** a hora em que a baixa foi dada.', '**Evento:** a hora do evento. Com data junto, o evento é em outro dia.']],
+      ]],
+      ['Cores e avisos', [
+        ['l', ['**Amarelo, Pendente:** ainda sem baixa.', '**Verde, Concluída:** feita.', '**Vermelho, Não feita:** a equipe não conseguiu. O motivo aparece na parada.', '**Vermelho, Menos de 1h antes** ou **Atrasa o evento:** a previsão está apertada ou depois do evento.', '**Roxo, Dedicada:** entrega ou recolha com hora marcada, lida da observação do pedido.', '**Laranja, Pagamento no dia:** o cliente paga na entrega.', '**Laranja, barril consignado:** conferir na recolha se algum barril voltou lacrado.']],
+        ['a', 'Dedicada, pagamento e consignado são lidos do texto da observação. Se não estiver escrito lá, o aviso não aparece.'],
+      ]],
+      ['Ver o pedido e falar com o cliente', [
+        ['p', 'Toque no **número do pedido**. Abre o detalhe com endereço, equipamentos, barris, telefone e a **OBS Pedido**. Use **Ligar** ou **WhatsApp** direto dali.'],
+      ]],
+      ['Dar baixa pelo painel', [
+        ['p', 'O normal é o freteiro dar a baixa. Use o painel quando ele não conseguir.'],
+        ['n', ['Na parada, toque em **Fechar pedido**.', 'Escolha **Concluída** ou **Não feita** e informe o motivo, se for o caso.', 'Toque em **Salvar**.']],
+        ['p', 'Errou? Toque em **Reabrir pedido** e dê a baixa de novo.'],
+      ]],
+    ]],
+    ['Quando algo muda na rua', [
+      ['Mudar a ordem das paradas', [
+        ['n', ['Toque em **Reordenar**.', 'Use as setas para subir ou descer as paradas pendentes.', 'Confira o efeito nos horários e toque em **Salvar**.', 'Avise a equipe com a mensagem que aparece.']],
+        ['p', 'Só uma pessoa por vez altera cada rota. Se outra estiver mexendo, o painel mostra o nome dela.'],
+      ]],
+      ['Carro quebrou', [
+        ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande a mensagem para as equipes que mudaram.']],
+        ['p', 'Nada vem escolhido: a distribuição é sua. Quem assume entrega ou montagem passa antes no carro parado para pegar a carga, e o horário já conta isso.'],
+      ]],
+      ['Parada não feita: refazer ou adiar', [
+        ['p', 'Quando a equipe marca **Não consegui**, a parada aparece em **Para decidir**, no topo do Acompanhamento.'],
+        ['n', ['Toque em **Resolver**.', 'Escolha **Hoje, mais tarde** ou outro dia.', 'Escolha a rota e a posição. Se as rotas do dia ainda não saíram, a parada fica na fila daquele dia.', 'Toque em **Salvar**.']],
+      ]],
+      ['Encaixar um pedido novo', [
+        ['n', ['Em **Encaixes**, escolha a data em **Pedidos com evento em**. Aparecem os pedidos do site que não estão em nenhuma rota.', 'Se o pedido veio pelo grupo, use **Colar mensagem** com o texto completo do pedido.', 'Em **Completar dados**, confira os produtos e preencha os números da chopeira, extratora, cilindro e barris.', 'Toque em **Ver nas rotas**, escolha a rota e a posição e toque em **Salvar**.', 'Mande a resposta para o comercial e a nova ordem para a equipe.']],
+        ['l', ['Aparecem as rotas de hoje até a data do evento. O normal é montar no dia; para antecipar, troque o dia no topo do quadro.', 'Se não der para atender, toque em **Não dá** e informe o motivo.', 'Para corrigir, use **Desfazer** e encaixe de novo.', 'A recolha do pedido encaixado aparece em Encaixes na data dela.']],
+        ['a', 'O número de barril digitado no encaixe não vai para a aba Barris. Passe o encaixe para a planilha assim que puder.'],
+      ]],
+      ['A planilha foi publicada de novo', [
+        ['l', ['**Paradas ou ordem mudaram na planilha:** todas as rotas daquele dia voltam a ser as da planilha. Reordenação e carro quebrado feitos no painel se perdem.', '**Só mudou endereço, horário ou motorista:** entra o dado novo, e a ordem do painel fica.', '**Baixas, fotos e motivos:** nunca se perdem.', '**Encaixe:** continua na rota até o pedido vir pela planilha. Aí vale a planilha. Se já teve baixa e vier em outro dia, fica nos dois dias com um aviso em vermelho.']],
+        ['a', 'Se a mudança feita no painel precisa valer, passe para a planilha antes de publicar.'],
+      ]],
+    ]],
+    ['App do freteiro', [
+      ['Como o freteiro usa', [
+        ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'Na parada, veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
+        ['l', ['A foto é obrigatória em montagem e entrega. Na recolha é opcional.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
+      ]],
+      ['Sem sinal', [
+        ['p', 'Com a página já aberta, o freteiro pode dar baixa sem internet. Fica **Aguardando sinal** e é enviada quando o sinal voltar, com a hora em que ele salvou.'],
+        ['a', 'Não feche a página enquanto houver baixa aguardando sinal.'],
+      ]],
+      ['Recolha: barril que voltou lacrado', [
+        ['p', 'Na recolha, o app pergunta se algum barril voltou lacrado. O freteiro marca quais e informa o número, se faltar. Em pedido consignado, a resposta é obrigatória.'],
+        ['p', 'O comercial e o estoque veem em **Histórico**, no filtro **Barris lacrados**.'],
+      ]],
+    ]],
+    ['Outras abas', [
+      ['Preencher o número dos barris', [
+        ['n', ['Em **Barris**, veja os **Pendentes** ou busque pelo pedido ou cliente.', 'Digite o número de cada barril.', 'Toque em **Salvar este pedido** ou em **Salvar tudo**.']],
+        ['p', 'Os números continuam salvos quando a planilha é publicada de novo. Se o item do pedido mudar, aparece para conferir.'],
+      ]],
+      ['Avisar o cliente pelo vendedor', [
+        ['n', ['Em **Vendedor**, escolha o nome.', 'No pedido, toque em **WhatsApp** ou **Copiar mensagem**.']],
+        ['p', 'A mensagem já traz a janela de horário e, quando há chopeira, as recomendações de uso.'],
+      ]],
+      ['Consultar o que já foi feito', [
+        ['p', 'O **Histórico** guarda as baixas dos últimos 60 dias, com hora, responsável, motivo e foto. Busque por pedido, cliente, vendedor ou equipe. Limpar o painel não apaga o histórico.'],
+        ['p', 'As mudanças de rota ficam em **Alterações do dia**, no fim do Acompanhamento, com o nome de quem fez.'],
+      ]],
+    ]],
+  ];
+  const abertos = new Set();
+  const txt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const bloco = ([k, v]) => k === 'n' ? `<ol>${v.map((x) => `<li>${txt(x)}</li>`).join('')}</ol>` : k === 'l' ? `<ul>${v.map((x) => `<li>${txt(x)}</li>`).join('')}</ul>` : k === 'a' ? `<p class="mn-a"><b>Atenção:</b> ${txt(v)}</p>` : `<p>${txt(v)}</p>`;
+  const st = document.createElement('style');
+  st.textContent = `
+  .mn{font-size:14px;line-height:1.5;color:var(--ink)}.mn h2{font-family:'Bricolage Grotesque',sans-serif;font-size:18px;margin:22px 0 8px}.mn h2:first-of-type{margin-top:4px}
+  .mn details{background:var(--card);border:1px solid var(--line-strong);border-radius:12px;margin-bottom:8px;overflow:hidden}.mn summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:8px 14px;font-weight:600;font-size:14.5px}.mn summary::-webkit-details-marker{display:none}
+  .mn summary::after{content:'';flex:none;width:8px;height:8px;margin-top:-4px;border-right:2px solid var(--amber-deep);border-bottom:2px solid var(--amber-deep);transform:rotate(45deg)}.mn details[open]>summary::after{transform:rotate(225deg);margin-top:4px}.mn summary:hover{background:var(--paper-2)}.mn summary:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+  .mn details>div{padding:2px 16px 14px;max-width:68ch}.mn p{margin:8px 0 0}.mn ol,.mn ul{margin:8px 0 0;padding-left:22px}.mn li{margin:5px 0}.mn li::marker{color:var(--amber-deep);font-weight:700}.mn .mn-a{background:#F9E9C8;color:#5E3A06;border-radius:9px;padding:9px 12px;margin-top:11px}`;
+  document.head.appendChild(st);
+  document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.mn; if (k) e.target.open ? abertos.add(k) : abertos.delete(k); }, true);
+  return { tela: () => `<div class="mn"><div class="day-meta"><span class="title">Manual</span></div>${TOPICOS.map(([g, ts], a) => `<h2>${esc(g)}</h2>${ts.map(([t, bs], b) => `<details data-mn="${a}.${b}" ${abertos.has(a + '.' + b) ? 'open' : ''}><summary>${esc(t)}</summary><div>${bs.map(bloco).join('')}</div></details>`).join('')}`).join('')}</div>` };
+})();
