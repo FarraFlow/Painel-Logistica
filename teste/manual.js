@@ -54,14 +54,18 @@ const MANUAL = (() => {
       ]],
       ['Dar baixa pelo painel', [
         ['p', 'O normal é o freteiro dar a baixa. Use o painel quando ele não conseguir.'],
-        ['n', ['Na parada, toque em **Fechar pedido**.', 'Escolha **Concluída** ou **Não feita** e informe o motivo, se for o caso.', 'Toque em **Salvar**.']],
-        ['p', 'Errou? Toque em **Reabrir pedido** e dê a baixa de novo.'],
+        ['n', ['Na parada, toque em **Fechar pedido**.', 'Escolha **Concluída** ou **Não feita** e informe o motivo, se for o caso.', 'Se a equipe terminou antes, corrija a **Hora**.', 'Se recebeu a foto, use **Incluir foto**.', 'Toque em **Salvar**.']],
+        ['l', ['**A equipe foi até o local?** Em uma parada não feita, responda **Não** se ela caiu antes de a equipe chegar. A previsão das seguintes sai do último lugar visitado.', '**Mudar hora:** corrige a hora de uma parada já fechada e refaz a previsão. A mudança fica registrada.', '**Incluir foto:** serve também para parada já fechada sem foto.', '**Errou?** Toque em **Reabrir pedido** e dê a baixa de novo.']],
       ]],
     ]],
     ['Quando algo muda na rua', [
       ['Mudar a ordem das paradas', [
         ['n', ['Toque em **Reordenar**.', 'Use as setas para subir ou descer as paradas pendentes.', 'Confira o efeito nos horários e toque em **Salvar**.', 'Avise a equipe com a mensagem que aparece.']],
         ['p', 'Só uma pessoa por vez altera cada rota. Se outra estiver mexendo, o painel mostra o nome dela.'],
+      ]],
+      ['Freteiro ou ajudante não apareceu', [
+        ['n', ['Na rota, toque em **Trocar equipe**.', 'Escolha ou digite o freteiro e o ajudante. O painel avisa se a pessoa já está em outra rota.', 'Toque em **Salvar** e depois em **Enviar Rota**, para mandar o link a quem entrou.']],
+        ['p', 'A troca vale só para aquela rota, naquele dia. Se a planilha for publicada com outros nomes, vale a planilha.'],
       ]],
       ['Carro quebrou', [
         ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande a mensagem para as equipes que mudaram.']],
@@ -84,7 +88,7 @@ const MANUAL = (() => {
     ['App do freteiro', [
       ['Como o freteiro usa', [
         ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'Na parada, veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
-        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
+        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
       ]],
       ['Sem sinal', [
         ['p', 'Com a página já aberta, o freteiro pode dar baixa sem internet. Fica **Aguardando sinal** e é enviada quando o sinal voltar, com a hora em que ele salvou.'],

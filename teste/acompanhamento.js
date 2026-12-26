@@ -5,7 +5,7 @@
    lerServidor, enviarServidor, APPS_URL, DIAS_FULL, vazios em zero().
    ===================================================================== */
 const AC = (() => {
-  const MOTIVOS = ['Cliente ausente', 'Evento ainda não terminou', 'Local fechado', 'Acesso não liberado', 'Outro motivo'];
+  const motivosDe = (p) => ['Cliente ausente', 'Evento ainda não terminou', ...(p.op === 'RECOLHA' ? ['Diária Extra'] : []), 'Local fechado', 'Acesso não liberado', 'Outro motivo'];
   const COR = { MONTAGEM: 'var(--bar-montagem)', RECOLHA: 'var(--bar-recolha)', ENTREGA: 'var(--bar-entrega)', RECARREGAR: 'var(--bar-recarregar)', OUTRO: 'var(--bar-outro)' };
   let D = null, quem = '', ed = null, msgs = [], msgR = '', erro = '', ocupado = false, fech = {}, sim = null, simT = 0, simN = 0;
   let hist = null, busca = '', histErro = '';
@@ -68,7 +68,7 @@ const AC = (() => {
   const equipe = (r) => esc(r.motorista || 'Sem motorista') + (r.ajudante ? ' <span style="font-weight:500">/ ' + esc(r.ajudante) + '</span>' : '');
   const IC = { ordem: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>', quebra: '<path d="M3 16V8h10v8M13 11h4l4 3v2h-2M3 16h2M9 16h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>', hora: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', acesso: '<path d="M22 3L11 14M22 3l-7 19-4-8-8-4z"/>',
     fechar: '<path d="M4 12l5 5L20 6"/>', reabrir: '<path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/>', adiar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 15h5M13 13l2 2-2 2"/>', volta: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>', foto: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', sobe: '<path d="M6 15l6-6 6 6"/>', desce: '<path d="M6 9l6 6 6-6"/>', copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>', zap: '<path d="M4 20l1.5-4.5A8 8 0 1 1 9 19z"/>' };
-  IC.reabrirRota = IC.reabrir; IC.fone = '<path d="M5 3h4l2 5-2.5 1.7a12 12 0 0 0 5.8 5.8L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'; IC.tira = '<path d="M6 6l12 12M18 6L6 18"/>'; IC.encMaisCh = IC.encMais = IC.mais = '<path d="M12 5v14M5 12h14"/>';
+  IC.reabrirRota = IC.reabrir; IC.quando = IC.hora; IC.fotoArq = IC.foto; IC.equipe = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5.2a3.2 3.2 0 0 1 0 5.8M17.5 14.4A6 6 0 0 1 21 20"/>'; IC.fone = '<path d="M5 3h4l2 5-2.5 1.7a12 12 0 0 0 5.8 5.8L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'; IC.tira = '<path d="M6 6l12 12M18 6L6 18"/>'; IC.encMaisCh = IC.encMais = IC.mais = '<path d="M12 5v14M5 12h14"/>';
   const ic = (n) => IC[n] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>` : '';
   // c: '' comum, 'p' principal, 'q' discreto, 'g' grande, 'i' so icone
   const btn = (c, a, t, x) => `<button class="bt ${c}" data-ac="${a}" ${x || ''}>${ic(a)}${t}</button>`;
@@ -140,11 +140,32 @@ const AC = (() => {
   // Um barril por linha. O tamanho repetido no nome do produto (baixas antigas) sai.
   const lacTxt = (t) => /^nenhum$/i.test(t) ? '<div class="pq">Nenhum barril voltou lacrado.</div>' : `<div class="lac"><b>Voltou lacrado:</b>${String(t).split(';').map((x) => x.trim().replace(/(\b\d+L\b)(.*?)\s+\1$/i, '$1$2')).filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
   function formFechar() {
-    const a = achar(ed.id), foto = ed.r === 'ok' && a.p.op === 'MONTAGEM', outro = ed.mot === 'Outro motivo', txt = ed.r === 'ok' || outro;
-    return `<div class="cx" style="flex:1 1 100%;margin:0"><div class="fx"><label>Resultado<select data-ch="fr">${opt('ok', 'Concluída', ed.r)}${opt('nao', 'Não feita', ed.r)}</select></label>
-      ${ed.r === 'nao' ? `<label>O que aconteceu?<select data-ch="fm">${opt('', 'Escolha o motivo', ed.mot)}${MOTIVOS.map((m) => opt(m, m, ed.mot)).join('')}</select></label>` : ''}
-      ${txt ? `<label>${outro ? 'Escreva em poucas palavras' : foto ? 'Por que está sem foto?' : 'Observação (opcional)'}<input type="text" maxlength="80" data-in="ft" value="${esc(ed.txt)}"></label>` : ''}${ed.r === 'ok' && a.p.op === 'RECOLHA' ? `<label>Barris que voltaram lacrados<input type="text" maxlength="200" data-in="fl" placeholder="Ex.: OTTO 30/258 30L, ou Nenhum" value="${esc(ed.lac || '')}"></label>` : ''}</div>${falhaTxt()}${acoes('sFechar')}</div>`;
+    const a = achar(ed.id), foto = ed.r === 'ok' && a.p.op === 'MONTAGEM' && !ed.foto, outro = ed.mot === 'Outro motivo', txt = ed.r === 'ok' || outro;
+    return `<div class="cx" style="flex:1 1 100%;margin:0"><div class="fx"><label>Resultado<select data-ch="fr">${opt('ok', 'Concluída', ed.r)}${opt('nao', 'Não feita', ed.r)}</select></label><label style="flex:0 1 130px">Hora<input type="time" data-in="qh" value="${esc(ed.hora)}"></label>
+      ${ed.r === 'nao' ? `<label>O que aconteceu?<select data-ch="fm">${opt('', 'Escolha o motivo', ed.mot)}${motivosDe(a.p).map((m) => opt(m, m, ed.mot)).join('')}</select></label><label>A equipe foi até o local?<select data-ch="foi">${opt('1', 'Sim', ed.foi)}${opt('', 'Não', ed.foi)}</select></label>` : ''}
+      ${txt ? `<label>${outro ? 'Escreva em poucas palavras' : foto ? 'Por que está sem foto?' : 'Observação (opcional)'}<input type="text" maxlength="80" data-in="ft" value="${esc(ed.txt)}"></label>` : ''}${ed.r === 'ok' && a.p.op === 'RECOLHA' ? `<label>Barris que voltaram lacrados<input type="text" maxlength="200" data-in="fl" placeholder="Ex.: OTTO 30/258 30L, ou Nenhum" value="${esc(ed.lac || '')}"></label>` : ''}</div>
+      ${ed.r === 'nao' && !ed.foi ? '<div class="s">A previsão das próximas paradas continua a partir da última parada visitada, sem contar esta.</div>' : ''}
+      <div class="fx">${btn('', 'fotoArq', ed.foto ? 'Trocar foto' : 'Incluir foto', 'data-i=""')}${ed.foto ? `<img src="${ed.foto}" alt="Foto escolhida" style="height:64px;border-radius:8px">` : ''}</div>${falhaTxt()}${acoes('sFechar')}</div>`;
   }
+  function formQuando() {
+    const p = achar(ed.id).p; return `<div class="cx" style="flex:1 1 100%;margin:0"><div class="fx"><label style="flex:0 1 190px">Hora em que ${p.res.r === 'ok' ? 'terminou' : 'tentou'}<input type="time" data-in="qh" value="${esc(ed.hora)}"></label></div><div class="s">A previsão das próximas paradas é refeita. A mudança fica registrada com o seu nome.</div>${falhaTxt()}${acoes('sQuando')}</div>`;
+  }
+  function formEquipe() {
+    const ns = [...new Set(Object.values(D.dias).flatMap((d) => d.rotas.flatMap((r) => [r.motorista, r.ajudante, r.deMot, r.deAju])).filter((n) => !zero(n)))].sort();
+    return `<div class="cx"><datalist id="ac-gente">${ns.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><div class="fx"><label>Freteiro<input type="text" list="ac-gente" maxlength="40" data-in="em" value="${esc(ed.mot)}"></label><label>Ajudante (vazio se não tiver)<input type="text" list="ac-gente" maxlength="40" data-in="ej" value="${esc(ed.aju)}"></label></div>
+      <div id="ac-eqav">${avEquipe()}</div><div class="s">Vale só para esta rota, neste dia. O link continua o mesmo: use Enviar Rota para mandar a quem entrou.</div>${falhaTxt()}${acoes('sEquipe')}</div>`;
+  }
+  function avEquipe() {                                       // aviso, sem travar
+    const f = [ed.mot, ed.aju].map((n) => n.trim().toUpperCase()).filter(Boolean), t = dia().rotas.filter((o) => o.rota !== ed.rota).flatMap((o) => [o.motorista, o.ajudante].filter((n) => f.includes(String(n).toUpperCase())).map((n) => `${n} já está na Rota ${o.rota}`));
+    return t.length ? `<div class="av">${esc(t.join('. '))}.</div>` : '';
+  }
+  // Foto escolhida no computador ou no celular: reduz antes de enviar, como no app do freteiro.
+  function lerFoto(arq, ok) {
+    const url = URL.createObjectURL(arq), im = new Image();
+    im.onload = () => { const e = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * e); c.height = Math.round(im.naturalHeight * e); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.7)); };
+    im.onerror = () => { URL.revokeObjectURL(url); erro = 'Não consegui ler essa foto. Use JPG ou PNG.'; render(); }; im.src = url;
+  }
+  function pedirFoto(ok) { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = 'ac-arq'; f.hidden = true; f.onchange = () => { const a = f.files[0]; f.remove(); if (a) lerFoto(a, ok); }; const v = document.getElementById('ac-arq'); if (v) v.remove(); document.body.appendChild(f); f.click(); }
   function formHora() { return `<div class="cx"><div class="fx"><label>Início da rota<input type="time" data-in="hi" value="${esc(ed.ini)}"></label><label>Término (vazio se ainda está na rua)<input type="time" data-in="hf" value="${esc(ed.fim)}"></label></div><div class="s">Ao salvar o término, o link do freteiro é encerrado. Sem término, ele fecha à meia-noite.${pend(rota(ed.rota)).filter((p) => !p.sede).length ? ` <b>Esta rota ainda tem ${pend(rota(ed.rota)).filter((p) => !p.sede).length} parada(s) sem informação.</b>` : ''}</div>${falhaTxt()}${acoes('sHora')}</div>`; }
 
   const DOW2 = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
@@ -214,9 +235,9 @@ const AC = (() => {
     return `<div class="li ${x ? 'f' : ''}" style="--c:${COR[opClass(p.op)]}">${edita ? `<div style="display:flex;flex-direction:column;gap:3px">${btn('i', 'sobe', '', `${i} aria-label="Subir parada" ${q === 0 ? 'disabled' : ''}`)}${btn('i', 'desce', '', `${i} aria-label="Descer parada" ${q === tot - 1 ? 'disabled' : ''}`)}</div>` : ''}
       <span class="nu">${num}</span><div class="in bk"><div class="hd">${ped}${op(p)}${dedic(p)}${p.encaixe ? '<span class="tg">Encaixe</span>' : ''}${p.repete ? `<span class="tg ru">Também está na planilha, ${esc(diaTxt(p.repete))}</span>` : ''}${p.veioDe ? `<span class="tg">Veio de ${esc(p.veioDe.slice(0, 5))}</span>` : ''}</div><span class="tg ${st[0]}">${st[1]}</span><b class="nm">${esc(titulo(p))}</b>
       ${p.sede ? '' : `<div class="mid">${dados3(p)}<div class="hs"><div><span>A partir</span><b class="mo">${zero(p.partir) ? '-' : esc(p.partir)}</b></div><div><span>Previsto</span><b class="mo">${esc(p.previo || '-')}</b></div><div><span>${x ? (x.r === 'ok' ? 'Conclusão' : 'Tentativa') : edita ? 'Depois' : 'Agora'}</span><b class="mo fo">${esc(x ? (x.quando || '').slice(11) || '-' : eta || '-')}</b></div><div><span>Evento</span><b class="mo">${zero(p.evento) ? '-' : esc(evTxt(p))}</b></div></div></div>
-      <div class="ex">${avisos(p)}${x ? '' : cedo(p, eta)}${x && x.por ? `<div class="pq">${x.r === 'ok' ? 'Concluída' : 'Não feita'} por ${esc(x.por)}.${x.motivo ? ` ${x.r === 'ok' ? (x.foto || p.op !== 'MONTAGEM' ? 'Observação' : 'Sem foto') : 'Motivo'}: ${esc(x.motivo)}.` : ''}</div>` : ''}${x && x.lacrados ? lacTxt(x.lacrados) : ''}</div>
-      <div class="di">${livre && !x ? btn('', 'fechar', 'Fechar pedido', i) : ''}${livre && x ? btn('', 'reabrir', 'Reabrir pedido', i) : ''}${ordena && x && x.r === 'nao' && !x.adiada ? btn('', 'volta', 'Refazer hoje', i) : ''}${ordena && (!x || (x.r === 'nao' && !x.adiada)) ? btn('', 'adiar', 'Adiar', i) : ''}${x && x.foto ? btn('', 'foto', 'Ver foto', `data-i="${esc(x.foto)}"`) : ''}</div>`}</div>
-      ${ed && ed.tipo === 'fechar' && ed.id === p.id ? formFechar() : ''}</div>`;
+      <div class="ex">${avisos(p)}${x ? '' : cedo(p, eta)}${x && x.por ? `<div class="pq">${x.r === 'ok' ? 'Concluída' : 'Não feita'} por ${esc(x.por)}.${x.motivo ? ` ${x.r === 'ok' ? (x.foto || p.op !== 'MONTAGEM' ? 'Observação' : 'Sem foto') : 'Motivo'}: ${esc(x.motivo)}.` : ''}${x.semIda ? ' A equipe não foi ao local.' : ''}${x.registrado ? ` Hora corrigida, registro feito às ${esc(x.registrado.slice(11))}.` : ''}${x.foto && x.fotoDe ? (x.fotoDe === 'galeria' ? ' Foto da galeria.' : ' Foto incluída pelo painel.') : ''}</div>` : ''}${x && x.lacrados ? lacTxt(x.lacrados) : ''}</div>
+      <div class="di">${livre && !x ? btn('', 'fechar', 'Fechar pedido', i) : ''}${livre && x ? btn('', 'reabrir', 'Reabrir pedido', i) : ''}${livre && x && x.quando && !x.adiada ? btn('', 'quando', 'Mudar hora', i) : ''}${livre && x && !x.foto && !x.adiada ? btn('', 'fotoArq', 'Incluir foto', i) : ''}${ordena && x && x.r === 'nao' && !x.adiada ? btn('', 'volta', 'Refazer hoje', i) : ''}${ordena && (!x || (x.r === 'nao' && !x.adiada)) ? btn('', 'adiar', 'Adiar', i) : ''}${x && x.foto ? btn('', 'foto', 'Ver foto', `data-i="${esc(x.foto)}"`) : ''}</div>`}</div>
+      ${ed && ed.tipo === 'fechar' && ed.id === p.id ? formFechar() : ''}${ed && ed.tipo === 'quando' && ed.id === p.id ? formQuando() : ''}</div>`;
   }
   function noPainel(p) { for (const r of DADOS.dias[estado.dia] || []) for (const q of r.paradas) if (q.pedido === p.pedido && String(q.op).toUpperCase().trim() === p.op) return Object.create(q); return null; }
 
@@ -227,8 +248,8 @@ const AC = (() => {
     const h = min(r.termino) - min(r.inicio), dur = r.termino ? `, total ${Math.floor(h / 60)}h${String(h % 60).padStart(2, '0')}` : '';
     return `<section class="ro"><div class="rh"><button class="rn" data-ac="abre" ${d} aria-expanded="${!!aberta}" aria-label="Recolher ou expandir a Rota ${esc(r.rota)}"><b>${esc(r.rota)}</b><span>${aberta ? '▾' : '▸'}</span></button>
       <div style="flex:1 1 200px"><b style="font-size:16px">${equipe(r)}</b><div class="s">${r.quebrou ? 'Carro quebrado. ' : ''}${r.inicio ? 'Início ' + esc(r.inicio) + '. ' : 'Início não informado. '}${n} de ${uteis.length} informadas. ${r.termino ? 'Término ' + esc(r.termino) + dur + '.' : n < uteis.length && r.fim ? 'Volta à sede por volta de ' + esc(r.fim) + '.' : ''}${r.fechada ? ' <b>Link do freteiro fechado à meia-noite.</b>' : ''}</div>
-      ${livre ? `<div class="tb" style="margin-top:9px">${tbt('acesso', 'Enviar Rota', d)}${tbt('hora', 'Início e Término', d)}${uteis.some((p) => !p.res || (p.res.r === 'nao' && !p.res.adiada)) ? tbt('ordem', 'Reordenar', d) : ''}${pend(r).some((p) => !p.sede) ? tbt('quebra', 'Carro quebrou', d) : ''}${r.termino || r.fechada ? tbt('reabrirRota', 'Reabrir rota', d) : ''}</div>` : ''}</div>${doOutro ? `<span class="tg no">${esc(res.quem)} está alterando</span>` : ''}</div>
-      ${msgs.length && msgR === r.rota ? mensagens() : ''}${ed && ed.rota === r.rota && ed.tipo === 'hora' ? formHora() : ''}
+      ${livre ? `<div class="tb" style="margin-top:9px">${tbt('acesso', 'Enviar Rota', d)}${tbt('hora', 'Início e Término', d)}${tbt('equipe', 'Trocar equipe', d)}${uteis.some((p) => !p.res || (p.res.r === 'nao' && !p.res.adiada)) ? tbt('ordem', 'Reordenar', d) : ''}${pend(r).some((p) => !p.sede) ? tbt('quebra', 'Carro quebrou', d) : ''}${r.termino || r.fechada ? tbt('reabrirRota', 'Reabrir rota', d) : ''}</div>` : ''}</div>${doOutro ? `<span class="tg no">${esc(res.quem)} está alterando</span>` : ''}</div>
+      ${msgs.length && msgR === r.rota ? mensagens() : ''}${ed && ed.rota === r.rota && ed.tipo === 'hora' ? formHora() : ''}${ed && ed.rota === r.rota && ed.tipo === 'equipe' ? formEquipe() : ''}
       ${aberta ? ps.map((p, i) => linha(r, p, i + 1, ordena ? ed.lista.indexOf(p.id) : 0, ordena ? ed.lista.length : 0)).join('') : ''}
       ${ordena ? `<div class="cx" style="margin:0;border-radius:0"><div>${esc(efeito(r, ed.lista))}</div>${alerta({ [r.rota]: ed.lista })}${falhaTxt()}${acoes('sOrdem', ed.lista.join() === pend(r).map((p) => p.id).join())}</div>` : ''}</section>`;
   }
@@ -458,7 +479,9 @@ const AC = (() => {
     erro = ''; sim = null; msgs = [];
     if (tipo === 'ordem') ed = { tipo, rota: x.rota, lista: pend(rota(x.rota)).map((p) => p.id), voltar: [] };
     if (tipo === 'hora') { const r = rota(x.rota); ed = { tipo, rota: x.rota, ini: r.inicio, fim: r.termino }; }
-    if (tipo === 'fechar') ed = { tipo, rota: achar(x.id).r.rota, id: x.id, r: 'ok', mot: '', txt: '' };
+    if (tipo === 'fechar') ed = { tipo, rota: achar(x.id).r.rota, id: x.id, r: 'ok', mot: '', txt: '', foto: '', hora: horaJa(), hora0: horaJa(), foi: (pend(achar(x.id).r).filter((p) => !p.sede)[0] || {}).id === x.id ? '1' : '' };
+    if (tipo === 'quando') { const a = achar(x.id); ed = { tipo, rota: a.r.rota, id: x.id, hora: a.p.res.quando.slice(11) }; }
+    if (tipo === 'equipe') { const r = rota(x.rota); ed = { tipo, rota: x.rota, mot: zero(r.motorista) ? '' : r.motorista, aju: zero(r.ajudante) ? '' : r.ajudante }; }
     if (tipo === 'adiar') { const fila = !achar(x.id).r; ed = { tipo, id: x.id, para: fila ? estado.dia : proximos()[0].s, rota: '', pos: 0 }; }
     if (tipo === 'quebra') abrirQuadro(x.rota);
     if (tipo === 'ordem' || tipo === 'quebra') reservar(x.rota);
@@ -467,6 +490,7 @@ const AC = (() => {
     if (tipo === 'acesso') { ed = null; acesso(x.rota); return; }
     render();
   }
+  const horaJa = () => { const d = new Date(); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
   const pede = (tipo, x) => comeca(tipo, x);
 
   // Nada vem preenchido: quem altera escolhe a rota e a posicao de cada parada.
@@ -504,7 +528,8 @@ const AC = (() => {
     const b = e.target.closest('[data-ac]'); if (!b) return; const a = b.dataset.ac, i = b.dataset.i, n = b.dataset.r;
     if (a === 'ped') return openPedidoModal(i); if (a === 'foto') return verFoto(i);
     if (a === 'abre') { const k = estado.dia + n; fech[k] = !fech[k]; } if (a === 'todas') { const f = dia().rotas.some((r) => !fech[estado.dia + r.rota]); dia().rotas.forEach((r) => { fech[estado.dia + r.rota] = f; }); }
-    if (['ordem', 'quebra', 'hora', 'acesso'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar'].includes(a)) return pede(a, { id: i });
+    if (a === 'fotoArq') return pedirFoto((f) => { if (i) return gravar({ acao: 'ac_foto', id: i, foto: f }); if (ed) { ed.foto = f; erro = ''; render(); } });
+    if (['ordem', 'quebra', 'hora', 'acesso', 'equipe'].includes(a)) return pede(a, { rota: n }); if (['fechar', 'reabrir', 'adiar', 'quando'].includes(a)) return pede(a, { id: i });
     if (a === 'fechaMsg') msgs = [];
     if (a === 'cancelar') { if (ed && !ed.enc && (ed.tipo === 'ordem' || ed.tipo === 'quebra')) enviarServidor({ acao: 'ac_liberar', dia: estado.dia }).catch(() => {}); ed = sim = null; erro = ''; voltaDia(); }
     if (a === 'copiar') { try { await navigator.clipboard.writeText(msgs[i].txt); b.textContent = 'Copiada'; } catch (_) { b.textContent = 'Selecione o texto e copie'; } return; }
@@ -521,19 +546,21 @@ const AC = (() => {
     if (a === 'sQuebra') { const m = ed.rota; return gravar({ acao: 'ac_quebra', rota: m, listas: ed.listas, sede: passaSede(), adiar: Object.keys(ed.dest).filter((k) => !ed.dest[k]) }, (r) => { msgR = m; msgs = r.mudaram.map(recado); }); }
     if (a === 'sAdiar') { const t = destino(); return gravar({ acao: 'ac_adiar', id: ed.id, para: ed.para, rota: ed.rota, pos: t.pos }, () => { if (t.mesmo) { msgR = t.r.rota; msgs = [recado(t.r.rota)]; } }); }
     if (a === 'hTodos' || a === 'hLac') { soLac = a === 'hLac'; return render(); }
-    if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim() });
+    if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim(), foto: ed.foto, foi: !!ed.foi, hora: ed.hora === ed.hora0 ? '' : ed.hora });
+    if (a === 'sQuando') return gravar({ acao: 'ac_quando', id: ed.id, hora: ed.hora });
+    if (a === 'sEquipe') return gravar({ acao: 'ac_equipe', rota: ed.rota, motorista: ed.mot, ajudante: ed.aju });
     if (a === 'reabrirRota') return gravar({ acao: 'ac_hora', rota: n, reabrir: 1 });
     if (a === 'sHora') { if (ed.fim && ed.fim <= ed.ini) { erro = 'O término precisa ser depois do início.'; return render(); } return gravar({ acao: 'ac_hora', rota: ed.rota, inicio: ed.ini, termino: ed.fim }); }
     pintar();
   });
   document.addEventListener('change', (e) => {
     const c = e.target.dataset && e.target.dataset.ch, v = e.target.value, i = e.target.dataset && e.target.dataset.i; if (!c || !ed) return;
-    if (c === 'fr') ed.r = v; if (c === 'fm') ed.mot = v;
+    if (c === 'fr') ed.r = v; if (c === 'fm') ed.mot = v; if (c === 'foi') ed.foi = v;
     if (c === 'ad') { ed.para = v; ed.pos = 0; ed.rota = v === 'HOJE' ? achar(ed.id).r.rota : ''; simAdiar(); } if (c === 'ar') { ed.rota = v; ed.pos = 0; simAdiar(); } if (c === 'ap') { ed.pos = +v; simAdiar(); }
     render();
   });
   document.addEventListener('input', (e) => {
-    const k = e.target.dataset && e.target.dataset.in, v = e.target.value; if (k && ed) { if (k === 'ft') ed.txt = v; if (k === 'fl') ed.lac = v; if (k === 'hi') ed.ini = v; if (k === 'hf') ed.fim = v; }
+    const k = e.target.dataset && e.target.dataset.in, v = e.target.value; if (k && ed) { if (k === 'ft') ed.txt = v; if (k === 'fl') ed.lac = v; if (k === 'hi') ed.ini = v; if (k === 'hf') ed.fim = v; if (k === 'qh') ed.hora = v; if (k === 'em') ed.mot = v; if (k === 'ej') ed.aju = v; if (k === 'em' || k === 'ej') document.getElementById('ac-eqav').innerHTML = avEquipe(); }
     if (e.target.id === 'ac-busca') { busca = v; document.getElementById('ac-hist').innerHTML = listaHist(); }
   });
   let puxando = '';

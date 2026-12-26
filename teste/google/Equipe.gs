@@ -45,7 +45,9 @@ var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 30, RECOLHA: 30, RECARREGAR: 20, DE
                       CARREGAR: 20, DESCARGA: 20, 'BUSCAR CARGA': 30 };
 var EQ_ABAS = {
   HISTORICO: ['Chave', 'Data', 'Dia', 'Rota', 'Num', 'Pedido', 'Operacao', 'Cliente', 'Empresa',
-              'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada', 'Lacrados'],
+              'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada', 'Lacrados',
+              'SemIda', 'Registrado', 'FotoDe'],   // SemIda: caiu sem a equipe ir ao local. Registrado: quando a hora foi informada depois
+  EQUIPE_ROTA: ['Chave', 'Data', 'Rota', 'Motorista', 'Ajudante', 'DeMotorista', 'DeAjudante', 'Quem', 'Quando'],
   AJUSTES: ['Data', 'Ajuste', 'Quem', 'Quando'],
   ADIADAS: ['Id', 'DeData', 'DeRota', 'ParaData', 'ParaDia', 'ParaRota', 'Pos', 'Parada',
             'Motivo', 'Quem', 'Quando'],
@@ -75,7 +77,7 @@ function tratarEquipe(p) {
   if (acao === 'ac_contato') return acContato(p);
 
   var mapa = { ac_reservar: acReservar, ac_liberar: acLiberar, ac_ordem: acOrdem, ac_quebra: acQuebra,
-               ac_adiar: acAdiar, ac_fechar: acFechar, ac_reabrir: acReabrir, ac_hora: acHora,
+               ac_adiar: acAdiar, ac_fechar: acFechar, ac_foto: acFoto, ac_quando: acQuando, ac_equipe: acEquipe, ac_reabrir: acReabrir, ac_hora: acHora,
                ac_ciente: acCiente, ac_acesso: acAcesso,
                ac_encaixar: acEncaixar, ac_enc_nao: acEncNao, ac_enc_desfazer: acEncDesfazer };
   if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
@@ -179,10 +181,11 @@ function eqDatas(ctx) {
 // ---------------------------------------------------------------------------
 function eqContexto() {
   var ctx = { rotas: lerAba('ROTAS'), equip: lerAba('EQUIP'), hist: {}, ajustes: {}, adiadas: lerAba('ADIADAS'), encaixes: lerAba('ENCAIXES'),
-              horas: {}, prev: {}, status: {}, agora: eqAgora() };
+              horas: {}, equipes: {}, prev: {}, status: {}, agora: eqAgora() };
   lerAba('HISTORICO').forEach(function (h) { ctx.hist[h.Chave] = h; });
   lerAba('AJUSTES').forEach(function (a) { try { ctx.ajustes[a.Data] = JSON.parse(a.Ajuste); } catch (e) {} });
   lerAba('HORAS_ROTA').forEach(function (h) { ctx.horas[h.Chave] = h; });
+  lerAba('EQUIPE_ROTA').forEach(function (h) { ctx.equipes[h.Chave] = h; });
   lerAba('PREVISOES').forEach(function (h) { try { ctx.prev[h.Chave] = JSON.parse(h.Previsao); } catch (e) {} });
   lerStatus().forEach(function (s) { ctx.status[s.dia + '|' + s.pedido + '|' + s.operacao] = s; });
   ctx.datas = eqDatas(ctx);
@@ -219,6 +222,11 @@ function eqMontarDia(ctx, dia) {
     var p = eqParada(r, conta[r.RotaNum]);
     if (pool[p.id]) p.id += '#' + conta[r.RotaNum];
     pool[p.id] = p; porNum[r.RotaNum].ids.push(p.id);
+  });
+  // Troca de equipe feita no painel. Vale enquanto a planilha trouxer os mesmos nomes de quando foi trocada.
+  rotas.forEach(function (r) {
+    var e = ctx.equipes[data + '|' + r.rota]; r.deMot = r.motorista; r.deAju = r.ajudante;
+    if (e && e.DeMotorista === r.motorista && e.DeAjudante === r.ajudante) { r.motorista = e.Motorista; r.ajudante = e.Ajudante; r.trocou = true; }
   });
   rotas.forEach(function (r) { r.pub = r.ids.slice(); r.pubIni = (pool[r.pub[0]] || {}).previo || ''; });   // como saiu da planilha
 
@@ -281,7 +289,7 @@ function eqMarcarSede(r) {
 
 function eqResultado(ctx, data, dia, p) {
   var h = ctx.hist[data + '|' + p.id];
-  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada, lacrados: h.Lacrados || '' };
+  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada, lacrados: h.Lacrados || '', semIda: h.SemIda || '', registrado: h.Registrado || '', fotoDe: h.FotoDe || '' };
   var s = p.pedido ? ctx.status[dia + '|' + p.pedido + '|' + p.op] : null;     // marcado direto na aba Rotas
   if (s && s.status) {
     var dif = (eqDate(s.quando.slice(0, 10)) - eqDate(data)) / 864e5;
@@ -323,7 +331,7 @@ function eqRotasAjustadas(ctx, ac) {
   ctx.rotas.forEach(function (r) { (orig[r.Dia] = orig[r.Dia] || []).push(r); });
   var out = [], pub = ctx.rotas.length ? ctx.rotas[0].PublicadoEm : '';
   Object.keys(orig).forEach(function (dia) {
-    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.paradas.some(function (p) { return p.veioDe || p.encaixe; }); });
+    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.trocou || r.paradas.some(function (p) { return p.veioDe || p.encaixe; }); });
     if (!mudou) { out = out.concat(orig[dia]); return; }
     d.rotas.forEach(function (r) {
       var link = 'https://www.google.com/maps/dir/' + [EQ_SEDE].concat(r.paradas.map(function (p) { return p.endereco; }).filter(String)).map(encodeURIComponent).join('/');
@@ -366,7 +374,9 @@ function eqSalvarBaixa(ctx, d, a, b) {
   eqGravar('HISTORICO', 'Chave', chave, { Chave: chave, Data: d.data, Dia: d.dia, Rota: a.rota.rota, Num: p.num, Pedido: p.pedido,
     Operacao: p.op, Cliente: p.cliente, Empresa: p.empresa, Vendedor: p.vendedor, Resultado: b.r, Quando: b.r ? (b.quando || eqAgora()) : '',
     Por: b.r ? b.por : '', Motivo: b.r ? b.motivo || '' : '', Foto: b.foto != null ? b.foto : ant.Foto || '', Adiada: b.adiada || '',
-    Lacrados: b.r === 'ok' && p.op === 'RECOLHA' ? b.lacrados || '' : '' });      // barris que voltaram fechados
+    Lacrados: b.r === 'ok' && p.op === 'RECOLHA' ? b.lacrados || '' : '',
+    SemIda: b.r !== 'nao' ? '' : b.semIda != null ? b.semIda : b.adiada ? ant.SemIda : '', Registrado: b.registrado != null ? b.registrado : b.adiada ? ant.Registrado : '',
+    FotoDe: b.foto != null ? b.fotoDe || '' : ant.FotoDe || '' });      // barris que voltaram fechados
   if (p.pedido && p.op) salvarStatus({ dia: d.dia, pedido: p.pedido, operacao: p.op, status: b.r });
 }
 
@@ -411,7 +421,7 @@ function equipeLer(p, jaCtx) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), ded: q.ded || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
         endereco: q.endereco, evento: encEvento(q, x.d.data), partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
-        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
+        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, semIda: q.res.semIda || '', adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || encEquip(q) };
     }) };
 }
@@ -442,7 +452,7 @@ function equipeBaixa(p) {
   var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
   // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura (ou de antes do encerramento).
   var quando = atrasada ? p.quando : /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
-  eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, quando: quando, lacrados: eqLivre(p.lacrados, 400) });
+  eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, fotoDe: p.fotoDe === 'galeria' ? 'galeria' : '', quando: quando, semIda: r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
   SpreadsheetApp.flush();
   eqRecalcular(x.d.dia, x.r.rota);
   return { ok: true, equipe: p };                       // eqConcluir le de novo, ja com o transito recalculado
@@ -672,11 +682,66 @@ function acFechar(p) {
   var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
   if (!a) return erroObj('MUDOU', EQ_VELHO);
   if (p.r !== 'ok' && p.r !== 'nao') return erroObj('DADOS', 'Resultado inválido.');
-  var foto = (ctx.hist[d.data + '|' + p.id] || {}).Foto, motivo = eqLivre(p.motivo);
+  var foto = p.foto || (ctx.hist[d.data + '|' + p.id] || {}).Foto, motivo = eqLivre(p.motivo), quando = p.hora ? eqQuandoHora(d.data, ctx.agora, p.hora, ctx.agora) : '';
+  if (p.hora && !quando) return erroObj('HORA', 'A hora não pode ser depois de agora.');
   if (!motivo && (p.r === 'nao' || (!foto && a.parada.op === 'MONTAGEM'))) return erroObj('MOTIVO', 'Informe o motivo.');
-  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, lacrados: eqLivre(p.lacrados, 400) });
+  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, foto: p.foto ? eqGuardarFoto(p.foto, d.data, a.rota.rota, a.parada) : null, fotoDe: 'painel', quando: quando,
+    registrado: quando ? ctx.agora : '', semIda: p.r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
   eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não feita: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
   eqRecalcular(p.dia, a.rota.rota);
+  return eqResposta();
+}
+
+// Hora informada depois: escolhe o dia certo e nunca aceita hora futura.
+// Baixa dada depois da meia-noite com hora da noite anterior volta para o dia da rota.
+function eqQuandoHora(data, ref, hora, agora) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora || '')) return '';
+  var dia = ref.slice(0, 10), ord = function (s) { return eqOrd(s.slice(0, 10)) + s.slice(11); }, dias = [dia];
+  if (dia === eqMais(data, 1)) dias = hora > ref.slice(11) ? [data, dia] : [dia, data];
+  for (var i = 0; i < dias.length; i++) if (ord(dias[i] + ' ' + hora) <= ord(agora)) return dias[i] + ' ' + hora;
+  return '';
+}
+// Regrava uma baixa mudando so o que for passado em "novo".
+function eqCorrigirBaixa(ctx, d, a, novo) {
+  var x = a.parada.res, b = { r: x.r, por: x.por, motivo: x.motivo, quando: x.quando, lacrados: x.lacrados, adiada: x.adiada, semIda: x.semIda || '', registrado: x.registrado || '' };
+  Object.keys(novo).forEach(function (k) { b[k] = novo[k]; });
+  eqSalvarBaixa(ctx, d, a, b);
+}
+
+/* { acao:"ac_quando", dia, id, hora:"HH:mm" }  -> corrige a hora de uma baixa ja dada */
+function acQuando(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
+  if (!a || !a.parada.res || !a.parada.res.quando) return erroObj('MUDOU', EQ_VELHO);
+  var x = a.parada.res, q = eqQuandoHora(d.data, x.quando, p.hora, ctx.agora);
+  if (!q) return erroObj('HORA', 'A hora não pode ser depois de agora.');
+  if (q !== x.quando) {
+    eqCorrigirBaixa(ctx, d, a, { quando: q, registrado: x.registrado || x.quando });
+    eqLog(d.data, p.quemNome, 'mudou a hora de ' + a.parada.cliente + ', Rota ' + a.rota.rota + ', de ' + x.quando.slice(11) + ' para ' + p.hora);
+    eqRecalcular(p.dia, a.rota.rota);
+  }
+  return eqResposta();
+}
+
+/* { acao:"ac_foto", dia, id, foto }  -> inclui a foto em uma parada ja fechada sem foto */
+function acFoto(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
+  if (!a || !a.parada.res) return erroObj('MUDOU', EQ_VELHO);
+  if (a.parada.res.foto) return erroObj('MUDOU', 'Esta parada já tem foto.');
+  eqCorrigirBaixa(ctx, d, a, { foto: eqGuardarFoto(p.foto, d.data, a.rota.rota, a.parada), fotoDe: 'painel' });
+  eqLog(d.data, p.quemNome, 'incluiu a foto de ' + a.parada.cliente + ', Rota ' + a.rota.rota);
+  return eqResposta();
+}
+
+/* { acao:"ac_equipe", dia, rota, motorista, ajudante }  -> troca quem faz a rota neste dia */
+function acEquipe(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), r = eqAcharRota(d, p.rota); if (!r) return erroObj('MUDOU', EQ_VELHO);
+  var m = eqLivre(p.motorista, 40).toUpperCase(), j = eqLivre(p.ajudante, 40).toUpperCase(), nomes = function (x, y) { return [x, y].filter(function (n) { return n && n !== '0'; }).join(' / ') || 'sem equipe'; };
+  if (!m) return erroObj('DADOS', 'Informe o freteiro.');
+  if (m === r.motorista && j === r.ajudante) return eqResposta();
+  var chave = d.data + '|' + r.rota;
+  if (m === r.deMot && j === r.deAju) eqApagar('EQUIPE_ROTA', function (x) { return x.Chave === chave; });
+  else eqGravar('EQUIPE_ROTA', 'Chave', chave, { Chave: chave, Data: d.data, Rota: r.rota, Motorista: m, Ajudante: j, DeMotorista: r.deMot, DeAjudante: r.deAju, Quem: p.quemNome, Quando: ctx.agora });
+  eqLog(d.data, p.quemNome, 'trocou a equipe da Rota ' + r.rota + ': ' + nomes(m, j) + ' no lugar de ' + nomes(r.motorista, r.ajudante));
   return eqResposta();
 }
 
@@ -724,8 +789,8 @@ function acAcesso(p) {
 // Previsao das proximas paradas
 // ---------------------------------------------------------------------------
 function eqUltima(r) {                                  // ultima parada visitada, com hora
-  var m = null;
-  r.paradas.forEach(function (p) { if (p.res && p.res.quando && !(p.res.adiada && p.res.r === 'nao' && /^decisão/.test(p.res.motivo)) && p.res.motivo !== 'Carro quebrado' && (!m || p.res.quando >= m.res.quando)) m = p; });
+  var m = null, ord = function (p) { return eqOrd(p.res.quando) + p.res.quando.slice(11); };
+  r.paradas.forEach(function (p) { if (p.res && p.res.quando && !p.res.semIda && !(p.res.adiada && p.res.r === 'nao' && /^decisão/.test(p.res.motivo)) && p.res.motivo !== 'Carro quebrado' && (!m || ord(p) >= ord(m))) m = p; });
   return m;
 }
 function eqTempoParada(p) { return EQ_PARADA_MIN[p.op] || 15; }
