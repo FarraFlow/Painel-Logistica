@@ -51,7 +51,7 @@
   .tres{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14.5px;} .tres div span{display:block;font-size:12.5px;color:var(--soft);}
   .eq{background:var(--paper-2);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:9px 14px;} .eq>.tudo{flex:1 1 100%;}
   .eq h3{font-size:12px;color:var(--soft);margin-bottom:4px;} .chs{display:flex;flex-wrap:wrap;gap:6px;}
-  .ch{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;overflow-wrap:anywhere;} .ch b{font-family:'IBM Plex Mono',monospace;font-size:14px;} .ch b+span{margin-left:7px;}
+  .ch{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;overflow-wrap:anywhere;} .ch b{font-family:'IBM Plex Mono',monospace;font-size:14px;} .ch b+span{margin-left:7px;} .ch.br{display:flex;flex-direction:column;gap:2px;padding:6px 10px;} .ch.br strong{font-size:13px;font-weight:600;} .ch.br i{font-style:normal;color:var(--soft);}
   .foto{width:100%;max-height:260px;object-fit:cover;border-radius:12px;} .bt{display:flex;flex-direction:column;gap:8px;} .bt.dois{flex-direction:row;} .bt.dois button{flex:1 1 0;width:0;padding:0 6px;font-size:14px;line-height:1.2;}
   .tela{padding:64px 22px 24px;display:flex;flex-direction:column;gap:14px;}
   :focus-visible{outline:3px solid var(--amber);outline-offset:2px;}
@@ -168,13 +168,20 @@
   }
 
   // ---------- Telas ----------
+  // Encaixe: o que nao e barril. Os barris ja aparecem acima, com o produto.
+  function itens(p) {
+    const temB = p.equip.some((e) => e.cat === "BARRIL"), t = String(p.itens || "").split(", ").filter((x) => x && !(temB && /\b(10|20|30|50)\s*(L|LTS?|LITROS)\b/i.test(x))).join(", ");
+    return t ? `<div class="it"><span>Itens</span>${esc(t)}</div>` : "";
+  }
   function equip(p) {
     const g = { CHOPEIRA: [], BARRIL: [], EXTRATORA: [], CILINDRO: [] };
     p.equip.forEach((e) => { if (g[e.cat]) g[e.cat].push(e); });
     const c = (n, d) => `<div class="ch">${vazio(n) ? "" : `<b>${esc(n)}</b>`}${vazio(d) ? "" : `<span>${esc(d)}</span>`}</div>`;
-    const bar = g.BARRIL.length ? g.BARRIL.map((e) => c(e.n, e.d + (vazio(e.n) ? " sem número" : ""))) : [10, 20, 30, 50].filter((t) => Number(p["B" + t]) > 0).map((t) => c(p["B" + t] + "×", t + " L"));
-    const blocos = [["Chopeira", g.CHOPEIRA.map((e) => c(e.n, e.d))], ["Extratora", g.EXTRATORA.map((e) => c(e.n, ""))], ["Barris", bar], ["Cilindro CO²", g.CILINDRO.map((e) => c(e.n, vazio(e.d) ? "" : e.d + " L"))]].filter((b) => b[1].length);
-    return blocos.length ? `<div class="eq">${blocos.map((b) => `<div ${b[0] === "Chopeira" ? 'class="tudo"' : ""}><h3>${b[0]}</h3><div class="chs">${b[1].join("")}</div></div>`).join("")}</div>` : "";
+    // Barris juntos por produto e tamanho, com o mesmo nome curto do painel.
+    const gr = {}; g.BARRIL.forEach((e) => { const pr = String(e.produto || "").replace(/^CHOPE (DE )?/i, "").replace(/\s*\d+\s*L(TS?)?\s*$/i, "").trim(), k = pr + "|" + e.d; (gr[k] = gr[k] || { pr, d: e.d, ns: [] }).ns.push(vazio(e.n) ? "" : e.n); });
+    const bar = g.BARRIL.length ? Object.values(gr).map((x) => { const sem = x.ns.filter((n) => !n).length; return `<div class="ch br"><strong>${x.ns.length}× ${esc([x.pr, vazio(x.d) ? "" : x.d].filter(Boolean).join(" "))}</strong>${x.ns.filter(Boolean).map((n) => `<b>${esc(n)}</b>`).join("")}${sem ? `<i>${sem === x.ns.length ? "sem número" : sem + " sem número"}</i>` : ""}</div>`; }) : [10, 20, 30, 50].filter((t) => Number(p["B" + t]) > 0).map((t) => c(p["B" + t] + "×", t + " L"));
+    const blocos = [["Chopeira", g.CHOPEIRA.map((e) => c(e.n, e.d))], ["Barris", bar], ["Extratora", g.EXTRATORA.map((e) => c(e.n, ""))], ["Cilindro CO²", g.CILINDRO.map((e) => c(e.n, vazio(e.d) ? "" : e.d + " L"))]].filter((b) => b[1].length);
+    return blocos.length ? `<div class="eq">${blocos.map((b) => `<div ${b[0] === "Chopeira" || b[0] === "Barris" ? 'class="tudo"' : ""}><h3>${b[0]}</h3><div class="chs">${b[1].join("")}</div></div>`).join("")}</div>` : "";
   }
   // ---------- Contato do cliente ----------
   const ZAP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5 0a6.5 6.5 0 0 1-1.9-1.2 7.3 7.3 0 0 1-1.3-1.7c-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.4c0-.1-.5-1.3-.7-1.8s-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11 11 0 0 0 4.3 3.8c.6.3 1.1.4 1.5.5a3.5 3.5 0 0 0 1.6.1c.5-.1 1.4-.6 1.6-1.1s.2-1 .1-1.1z"/></svg>`;      // o mesmo do painel
@@ -262,7 +269,7 @@
     let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}<span class="soft p">${esc(p.local)}</span>${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}</span>${r ? selo(r) : `<span class="lado"><span class="st pe">Pendente</span><span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span></span>`}</button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
-        ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${vazio(p.itens) ? "" : `<div class="it"><span>Itens</span>${esc(p.itens)}</div>`}${contato(p)}`;
+        ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}${contato(p)}`;
       if (r) {
         h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? " Foto enviada." : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
