@@ -89,7 +89,7 @@ const MANUAL = (() => {
     ]],
     ['App do freteiro', [
       ['Como o freteiro usa', [
-        ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'Na parada, veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
+        ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'As paradas começam recolhidas: toque na parada para abrir e veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
         ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
       ]],
       ['Sem sinal', [

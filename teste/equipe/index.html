@@ -104,18 +104,16 @@
 
   function receber(r) {
     const ordem = r.paradas.map((p) => p.id).join("\n"), antes = guardado("ordem");
-    if (antes && antes !== ordem) { const prox = r.paradas.find((p) => !p.res && !p.sede); aviso = prox ? "Próxima parada: " + prox.cliente + "." : "Confira as paradas."; if (!form) aberta = prox ? prox.id : null; }
+    if (antes && antes !== ordem) { const prox = r.paradas.find((p) => !p.res && !p.sede); aviso = prox ? "Próxima parada: " + prox.cliente + "." : "Confira as paradas."; if (!form) aberta = null; }
     // Trocaram a equipe: quem estava com o nome antigo escolhe de novo.
     const eram = rota ? [rota.motorista, rota.ajudante] : [], sao = [r.motorista, r.ajudante];
     if (eram.includes(nome) && !sao.includes(nome)) { nome = ""; guardar("nome", ""); form = folha = null; }
     guardar("ordem", ordem); guardar("rota", JSON.stringify(r));
-    const nova = !rota; rota = r; erro = ""; encerrada = false;
-    if (nova && !aberta) abrirProxima();
+    rota = r; erro = ""; encerrada = false;              // as paradas comecam recolhidas; so abre o que a pessoa tocar
   }
-  function abrirProxima() { const p = rota.paradas.find((q) => !resultado(q) && !q.sede); aberta = p ? p.id : null; }
 
   // Rota encerrada pelo plantonista: a tela fecha e a copia salva no celular e apagada. Se ele reabrir, volta sozinha.
-  function encerrar(m) { if (encerrada && !m.includes("não foi gravada")) return; rota = null; encerrada = true; erro = m; falha = aviso = ""; form = folha = null; fotos = []; lac = {}; try { localStorage.removeItem("eq_rota_" + codigo); } catch (_) {} }
+  function encerrar(m) { if (encerrada && !m.includes("não foi gravada")) return; rota = aberta = null; encerrada = true; erro = m; falha = aviso = ""; form = folha = null; fotos = []; lac = {}; try { localStorage.removeItem("eq_rota_" + codigo); } catch (_) {} }
   async function carregar() {
     if (!codigo) { erro = "Abra a página pelo link enviado pelo plantonista."; return desenhar(); }
     try {
@@ -123,7 +121,7 @@
       if (r.ok) { receber(r); falha = ""; } else if (r.codigo === "ENCERRADA") encerrar(""); else { rota = null; erro = r.mensagem || "Não consegui abrir a rota."; }
     } catch (_) {
       falha = "Sem sinal. Mostrando a última versão salva neste celular.";
-      if (!rota) { try { rota = JSON.parse(guardado("rota")); abrirProxima(); } catch (_) { rota = null; erro = "Sem sinal. Tente de novo em instantes."; } }
+      if (!rota) { try { rota = JSON.parse(guardado("rota")); } catch (_) { rota = null; erro = "Sem sinal. Tente de novo em instantes."; } }
     }
     if (!form && !folha) desenhar();
   }
