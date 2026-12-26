@@ -46,7 +46,8 @@ var EQ_PARADA_MIN = { ENTREGA: 15, MONTAGEM: 30, RECOLHA: 30, RECARREGAR: 20, DE
 var EQ_ABAS = {
   HISTORICO: ['Chave', 'Data', 'Dia', 'Rota', 'Num', 'Pedido', 'Operacao', 'Cliente', 'Empresa',
               'Vendedor', 'Resultado', 'Quando', 'Por', 'Motivo', 'Foto', 'Adiada', 'Lacrados',
-              'SemIda', 'Registrado', 'FotoDe'],   // SemIda: caiu sem a equipe ir ao local. Registrado: quando a hora foi informada depois
+              'SemIda', 'Registrado', 'FotoDe', 'HoraPor'],   // Foto: ate 2, separadas por virgula. SemIda: caiu sem a equipe ir ao local.
+              // Registrado e HoraPor: quando a baixa foi feita e quem corrigiu a hora no painel
   EQUIPE_ROTA: ['Chave', 'Data', 'Rota', 'Motorista', 'Ajudante', 'DeMotorista', 'DeAjudante', 'Quem', 'Quando'],
   AJUSTES: ['Data', 'Ajuste', 'Quem', 'Quando'],
   ADIADAS: ['Id', 'DeData', 'DeRota', 'ParaData', 'ParaDia', 'ParaRota', 'Pos', 'Parada',
@@ -289,7 +290,7 @@ function eqMarcarSede(r) {
 
 function eqResultado(ctx, data, dia, p) {
   var h = ctx.hist[data + '|' + p.id];
-  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada, lacrados: h.Lacrados || '', semIda: h.SemIda || '', registrado: h.Registrado || '', fotoDe: h.FotoDe || '' };
+  if (h && h.Resultado) return { r: h.Resultado, quando: h.Quando, por: h.Por, motivo: h.Motivo, foto: h.Foto, adiada: h.Adiada, lacrados: h.Lacrados || '', semIda: h.SemIda || '', registrado: h.Registrado || '', fotoDe: h.FotoDe || '', horaPor: h.HoraPor || '' };
   var s = p.pedido ? ctx.status[dia + '|' + p.pedido + '|' + p.op] : null;     // marcado direto na aba Rotas
   if (s && s.status) {
     var dif = (eqDate(s.quando.slice(0, 10)) - eqDate(data)) / 864e5;
@@ -376,7 +377,7 @@ function eqSalvarBaixa(ctx, d, a, b) {
     Por: b.r ? b.por : '', Motivo: b.r ? b.motivo || '' : '', Foto: b.foto != null ? b.foto : ant.Foto || '', Adiada: b.adiada || '',
     Lacrados: b.r === 'ok' && p.op === 'RECOLHA' ? b.lacrados || '' : '',
     SemIda: b.r !== 'nao' ? '' : b.semIda != null ? b.semIda : b.adiada ? ant.SemIda : '', Registrado: b.registrado != null ? b.registrado : b.adiada ? ant.Registrado : '',
-    FotoDe: b.foto != null ? b.fotoDe || '' : ant.FotoDe || '' });      // barris que voltaram fechados
+    HoraPor: b.horaPor != null ? b.horaPor : b.adiada ? ant.HoraPor : '', FotoDe: b.foto != null ? b.fotoDe || '' : ant.FotoDe || '' });      // barris que voltaram fechados
   if (p.pedido && p.op) salvarStatus({ dia: d.dia, pedido: p.pedido, operacao: p.op, status: b.r });
 }
 
@@ -421,7 +422,7 @@ function equipeLer(p, jaCtx) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), ded: q.ded || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
         endereco: q.endereco, evento: encEvento(q, x.d.data), partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
-        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, semIda: q.res.semIda || '', adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
+        res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: q.res.foto ? q.res.foto.split(',').length : 0, horaPor: q.res.registrado ? q.res.horaPor || 'plantonista' : '', semIda: q.res.semIda || '', adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || encEquip(q) };
     }) };
 }
@@ -449,7 +450,7 @@ function equipeBaixa(p) {
   if (r === 'ok' && q.op === 'MONTAGEM' && !p.foto && !jaTem) return erroObj('FOTO', 'A foto é obrigatória.');
   var motivo = r === 'nao' ? eqLivre(p.motivo) : '';
   if (r === 'nao' && !motivo) return erroObj('MOTIVO', 'Informe o motivo.');
-  var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
+  var foto = p.foto && r ? eqGuardarFotos(p, x.d.data, x.r.rota, q) : null;
   // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura (ou de antes do encerramento).
   var quando = atrasada ? p.quando : /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
   eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, fotoDe: p.fotoDe === 'galeria' ? 'galeria' : '', quando: quando, semIda: r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
@@ -470,6 +471,9 @@ function eqPastaFotos() {
 }
 function eqSub(pai, nome) { var it = pai.getFoldersByName(nome); return it.hasNext() ? it.next() : pai.createFolder(nome); }
 
+function eqGuardarFotos(p, data, rota, q) {             // p.foto e, se houver, p.foto2
+  return [p.foto, p.foto2].filter(Boolean).map(function (f) { return eqGuardarFoto(f, data, rota, q); }).join(',');
+}
 function eqGuardarFoto(txt, data, rota, p) {
   var m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(txt));
   if (!m || m[1].length > 4000000) throw new Error('Foto inválida ou grande demais.');
@@ -481,7 +485,7 @@ function eqGuardarFoto(txt, data, rota, p) {
 // GET ?acao=foto&id=...  -> so devolve foto registrada no HISTORICO
 function eqLerFoto(id) {
   id = String(id || '');
-  if (!id || !lerAba('HISTORICO').some(function (h) { return h.Foto === id; })) return erroObj('FOTO', 'Foto não encontrada.');
+  if (!id || !lerAba('HISTORICO').some(function (h) { return String(h.Foto || '').split(',').indexOf(id) >= 0; })) return erroObj('FOTO', 'Foto não encontrada.');
   try { return { ok: true, foto: 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()) }; }
   catch (e) { return erroObj('FOTO', 'A foto não está mais no Drive.'); }
 }
@@ -500,7 +504,7 @@ function limparFotosAntigas() {
     var corte = eqOrd(eqMais(eqHoje(), -EQ_DIAS_FOTOS)), n = 0;
     lerAba('HISTORICO').forEach(function (h) {
       if (!h.Foto || eqOrd(h.Data) >= corte) return;
-      try { DriveApp.getFileById(h.Foto).setTrashed(true); } catch (e) {}
+      h.Foto.split(',').forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
       h.Foto = ''; eqGravar('HISTORICO', 'Chave', h.Chave, h); n++;
     });
     return { ok: true, fotos: n };
@@ -685,8 +689,8 @@ function acFechar(p) {
   var foto = p.foto || (ctx.hist[d.data + '|' + p.id] || {}).Foto, motivo = eqLivre(p.motivo), quando = p.hora ? eqQuandoHora(d.data, ctx.agora, p.hora, ctx.agora) : '';
   if (p.hora && !quando) return erroObj('HORA', 'A hora não pode ser depois de agora.');
   if (!motivo && (p.r === 'nao' || (!foto && a.parada.op === 'MONTAGEM'))) return erroObj('MOTIVO', 'Informe o motivo.');
-  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, foto: p.foto ? eqGuardarFoto(p.foto, d.data, a.rota.rota, a.parada) : null, fotoDe: 'painel', quando: quando,
-    registrado: quando ? ctx.agora : '', semIda: p.r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
+  eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, foto: p.foto ? eqGuardarFotos(p, d.data, a.rota.rota, a.parada) : null, fotoDe: 'painel', quando: quando,
+    registrado: quando ? ctx.agora : '', horaPor: quando ? p.quemNome : '', semIda: p.r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
   eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não feita: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
   eqRecalcular(p.dia, a.rota.rota);
   return eqResposta();
@@ -703,7 +707,7 @@ function eqQuandoHora(data, ref, hora, agora) {
 }
 // Regrava uma baixa mudando so o que for passado em "novo".
 function eqCorrigirBaixa(ctx, d, a, novo) {
-  var x = a.parada.res, b = { r: x.r, por: x.por, motivo: x.motivo, quando: x.quando, lacrados: x.lacrados, adiada: x.adiada, semIda: x.semIda || '', registrado: x.registrado || '' };
+  var x = a.parada.res, b = { r: x.r, por: x.por, motivo: x.motivo, quando: x.quando, lacrados: x.lacrados, adiada: x.adiada, semIda: x.semIda || '', registrado: x.registrado || '', horaPor: x.horaPor || '' };
   Object.keys(novo).forEach(function (k) { b[k] = novo[k]; });
   eqSalvarBaixa(ctx, d, a, b);
 }
@@ -715,19 +719,20 @@ function acQuando(p) {
   var x = a.parada.res, q = eqQuandoHora(d.data, x.quando, p.hora, ctx.agora);
   if (!q) return erroObj('HORA', 'A hora não pode ser depois de agora.');
   if (q !== x.quando) {
-    eqCorrigirBaixa(ctx, d, a, { quando: q, registrado: x.registrado || x.quando });
+    eqCorrigirBaixa(ctx, d, a, { quando: q, registrado: x.registrado || x.quando, horaPor: p.quemNome });
     eqLog(d.data, p.quemNome, 'mudou a hora de ' + a.parada.cliente + ', Rota ' + a.rota.rota + ', de ' + x.quando.slice(11) + ' para ' + p.hora);
     eqRecalcular(p.dia, a.rota.rota);
   }
   return eqResposta();
 }
 
-/* { acao:"ac_foto", dia, id, foto }  -> inclui a foto em uma parada ja fechada sem foto */
+/* { acao:"ac_foto", dia, id, foto }  -> inclui foto em uma parada ja fechada, ate o limite de 2 */
 function acFoto(p) {
   var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id);
   if (!a || !a.parada.res) return erroObj('MUDOU', EQ_VELHO);
-  if (a.parada.res.foto) return erroObj('MUDOU', 'Esta parada já tem foto.');
-  eqCorrigirBaixa(ctx, d, a, { foto: eqGuardarFoto(p.foto, d.data, a.rota.rota, a.parada), fotoDe: 'painel' });
+  var tem = a.parada.res.foto ? a.parada.res.foto.split(',') : [], de = a.parada.res.fotoDe || '';
+  if (tem.length >= 2) return erroObj('MUDOU', 'Esta parada já tem 2 fotos.');
+  eqCorrigirBaixa(ctx, d, a, { foto: tem.concat(eqGuardarFoto(p.foto, d.data, a.rota.rota, a.parada)).join(','), fotoDe: /painel/.test(de) ? de : [de, 'painel'].filter(Boolean).join(',') });
   eqLog(d.data, p.quemNome, 'incluiu a foto de ' + a.parada.cliente + ', Rota ' + a.rota.rota);
   return eqResposta();
 }

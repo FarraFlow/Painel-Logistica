@@ -52,6 +52,7 @@
   .eq{background:var(--paper-2);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:9px 14px;} .eq>.tudo{flex:1 1 100%;}
   .eq h3{font-size:12px;color:var(--soft);margin-bottom:4px;} .chs{display:flex;flex-wrap:wrap;gap:6px;}
   .ch{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;overflow-wrap:anywhere;} .ch b{font-family:'IBM Plex Mono',monospace;font-size:14px;} .ch b+span{margin-left:7px;} .ch.br{display:flex;flex-direction:column;gap:2px;padding:6px 10px;} .ch.br strong{font-size:13px;font-weight:600;} .ch.br i{font-style:normal;color:var(--soft);}
+  .fts{display:grid;grid-template-columns:1fr 1fr;gap:9px;} .fts>div{display:flex;flex-direction:column;gap:5px;} .fts .foto{height:150px;} .fts button{min-height:38px;border:1px solid var(--line);background:none;border-radius:9px;font:600 13px inherit;color:inherit;}
   .foto{width:100%;max-height:260px;object-fit:cover;border-radius:12px;} .bt{display:flex;flex-direction:column;gap:8px;} .bt.dois{flex-direction:row;} .bt.dois button{flex:1 1 0;width:0;padding:0 6px;font-size:14px;line-height:1.2;}
   .tela{padding:64px 22px 24px;display:flex;flex-direction:column;gap:14px;}
   :focus-visible{outline:3px solid var(--amber);outline-offset:2px;}
@@ -76,7 +77,7 @@
 
   const codigo = location.hash.slice(1).replace(/[^A-Za-z0-9]/g, "");
   const app = document.getElementById("app");
-  let rota = null, erro = "", aberta = null, form = null, foto = "", motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "", folha = null, encerrada = false, foi = true, fotoDe = "", lac = {};      // lac: { indice: numero digitado } ou { nenhum: 1 }
+  let rota = null, erro = "", aberta = null, form = null, fotos = [], motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "", folha = null, encerrada = false, foi = true, lac = {};      // lac: { indice: numero digitado } ou { nenhum: 1 }
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const guardar = (k, v) => { try { localStorage.setItem("eq_" + k + "_" + codigo, v); } catch (_) {} };
@@ -114,7 +115,7 @@
   function abrirProxima() { const p = rota.paradas.find((q) => !resultado(q) && !q.sede); aberta = p ? p.id : null; }
 
   // Rota encerrada pelo plantonista: a tela fecha e a copia salva no celular e apagada. Se ele reabrir, volta sozinha.
-  function encerrar(m) { if (encerrada && !m.includes("não foi gravada")) return; rota = null; encerrada = true; erro = m; falha = aviso = ""; form = folha = null; foto = ""; lac = {}; try { localStorage.removeItem("eq_rota_" + codigo); } catch (_) {} }
+  function encerrar(m) { if (encerrada && !m.includes("não foi gravada")) return; rota = null; encerrada = true; erro = m; falha = aviso = ""; form = folha = null; fotos = []; lac = {}; try { localStorage.removeItem("eq_rota_" + codigo); } catch (_) {} }
   async function carregar() {
     if (!codigo) { erro = "Abra a página pelo link enviado pelo plantonista."; return desenhar(); }
     try {
@@ -146,26 +147,26 @@
   const nomeDe = (id) => { const p = rota && rota.paradas.find((q) => q.id === id); return p ? p.cliente : "Parada"; };
 
   // Resultado visivel: o que esta na fila vale mais do que o que veio do servidor.
-  function resultado(p) { const f = fila[p.id]; if (f) return f.r ? { r: f.r, motivo: f.motivo, por: f.por, quando: f.quando, foto: !!f.foto || p.temFoto, lacrados: f.lacrados, semIda: f.r === "nao" && f.foi === false, espera: true } : null; return p.res; }
+  function resultado(p) { const f = fila[p.id]; if (f) return f.r ? { r: f.r, motivo: f.motivo, por: f.por, quando: f.quando, foto: f.foto ? (f.foto2 ? 2 : 1) : p.temFoto ? 1 : 0, lacrados: f.lacrados, semIda: f.r === "nao" && f.foi === false, espera: true } : null; return p.res; }
 
   function agora() { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; }
   async function salvar(id, r) {
     const x = { id, r, por: nome, motivo: r === "nao" ? (motivo === "Outro motivo" ? texto.trim() : motivo) : "", quando: agora() };
     const lx = lacrados(rota.paradas.find((q) => q.id === id)); if (lx) x.lacrados = lx;
-    if (foto) { x.foto = foto; x.fotoDe = fotoDe; }
+    if (fotos.length) { x.foto = fotos[0].d; if (fotos[1]) x.foto2 = fotos[1].d; x.fotoDe = fotos.some((f) => f.gal) ? "galeria" : ""; }
     if (r === "nao") x.foi = foi;
-    await porNaFila(x); form = null; lac = {}; foto = motivo = texto = ""; falha = "";
+    await porNaFila(x); form = null; lac = {}; fotos = []; motivo = texto = ""; falha = "";
     if (r) aberta = null;                                 // fica tudo recolhido: abrir a seguinte confundia com a que acabou de fechar
     desenhar(); enviarFila();
   }
 
-  function lerFoto(arq) {
-    if (!arq) return;
+  function lerFoto(arq, gal) {                                // ate 2 por parada
+    if (!arq || fotos.length >= 2) return;
     const url = URL.createObjectURL(arq), im = new Image();
     im.onload = () => {
       const e = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
       c.width = Math.round(im.naturalWidth * e); c.height = Math.round(im.naturalHeight * e);
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); foto = c.toDataURL("image/jpeg", 0.7);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); if (form && fotos.length < 2) fotos.push({ d: c.toDataURL("image/jpeg", 0.7), gal });
       URL.revokeObjectURL(url); desenhar();
     };
     im.onerror = () => { URL.revokeObjectURL(url); falha = "Não consegui ler essa foto. Tente tirar outra."; desenhar(); };
@@ -277,18 +278,19 @@
       h += `<div class="det"><div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
         ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}${contato(p)}`;
       if (r) {
-        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? " Foto enviada." : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
+        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.horaPor ? ` por ${esc(r.por)}. Hora corrigida para ${esc(r.quando.slice(11))} ${r.horaPor === "plantonista" ? "pelo plantonista" : `por ${esc(r.horaPor)} no Painel`}.` : `${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.`}${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? (r.foto > 1 ? " 2 fotos enviadas." : " Foto enviada.") : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
       } else if (!form) {
         h += `<div class="bt dois"><button class="pri feito" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec naofoi" data-a="nao">Não consegui</button></div>`;
       } else {
-        const obrig = form === "ok" && p.op === "MONTAGEM", temFoto = foto || (form === "ok" && p.temFoto);
+        const obrig = form === "ok" && p.op === "MONTAGEM", temFoto = fotos.length || (form === "ok" && p.temFoto);
         h += '<div class="bt">';
         if (form === "nao") h += `<label>O que aconteceu?<select id="mot"><option value="">Escolha o motivo</option>${motivosDe(p).map((m) => `<option ${m === motivo ? "selected" : ""}>${m}</option>`).join("")}</select></label>${motivo === "Outro motivo" ? `<label>Escreva em poucas palavras<input id="txt" type="text" maxlength="80" value="${esc(texto)}"></label>` : ""}<label>Vocês foram até o local?<select id="foi">${[["1", "Sim"], ["", "Não"]].map((o) => `<option value="${o[0]}" ${!!o[0] === foi ? "selected" : ""}>${o[1]}</option>`).join("")}</select></label>`;
         else h += formLacrados(p) + `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : (p.op === "ENTREGA" ? "Se quiser, tire uma foto para comprovar a entrega ou algum problema." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar.")}</div>`;
-        if (foto) h += `<img class="foto" src="${foto}" alt="Foto escolhida">`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo.</div>';
+        if (form === "nao") h += "<b>Foto (opcional)</b>";
+        if (fotos.length) h += `<div class="fts">${fotos.map((f, k) => `<div><img class="foto" src="${f.d}" alt="Foto ${k + 1}"><button data-a="tirafoto" data-i="${k}" aria-label="Remover foto ${k + 1}">Remover</button></div>`).join("")}</div>`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo. Se mandar outra, ela é trocada.</div>';
         const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : (!obrig || temFoto) && lacOk(p);
-        h += `${form === "nao" ? '<b>Foto (opcional)</b>' : ""}<div class="bt dois"><button class="sec cam" data-a="foto">${CAMERA}${foto ? "Tirar outra" : "Tirar foto"}</button><button class="sec cam" data-a="galeria">${GALERIA}Galeria</button></div><div class="bt dois"><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div></div>`;
+        h += `${fotos.length < 2 ? `<div class="bt dois"><button class="sec cam" data-a="foto">${CAMERA}${fotos.length ? "Tirar outra" : "Tirar foto"}</button><button class="sec cam" data-a="galeria">${GALERIA}Galeria</button></div>` : ""}<div class="soft p">Até 2 fotos.</div><div class="bt dois"><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div></div>`;
       }
       h += "</div>";
     }
@@ -323,13 +325,14 @@
     else if (a === "msg") { folha.k = folha.k === +i ? -1 : +i; const q = rota.paradas.find((x) => x.id === folha.id), g = folha.k >= 0 && mensagens(q)[folha.k]; folha.calc = g && g.calc ? faltam(q) : 0; folha.min = folha.calc; return folhaNova(); }
     else if (a === "min") { folha.min = +i; return folhaNova(); }
     else if (a === "lac") { if (i === "nenhum") lac = lac.nenhum ? {} : { nenhum: 1 }; else { delete lac.nenhum; if (lac[i] === undefined) lac[i] = ""; else delete lac[i]; } const y = scrollY; desenhar(); scrollTo(0, y); return; }
-    else if (a === "abrir") { aberta = aberta === i ? null : i; form = null; lac = {}; foto = motivo = texto = ""; }
-    else if (a === "ok" || a === "nao") { form = a; foto = motivo = texto = ""; lac = {}; const px = rota.paradas.find((q) => !resultado(q) && !q.sede); foi = !px || px.id === aberta; }
-    else if (a === "cancelar") { form = null; lac = {}; foto = motivo = texto = ""; }
+    else if (a === "abrir") { aberta = aberta === i ? null : i; form = null; lac = {}; fotos = []; motivo = texto = ""; }
+    else if (a === "ok" || a === "nao") { form = a; fotos = []; motivo = texto = ""; lac = {}; const px = rota.paradas.find((q) => !resultado(q) && !q.sede); foi = !px || px.id === aberta; }
+    else if (a === "cancelar") { form = null; lac = {}; fotos = []; motivo = texto = ""; }
+    else if (a === "tirafoto") { fotos.splice(+i, 1); const y = scrollY; desenhar(); scrollTo(0, y); return; }
     else if (a === "foto") { document.getElementById("cam").click(); return; }
     else if (a === "galeria") { document.getElementById("gal").click(); return; }
     else if (a === "salvar") { b.disabled = true; salvar(i, form); return; }
-    else if (a === "reabrir") { foto = ""; salvar(i, ""); aberta = i; return; }
+    else if (a === "reabrir") { fotos = []; salvar(i, ""); aberta = i; return; }
     else if (a === "usar" || a === "outro") { const n = a === "usar" ? i : document.getElementById("outro").value.trim(); if (!n) return; nome = n; trocando = false; guardar("nome", n); }
     else if (a === "trocar") trocando = true;
     else if (a === "ciente") aviso = "";
@@ -337,7 +340,7 @@
     desenhar();
   });
   app.addEventListener("change", (e) => {
-    if (e.target.id === "cam" || e.target.id === "gal") { if (e.target.files[0]) fotoDe = e.target.id === "gal" ? "galeria" : ""; lerFoto(e.target.files[0]); }
+    if (e.target.id === "cam" || e.target.id === "gal") lerFoto(e.target.files[0], e.target.id === "gal");
     if (e.target.id === "foi") foi = !!e.target.value;
     if (e.target.id === "mot") { motivo = e.target.value; desenhar(); if (motivo === "Outro motivo") document.getElementById("txt").focus(); }
   });
