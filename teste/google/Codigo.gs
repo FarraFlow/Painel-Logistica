@@ -21,7 +21,8 @@
  *     POST { acao:"enviar_dias", DIAS, ... }  -> macro do mapa
  *     POST { acao:"salvar_barris", ... }     -> aba Barris do painel
  *     GET  ?acao=dados                       -> tudo que o painel le
- *     A aba BARRIS nunca e apagada pela macro. A aba ALOCACAO e refeita
+ *     POST { acao:"limpar_semana" }          -> macro LimparPainelTeste
+ *     A aba BARRIS so muda na limpeza da semana, e o que sai vai para BARRIS_ANTIGOS. A aba ALOCACAO e refeita
  *     sozinha a cada envio ou gravacao: e a tabela unica que o agente le.
  *     Aba USUARIOS (arquivo Login.gs): nome, senha e funcao de cada pessoa.
  *     Sem essa propriedade, o painel pede so o nome.
@@ -63,7 +64,7 @@ function doPost(e) {
     // Login do painel (Login.gs). So a pagina do freteiro e a macro do Excel ficam de fora.
     var acao = String(payload.acao || '');
     if (acao === 'entrar') return jsonOut(loginEntrar(payload));
-    if (acao && acao !== 'enviar_dias' && !/^equipe_/.test(acao)) {
+    if (acao && acao !== 'enviar_dias' && acao !== 'limpar_semana' && !/^equipe_/.test(acao)) {
       var usuario = loginDe(payload.token);
       if (!usuario) return jsonOut(erroObj('LOGIN', 'Entre com seu nome e senha.'));
       payload.usuario = usuario;
@@ -88,6 +89,10 @@ function doPost(e) {
     // Macro EnviarAlocacao: pedidos dos dias marcados
     if (payload.acao === 'enviar_dias') {
       return receberDias(payload);
+    }
+    // Macro LimparPainelTeste: troca de semana (Barris.gs)
+    if (payload.acao === 'limpar_semana') {
+      return limparSemana();
     }
     // Pagina da equipe e aba Acompanhamento (arquivo Equipe.gs)
     if (/^(equipe|ac)_/.test(String(payload.acao || ''))) {

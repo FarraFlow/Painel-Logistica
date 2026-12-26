@@ -6,6 +6,7 @@
  *   PED_QTD     quantidades por pedido                  (macro)
  *   EQUIP_ALOC  chopeiras, extratoras e cilindros       (macro)
  *   BARRIS      numeros informados no painel            (so o painel grava)
+ *   BARRIS_ANTIGOS  numeros de semanas anteriores       (limparSemana)
  *   ALOCACAO    tabela unica, refeita automaticamente   (o agente le)
  **********************************************************************/
 
@@ -219,6 +220,77 @@ function receberDias(p) {
   } finally {
     trava.releaseLock();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Troca de semana (macro LimparPainelTeste)
+// ---------------------------------------------------------------------------
+/* Limpa os dados da semana que passou.
+   Sai tudo: ROTAS, EQUIP_DET, EQUIP, CONTATOS (a macro manda de novo ao publicar).
+   Sai o que e de dia anterior a hoje: AJUSTES, PREVISOES, ACESSOS.
+   Pedidos e barris: fica quem ainda esta com o cliente (recolha nao concluida).
+   Numeros de barril que saem vao para BARRIS_ANTIGOS. Nada mais e tocado:
+   HISTORICO, STATUS, ENCAIXES, ADIADAS, HORAS_ROTA, LOG_PAINEL, USUARIOS, PRODUTOS. */
+var DIAS_SEM_DATA = 15;   // barril de pedido sem data conhecida: fica por esse prazo
+
+function limparSemana() {
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(30000)) return resposta(false, 'Outra gravacao em andamento. Tente de novo.');
+  try {
+    var hoje = eqHoje(), hojeIso = hoje.split('/').reverse().join('-'), ord = eqOrd(hoje);
+    var pedidos = lerAba('PEDIDOS'), barris = lerAba('BARRIS'), ficha = {}, voltou = {}, falhou = {}, adiada = {};
+    pedidos.forEach(function (p) { ficha[p.Pedido] = p; });
+    lerStatus().forEach(function (s) { if (s.operacao === 'RECOLHA') (s.status === 'ok' ? voltou : falhou)[s.pedido] = true; });
+    lerAba('HISTORICO').forEach(function (h) { if (h.Operacao === 'RECOLHA' && h.Resultado) (h.Resultado === 'ok' ? voltou : falhou)[h.Pedido] = true; });
+    lerAba('ADIADAS').forEach(function (a) { if (eqOrd(a.ParaData) >= ord) adiada[a.Id.split('|')[0]] = true; });
+
+    var fica = function (ped, quando) {
+      if (voltou[ped]) return false;
+      if (falhou[ped] || adiada[ped]) return true;
+      var p = ficha[ped], iso = /^\d{4}-\d\d-\d\d$/;
+      if (p && p.Entrega >= hojeIso) return true;
+      if (p && iso.test(p.Recolha)) return p.Recolha >= hojeIso;
+      var base = p && iso.test(p.Entrega) ? p.Entrega.split('-').reverse().join('/') : String(quando || '').slice(0, 10);
+      return /^\d{2}\/\d{2}\/\d{4}$/.test(base) && eqOrd(base) >= eqOrd(eqMais(hoje, -DIAS_SEM_DATA));
+    };
+
+    // 1) Guarda os numeros que vao sair, antes de tirar qualquer coisa.
+    var saem = barris.filter(function (b) { return !fica(b.Pedido, b.Quando); }), agora = eqAgora();
+    guardarBarris(saem.filter(function (b) { return b.Barril; }).map(function (b) {
+      var p = ficha[b.Pedido] || {}; b.Cliente = p.Cliente || ''; b.Entrega = p.Entrega || ''; b.Recolha = p.Recolha || ''; b.ArquivadoEm = agora; return b;
+    }));
+    // 2) Limpa.
+    var ficam = barris.filter(function (b) { return saem.indexOf(b) < 0; });
+    manterLinhas('BARRIS', function (b) { return fica(b.Pedido, b.Quando); });
+    ['PEDIDOS', 'PED_QTD', 'EQUIP_ALOC'].forEach(function (n) { manterLinhas(n, function (l) { return fica(l.Pedido, ''); }); });
+    ['ROTAS', 'EQUIP_DET', 'EQUIP', 'CONTATOS'].forEach(function (n) { manterLinhas(n, function () { return false; }); });
+    ['AJUSTES', 'ACESSOS'].forEach(function (n) { manterLinhas(n, function (l) { return eqOrd(l.Data) >= ord; }); });
+    manterLinhas('PREVISOES', function (l) { return eqOrd(l.Chave.slice(0, 10)) >= ord; });
+    refazerAlocacao();
+    SpreadsheetApp.flush();
+    var comNum = function (l) { return l.filter(function (b) { return b.Barril; }).length; };
+    return resposta(true, 'Barris liberados: ' + comNum(saem) + '. Barris que continuam com clientes: ' + comNum(ficam) + '.');
+  } finally { trava.releaseLock(); }
+}
+
+function manterLinhas(nome, testa) {                    // regrava a aba so com o cabecalho e as linhas que passam
+  var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nome);
+  if (!aba || aba.getLastRow() < 2) return;
+  var nC = aba.getLastColumn(), v = aba.getRange(1, 1, aba.getLastRow(), nC).getValues();
+  var objs = lerAba(nome), novo = [v[0]].concat(v.slice(1).filter(function (l, i) { return testa(objs[i]); }))
+    .map(function (l) { return l.map(function (c) { return c == null ? '' : String(c); }); });
+  if (novo.length === v.length) return;
+  aba.clearContents();
+  aba.getRange(1, 1, novo.length, nC).setNumberFormat('@').setValues(novo);
+}
+
+function guardarBarris(lista) {
+  if (!lista.length) return;
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), aba = ss.getSheetByName('BARRIS_ANTIGOS'), cab = CAB_BARRIS.concat(['Cliente', 'Entrega', 'Recolha', 'ArquivadoEm']);
+  if (!aba) { aba = ss.insertSheet('BARRIS_ANTIGOS'); aba.getRange(1, 1, 1, cab.length).setNumberFormat('@').setValues([cab]); }
+  var ini = aba.getLastRow() + 1, falta = ini + lista.length - 1 - aba.getMaxRows();
+  if (falta > 0) aba.insertRowsAfter(aba.getMaxRows(), falta);
+  aba.getRange(ini, 1, lista.length, cab.length).setNumberFormat('@').setValues(lista.map(function (b) { return cab.map(function (c) { return String(b[c] == null ? '' : b[c]); }); }));
 }
 
 // ---------------------------------------------------------------------------

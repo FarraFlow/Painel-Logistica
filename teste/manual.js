@@ -15,6 +15,10 @@ const MANUAL = (() => {
       ['Rotina do dia, passo a passo', [
         ['n', ['Publique as rotas pela planilha.', 'Em **Barris**, preencha o número dos barris que faltam.', 'Em **Acompanhamento**, toque em **Enviar Rota** e mande o link para cada equipe.', 'Informe o **Início** de cada rota em **Início e Término**.', 'Acompanhe as baixas e os avisos em vermelho. Resolva o que aparecer em **Para decidir**.', 'Quando a equipe voltar, informe o **Término**. O link do freteiro fecha.']],
       ]],
+      ['Troca de semana', [
+        ['n', ['Na planilha de rotas, rode a macro **LimparPainelTeste** antes da primeira publicação da semana.', 'Publique as rotas da semana nova.', 'Envie os pedidos para a aba Barris.']],
+        ['l', ['**Sai:** rotas, contatos, equipamentos e pedidos da semana anterior.', '**Fica:** histórico, fotos, encaixes, usuários e produtos.', '**Barris já recolhidos** ficam livres para um pedido novo. **Barris que ainda estão com o cliente** continuam no pedido até a recolha.']],
+      ]],
       ['Para que serve cada aba', [
         ['l', ['**Rotas:** as rotas do dia para consulta, na visão Detalhada ou Geral. As mudanças feitas no Acompanhamento aparecem aqui.', '**Barris:** número dos barris de cada pedido.', '**Vendedor:** pedidos de um vendedor, com a mensagem pronta para o cliente.', '**Acompanhamento:** o dia em andamento. É onde o plantonista trabalha.', '**Encaixes:** pedidos que entraram depois das rotas prontas.', '**Histórico:** o que já foi feito, com foto e motivo.']],
         ['p', 'Os botões dos dias, no topo, valem para todas as abas, menos o Histórico.'],
@@ -94,7 +98,7 @@ const MANUAL = (() => {
     ['Outras abas', [
       ['Preencher o número dos barris', [
         ['n', ['Em **Barris**, veja os **Pendentes** ou busque pelo pedido ou cliente.', 'Digite o número de cada barril.', 'Toque em **Salvar este pedido** ou em **Salvar tudo**.']],
-        ['p', 'Os números continuam salvos quando a planilha é publicada de novo. Se o item do pedido mudar, aparece para conferir.'],
+        ['p', 'Os números continuam salvos quando a planilha é publicada de novo. Na troca de semana, saem os dos pedidos já recolhidos. Se o item do pedido mudar, aparece para conferir.'],
         ['a', 'Ao trocar um número já salvo, corrija também no Beer Sales se o barril já estiver alocado lá.'],
       ]],
       ['Avisar o cliente pelo vendedor', [
