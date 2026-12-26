@@ -65,7 +65,7 @@ function encLimpa(x) {
     .filter(function (b) { return [10, 20, 30, 50].indexOf(b.t) >= 0 && b.q; });
   var tot = function (t) { return barris.length ? barris.reduce(function (s, b) { return s + (b.t === t ? b.q : 0); }, 0) : n(x['B' + t]); }, eq = x.eq || {};
   return { id: ped ? ped + '|' + op : chave ? '@enc' + chave + '|' + op : '', pedido: ped, op: op, cliente: M(x.cliente, 90), empresa: M(x.empresa, 30), vendedor: M(x.vendedor, 40),
-    local: M(x.local, 50), regiao: '', endereco: M(x.endereco, 160), previo: '', partir: encHora(x.partir), evento: encHora(x.evento),
+    local: M(x.local, 50), regiao: '', endereco: M(x.endereco, 160), previo: '', partir: encHora(x.partir), evento: encHora(x.evento), data: op === 'RECOLHA' ? '' : encData(x.data),   // data do evento
     B10: tot(10), B20: tot(20), B30: tot(30), B50: tot(50), barris: barris, eq: { chop: M(eq.chop, 80), extr: M(eq.extr, 80), cil: M(eq.cil, 80) }, itens: eqLivre(x.itens, 300) };
 }
 function encNums(s) { return String(s || '').split(/[,;]/).map(function (v) { return v.trim(); }).filter(String); }
@@ -104,13 +104,21 @@ function encNoExcel(pool, id, p) {
   })[0] || '';
 }
 
+// Rota em um dia diferente do evento (montagem na vespera): a hora vem com a data do evento.
+function encEvento(q, data) { return q.data && q.data !== data && q.evento ? q.data.slice(0, 5) + ' ' + q.evento : q.evento; }
+// Encaixado em um dia e publicado depois pelo Excel em outro: o painel avisa para alguem decidir.
+function encOutroDia(ctx, p, dia) {
+  var l = p.pedido && ctx.rotas.filter(function (r) { return r.Pedido === p.pedido && r.Dia !== dia && (String(r.Operacao).toUpperCase().trim() === 'RECOLHA') === (p.op === 'RECOLHA'); })[0];
+  return l ? ctx.datas[l.Dia] || '' : '';
+}
+
 // Chamado pelo eqMontarDia: encaixes aprovados do dia que o Excel ainda nao trouxe.
 function encDoDia(ctx, data, pool) {
   var out = [];
   ctx.encaixes.forEach(function (e) {
     if (e.Estado !== 'ok' || e.Data !== data) return;
     var p = JSON.parse(e.Parada), ex = encNoExcel(pool, e.Id, p);
-    if (!ex) { p.id = e.Id; p.encaixe = true; out.push({ Id: e.Id, Pos: Number(e.Pos) || 0, ParaRota: e.Rota, parada: p }); return; }
+    if (!ex) { p.id = e.Id; p.encaixe = true; p.repete = encOutroDia(ctx, p, Object.keys(ctx.datas).filter(function (k) { return ctx.datas[k] === data; })[0]); out.push({ Id: e.Id, Pos: Number(e.Pos) || 0, ParaRota: e.Rota, parada: p }); return; }
     var de = data + '|' + e.Id, para = data + '|' + ex;          // baixa dada antes acompanha o pedido do Excel
     if (ex !== e.Id && ctx.hist[de] && !ctx.hist[para]) ctx.hist[para] = ctx.hist[de];
   });
@@ -121,9 +129,8 @@ function encDoDia(ctx, data, pool) {
 // Acoes do painel (todas com login)
 // ---------------------------------------------------------------------------
 function acEncLista(p) {
-  // p.data: evento em um dia que ainda nao foi publicado no painel (so consulta).
-  var ctx = eqContexto(), fora = encData(p.data); if (fora && Object.keys(ctx.datas).some(function (k) { return ctx.datas[k] === fora; })) fora = '';
-  var data = fora || ctx.datas[p.dia], d = fora ? { rotas: [] } : eqMontarDia(ctx, p.dia), site = [], aviso = '';
+  // p.dia: dia da rota que vai receber o pedido. p.data: data do evento (vazio = o mesmo dia).
+  var ctx = eqContexto(), dRota = ctx.datas[p.dia], data = encData(p.data) || dRota, site = [], aviso = '';
   try { site = encLerSite(); } catch (e) { Logger.log('Site: ' + e); aviso = 'Não consegui abrir a planilha de pedidos do site. Use Colar mensagem ou Digitar.'; }
   var naRota = {}; ctx.rotas.forEach(function (r) { if (String(r.Operacao).toUpperCase().trim() !== 'RECOLHA') naRota[r.Pedido] = 1; });
   var meus = {}; ctx.encaixes.forEach(function (e) { var q = JSON.parse(e.Parada); if (q.pedido && q.op !== 'RECOLHA') meus[q.pedido] = 1; });
@@ -131,18 +138,23 @@ function acEncLista(p) {
   todos.forEach(function (x) { x.barris.forEach(function (b) { if (b.p) nomes[b.p] = 1; }); });
   lerAba('ALOCACAO').forEach(function (e) { var n = String(e.Descricao || '').toUpperCase().replace(/\s*\d+\s*L(TS?)?\s*$/, '').trim(); if (e.Tipo === 'BARRIL' && n) nomes[n] = 1; });
   var itens = todos.filter(function (x) { return x.data === data && !(x.pedido && (naRota[x.pedido] || meus[x.pedido])); });
-  var pool = {}, onde = {}; d.rotas.forEach(function (r) { r.paradas.forEach(function (q) { onde[q.id] = r.rota; if (!q.encaixe) pool[q.id] = q; }); });
+  var dias = {}, doDia = function (dt) {                 // rotas do dia de cada encaixe
+    if (dias[dt]) return dias[dt];
+    var k = Object.keys(ctx.datas).filter(function (x) { return ctx.datas[x] === dt; })[0], o = { dia: k || '', pool: {}, onde: {} };
+    if (k) eqMontarDia(ctx, k).rotas.forEach(function (r) { r.paradas.forEach(function (q) { o.onde[q.id] = r.rota; if (!q.encaixe) o.pool[q.id] = q; }); });
+    return (dias[dt] = o);
+  };
   var feitos = [];
   ctx.encaixes.forEach(function (e) {
-    if (e.Data !== data) return;
-    var q = JSON.parse(e.Parada), ex = encNoExcel(pool, e.Id, q), o = q; o.id = e.Id; o.telefone = e.Telefone; o.obs = e.Obs; o.recolha = e.Recolha; o.origem = e.Origem;
+    var q = JSON.parse(e.Parada); if (e.Data !== dRota && (q.data || e.Data) !== data) return;
+    var m = doDia(e.Data), pool = m.pool, onde = m.onde, ex = encNoExcel(pool, e.Id, q), o = q; o.id = e.Id; o.telefone = e.Telefone; o.obs = e.Obs; o.recolha = e.Recolha; o.origem = e.Origem;
     if (e.Id.indexOf('@enc') === 0) o.chave = e.Id.slice(4).split('|')[0];
-    if (ex) { if (e.Estado === 'ok') feitos.push({ p: o, estado: 'ok', rota: onde[ex], quem: e.Quem, excel: true }); return; }
-    if (e.Estado === 'aguarda' || (e.Estado === 'ok' && !onde[e.Id])) { o.semRota = e.Estado === 'ok'; itens.unshift(o); return; }
-    feitos.push({ p: o, estado: e.Estado, rota: onde[e.Id] || '', motivo: e.Motivo, quem: e.Quem, quando: e.Quando });
+    if (ex) { if (e.Estado === 'ok') feitos.push({ p: o, estado: 'ok', rota: onde[ex], dia: m.dia, data: e.Data, quem: e.Quem, excel: true }); return; }
+    if (e.Estado === 'aguarda' || (e.Estado === 'ok' && m.dia && !onde[e.Id])) { o.semRota = e.Estado === 'ok'; itens.unshift(o); return; }
+    feitos.push({ p: o, estado: e.Estado, rota: onde[e.Id] || (e.Estado === 'ok' ? e.Rota : ''), dia: m.dia, data: e.Data, motivo: e.Motivo, quem: e.Quem, quando: e.Quando });
   });
   itens.concat(feitos.map(function (f) { return f.p; })).forEach(function (x) { var a = encAvisos(x.obs, x.op); x.pgto = a.pgto; x.consig = a.consig; });
-  return { ok: true, dia: p.dia, data: data, fora: !!fora, itens: itens, feitos: feitos.reverse(), aviso: aviso, produtos: Object.keys(nomes).sort().slice(0, 500) };
+  return { ok: true, dia: p.dia, data: data, itens: itens, feitos: feitos.reverse(), aviso: aviso, produtos: Object.keys(nomes).sort().slice(0, 500) };
 }
 
 function acEncaixar(p) {
@@ -152,6 +164,8 @@ function acEncaixar(p) {
   var r = eqAcharRota(d, p.rota); if (!r || r.quebrou) return erroObj('DADOS', 'Rota não encontrada.');
   var pool = {}; d.rotas.forEach(function (o) { o.paradas.forEach(function (q) { pool[q.id] = q; }); });
   var ja = encNoExcel(pool, x.id, x); if (ja) return erroObj('JA', 'Este pedido já está na Rota ' + eqAcharParada(d, ja).rota.rota + '.');
+  var antes = ctx.encaixes.filter(function (e) { return e.Id === x.id && e.Estado === 'ok' && e.Data !== d.data && Object.keys(ctx.datas).some(function (k) { return ctx.datas[k] === e.Data; }); })[0];
+  if (antes) return erroObj('JA', 'Este pedido já foi encaixado na Rota ' + antes.Rota + ' de ' + antes.Data.slice(0, 5) + '. Desfaça lá antes de trocar o dia.');
   var pend = eqPendentes(r).map(function (q) { return q.id; }); pend.splice(Math.max(0, Math.min(Number(p.pos) || 0, pend.length)), 0, x.id);
   var aj = eqAjusteAtual(ctx, d); aj.ordem[r.rota] = eqMesclar(r.paradas, pend);
   var recolha = x.op === 'RECOLHA' ? '' : encData((p.parada || {}).recolha);
@@ -159,12 +173,12 @@ function acEncaixar(p) {
   eqGravarAjuste(d, aj, p.quemNome);
   if (r.termino || r.fechada) eqReabrirRota(d, r, p.quemNome);
   if (recolha) {                                        // a recolha espera a vez dela no dia certo
-    var rc = {}; Object.keys(x).forEach(function (k) { rc[k] = x[k]; }); rc.op = 'RECOLHA'; rc.id = x.id.split('|')[0] + '|RECOLHA'; rc.partir = rc.evento = '';
+    var rc = {}; Object.keys(x).forEach(function (k) { rc[k] = x[k]; }); rc.op = 'RECOLHA'; rc.id = x.id.split('|')[0] + '|RECOLHA'; rc.partir = rc.evento = rc.data = '';
     var tem = ctx.rotas.some(function (l) { return x.pedido && l.Pedido === x.pedido && String(l.Operacao).toUpperCase().trim() === 'RECOLHA'; }) ||
               ctx.encaixes.some(function (e) { return e.Id === rc.id && e.Estado === 'ok'; });
     if (!tem) encGravar(rc, p, { Data: recolha, Rota: '', Pos: '', Estado: 'aguarda', Recolha: '' });
   }
-  eqLog(d.data, p.quemNome, 'encaixou ' + x.cliente + ' (' + x.op + (x.pedido ? ' #' + x.pedido : '') + ') na Rota ' + r.rota);
+  eqLog(d.data, p.quemNome, 'encaixou ' + x.cliente + ' (' + x.op + (x.pedido ? ' #' + x.pedido : '') + ') na Rota ' + r.rota + (x.data && x.data !== d.data ? ', com evento em ' + x.data.slice(0, 5) : ''));
   eqSoltar(d.data, p.quemNome);
   eqRecalcular(p.dia, r.rota);
   return eqResposta();
