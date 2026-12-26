@@ -41,7 +41,10 @@ function encDoSite(l) {
     else if (i.tipo === 'copos_extras') itens.push(i.nome || 'Copos');
   });
   if (l.Equipamento) itens.push(l.Equipamento);
-  var obs = l['Observações'] || '', op = l.Modalidade === 'Delivery Completo' || l.Modalidade === 'Aluguel de Chopeira' ? 'MONTAGEM' : 'ENTREGA';
+  var obs = l['Observações'] || '', hE = encHora(l['Hora Entrega Dedicada']), dR = l['Dia Recolha Dedicada'] || '', hR = encHora(l['Hora Recolha Dedicada']);
+  if (hE && !/entrega dedicada/i.test(obs)) obs += (obs && '. ') + 'ENTREGA DEDICADA AS ' + hE;
+  if ((dR || hR) && !/recolha dedicada/i.test(obs)) obs += (obs && '. ') + ('RECOLHA DEDICADA ' + dR + (hR ? ' AS ' + hR : '')).replace(/ +/g, ' ');
+  var op = l.Modalidade === 'Delivery Completo' || l.Modalidade === 'Aluguel de Chopeira' ? 'MONTAGEM' : 'ENTREGA';
   return { pedido: l['Pedido BS'], op: op, cliente: l.Cliente, empresa: l.Empresa, vendedor: l.Vendedor, local: l.Bairro,
     endereco: [[l.Rua, l.Numero].filter(String).join(', '), [l.Bairro, l.Cidade].filter(String).join(', ')].filter(String).join(' - '),
     partir: encHora(l['Hora Entrega Dedicada'] || l['Entrega a Partir']), evento: encHora(l['Hora do Evento']),
@@ -77,9 +80,19 @@ function encEquip(x) {
   (x.barris || []).forEach(function (b) { var n = encNums(b.n); for (var i = 0; i < Math.max(b.q, n.length); i++) out.push({ cat: 'BARRIL', n: n[i] || '', d: b.t + 'L', produto: b.p }); });
   return out;
 }
+// "ENTREGA DEDICADA: 19/12/2026 AS 10H", "RECOLHA DEDICADA EM 20/12/2026 AS 14H", "RECOLHA DEDICADA SABADO AS 22H".
+// A data so aparece quando nao e a do dia da rota.
+function encDedicada(t, op, data) {
+  if (['MONTAGEM', 'ENTREGA', 'RECOLHA'].indexOf(op) < 0) return '';
+  var m = new RegExp('\\b' + (op === 'RECOLHA' ? 'RECOLHA' : '(?:ENTREGA|MONTAGEM)') + '\\s+DEDICADA\\b([^\\n]{0,60})', 'i').exec(t);
+  if (!m || /\b(nao|sem)\s*$/i.test(t.slice(0, m.index)) || /^\W*nao\b/i.test(m[1])) return '';
+  var r = m[1].split(/\b(?:ENTREGA|RECOLHA|MONTAGEM)\b/i)[0], h = /\b(\d{1,2})\s*(?:H|:)\s*(\d{2})?/i.exec(r), d = /\b(\d{1,2})\/(\d{1,2})\b/.exec(r);
+  var dia = d ? ('0' + d[1]).slice(-2) + '/' + ('0' + d[2]).slice(-2) : '';
+  return 'Dedicada' + (dia && data && dia !== data.slice(0, 5) ? ' ' + dia : '') + (h ? ' às ' + ('0' + h[1]).slice(-2) + 'H' + (h[2] && h[2] !== '00' ? h[2] : '') : '');
+}
 // Avisos lidos da observacao. As mesmas regras estao em equipe/index.html (pagamento e consignado).
-function encAvisos(obs, op) {
-  var t = String(obs || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), out = { pgto: '', consig: op === 'RECOLHA' && /consigna/i.test(t) };
+function encAvisos(obs, op, data) {
+  var t = String(obs || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), out = { pgto: '', consig: op === 'RECOLHA' && /consigna/i.test(t), ded: encDedicada(t, op, data) };
   if (op !== 'MONTAGEM' && op !== 'ENTREGA') return out;
   var m = /\b(?:paga|pagar|pagara|pagamento|pgto)\b[^\n.]{0,30}?\b(?:no dia|na entrega|no local|na hora)\b|\bcobrar\b(?=[^\n]{0,30}R\$)/i.exec(t);
   if (!m || /\b(nao|ja)\s+(?:foi\s+|vai\s+|precisa\s+)?$/i.test(t.slice(0, m.index))) return out;
@@ -131,7 +144,7 @@ function encDoDia(ctx, data, pool) {
 function acEncLista(p) {
   // p.data: data do evento (vazio = a do dia aberto). A lista e so por ela; a rota e escolhida depois, no quadro.
   var ctx = eqContexto(), data = encData(p.data) || ctx.datas[p.dia], site = [], aviso = '';
-  try { site = encLerSite(); } catch (e) { Logger.log('Site: ' + e); aviso = 'Não consegui abrir a planilha de pedidos do site. Use Colar mensagem ou Digitar.'; }
+  try { site = encLerSite(); } catch (e) { Logger.log('Site: ' + e); aviso = 'Não consegui abrir a planilha de pedidos do site. Use Colar mensagem.'; }
   var naRota = {}; ctx.rotas.forEach(function (r) { if (String(r.Operacao).toUpperCase().trim() !== 'RECOLHA') naRota[r.Pedido] = 1; });
   var meus = {}; ctx.encaixes.forEach(function (e) { var q = JSON.parse(e.Parada); if (q.pedido && q.op !== 'RECOLHA') meus[q.pedido] = 1; });
   var todos = site.map(encDoSite), nomes = {};
@@ -153,7 +166,7 @@ function acEncLista(p) {
     if (e.Estado === 'aguarda' || (e.Estado === 'ok' && m.dia && !onde[e.Id])) { o.semRota = e.Estado === 'ok'; itens.unshift(o); return; }
     feitos.push({ p: o, estado: e.Estado, rota: onde[e.Id] || (e.Estado === 'ok' ? e.Rota : ''), dia: m.dia, data: e.Data, motivo: e.Motivo, quem: e.Quem, quando: e.Quando });
   });
-  itens.concat(feitos.map(function (f) { return f.p; })).forEach(function (x) { var a = encAvisos(x.obs, x.op); x.pgto = a.pgto; x.consig = a.consig; });
+  itens.concat(feitos.map(function (f) { return f.p; })).forEach(function (x) { var a = encAvisos(x.obs, x.op, data); x.pgto = a.pgto; x.consig = a.consig; x.ded = a.ded; });
   return { ok: true, dia: p.dia, data: data, itens: itens, feitos: feitos.reverse(), aviso: aviso, produtos: Object.keys(nomes).sort().slice(0, 500) };
 }
 

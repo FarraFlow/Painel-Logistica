@@ -44,7 +44,7 @@
   .par.MONTAGEM,.par.RECOLHA,.par.ENTREGA,.par.RECARGA,.par.OUTRO{background:var(--card);color:var(--ink);}
   .soft{color:var(--soft);} .p{font-size:14px;} .mono{font-family:'IBM Plex Mono',monospace;font-weight:600;}
   .ev{text-align:right;} .ev span{display:block;font-size:12px;color:var(--soft);font-weight:500;}
-  .st{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:7px;} .st.ok{background:#DDEED6;color:#24551F;} .st.nao{background:#F9D79F;color:#5E3A06;} .st.esp{background:#E3DDF5;color:#46308A;}
+  .st{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:7px;} .st.ok{background:#DDEED6;color:#24551F;} .st.nao{background:#FBE3DF;color:#8E2417;} .st.adi{background:#F9D79F;color:#5E3A06;} .st.pe{background:#FBF0BF;color:#5C4A00;} .lado{display:flex;flex-direction:column;gap:7px;align-items:flex-end;flex:none;align-self:flex-start;} .st.esp{background:#E3DDF5;color:#46308A;}
   .det{padding:0 12px 14px;display:flex;flex-direction:column;gap:11px;}
   .nome .pg{display:table;margin-top:6px;background:#F9D79F;color:#5E3A06;font-size:12.5px;font-weight:700;padding:3px 8px;border-radius:6px;}
   .nome .pd{display:block;font-size:13px;color:var(--soft);}
@@ -254,12 +254,12 @@
     }).join("") + `<a class="mini" style="width:100%;margin-top:4px" href="${esc(link(p))}" target="_blank" rel="noopener">Abrir conversa sem mensagem</a>`;
     return `<div class="fundo" data-a="fecha"><div class="folha" role="dialog" aria-modal="true" aria-label="${folha.tipo === "obs" ? "Observação do pedido" : "Mensagem para o cliente"}"><div class="t"><h2>${folha.tipo === "obs" ? "Observação" : "Mensagem para o cliente"}</h2><button class="mini" data-a="fecha">Fechar</button></div>${h}</div></div>`;
   }
-  function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st nao">${r.adiada ? "Adiada" : "Não feita"}</span>`; }
+  function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st ${r.adiada ? 'adi">Adiada' : 'nao">Não feita'}</span>`; }
 
   function parada(p) {
     if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
     const r = resultado(p), ab = aberta === p.id, ev = vazio(p.evento) ? "-" : p.evento, i = esc(p.id);
-    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span><span class="soft p">${esc(p.local)}</span>${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}</span>${r ? selo(r) : `<span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span>`}</button>`;
+    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span><span class="soft p">${esc(p.local)}</span>${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}</span>${r ? selo(r) : `<span class="lado"><span class="st pe">Pendente</span><span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span></span>`}</button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
         ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${vazio(p.itens) ? "" : `<div class="it"><span>Itens</span>${esc(p.itens)}</div>`}${contato(p)}`;

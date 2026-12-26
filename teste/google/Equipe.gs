@@ -258,7 +258,7 @@ function eqMontarDia(ctx, dia) {
     r.paradas = r.ids.map(function (id, i) {
       var p = {}, o = pool[id]; Object.keys(o).forEach(function (k) { p[k] = o[k]; });
       p.num = i + 1; p.res = eqResultado(ctx, data, dia, p);
-      var av = encAvisos(encObs(ctx)[id.split('|')[0]], p.op); p.pgto = av.pgto; p.consig = av.consig;   // Encaixes.gs
+      var av = encAvisos(encObs(ctx)[id.split('|')[0]], p.op, data); p.pgto = av.pgto; p.consig = av.consig; p.ded = av.ded;   // Encaixes.gs
       return p;
     });
     delete r.ids;
