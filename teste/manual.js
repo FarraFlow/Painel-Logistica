@@ -17,12 +17,12 @@ const MANUAL = (() => {
       ]],
       ['Troca de semana', [
         ['n', ['Na planilha de rotas, rode a macro **LimparPainelTeste** antes da primeira publicação da semana.', 'Publique as rotas da semana nova.', 'Envie os pedidos para a aba Barris.']],
-        ['l', ['**Sai:** rotas, contatos, equipamentos e pedidos da semana anterior.', '**Fica:** histórico, fotos, encaixes, usuários e produtos.', '**Barris já recolhidos** ficam livres para um pedido novo. **Barris que ainda estão com o cliente** continuam no pedido até a recolha.']],
+        ['l', ['**Sai:** rotas, contatos, equipamentos, pedidos e números de barril da semana anterior.', '**Fica:** histórico, fotos, encaixes, usuários, produtos e os pedidos com entrega de hoje em diante, com os barris deles.', '**Barris:** ficam livres para um pedido novo. Se o barril ainda está com o cliente, o controle é no Beer Sales.', '**Recolha na semana nova:** o app do freteiro continua mostrando o número do barril.']],
       ]],
       ['Para que serve cada aba', [
         ['l', ['**Rotas:** as rotas do dia para consulta, na visão Detalhada ou Geral. As mudanças feitas no Acompanhamento aparecem aqui.', '**Barris:** número dos barris de cada pedido.', '**Vendedor:** pedidos de um vendedor, com a mensagem pronta para o cliente.', '**Acompanhamento:** o dia em andamento. É onde o plantonista trabalha.', '**Encaixes:** pedidos que entraram depois das rotas prontas.', '**Histórico:** o que já foi feito, os barris que voltaram lacrados e as alterações de cada dia.']],
         ['p', 'Os botões dos dias, no topo, valem para todas as abas, menos Histórico e Manual.'],
-        ['p', 'No Acompanhamento, as rotas começam recolhidas. Toque no número da rota para abrir, ou em **Expandir todas**.'],
+        ['p', 'No Acompanhamento, as rotas começam recolhidas. Toque no número da rota para abrir, ou em **Expandir todas**. No celular, os botões da rota só aparecem com ela aberta.'],
       ]],
       ['Entrar no painel', [
         ['p', 'Use o seu nome e a senha de 4 números. O acesso não vence. O seu nome fica registrado em tudo o que você alterar.'],
@@ -105,7 +105,7 @@ const MANUAL = (() => {
     ['Outras abas', [
       ['Preencher o número dos barris', [
         ['n', ['Em **Barris**, veja os **Pendentes** ou busque pelo pedido ou cliente.', 'Digite o número de cada barril.', 'Toque em **Salvar este pedido** ou em **Salvar tudo**.']],
-        ['p', 'Os números continuam salvos quando a planilha é publicada de novo. Na troca de semana, saem os dos pedidos já recolhidos. Se o item do pedido mudar, aparece para conferir.'],
+        ['p', 'Os números continuam salvos quando a planilha é publicada de novo. Na troca de semana, saem os dos pedidos já entregues. Se o item do pedido mudar, aparece para conferir.'],
         ['a', 'Ao trocar um número já salvo, corrija também no Beer Sales se o barril já estiver alocado lá.'],
       ]],
       ['Avisar o cliente pelo vendedor', [

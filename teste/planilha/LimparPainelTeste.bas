@@ -5,7 +5,7 @@ Attribute VB_Name = "ModLimparPainelTeste"
 ' Rode UMA vez no inicio da semana, ANTES da primeira publicacao no teste.
 '
 '  - Limpa os dados da semana anterior no ambiente de TESTE.
-'  - Mantem o historico, as fotos e os barris que ainda estao com clientes.
+'  - Libera os barris. Mantem o historico, as fotos e as entregas que ainda vao sair.
 '  - Nao mexe no painel em uso nem nas abas PUB_.
 '
 ' COMO USAR: Alt+F8 -> LimparPainelTeste (ou associe a um botao).
@@ -17,8 +17,8 @@ Private Const URL_WEBAPP As String = "https://script.google.com/macros/s/AKfycby
 
 Public Sub LimparPainelTeste()
     Dim resp As String, nomes As Variant, i As Long
-    If MsgBox("Isto limpa o painel de TESTE: rotas, contatos e pedidos da semana anterior." & vbCrLf & vbCrLf & _
-              "O historico e os barris que ainda estao com clientes ficam." & vbCrLf & _
+    If MsgBox("Isto limpa o painel de TESTE: rotas, contatos, pedidos e barris da semana anterior." & vbCrLf & vbCrLf & _
+              "Ficam o historico e os pedidos com entrega de hoje em diante." & vbCrLf & _
               "O painel em uso nao muda." & vbCrLf & vbCrLf & "Continuar?", _
               vbQuestion + vbYesNo + vbDefaultButton2, "TESTE - Limpar Painel") <> vbYes Then Exit Sub
 

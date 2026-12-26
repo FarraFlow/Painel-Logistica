@@ -423,6 +423,18 @@ function equipeLer(p, jaCtx) {
   lerAba('ALOCACAO').forEach(function (e) {
     if (peds[e.Pedido] && e.Tipo === 'BARRIL') (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: 'BARRIL', n: e.Numero, d: e.Tamanho, produto: e.Descricao });
   });
+  // Recolha de pedido que saiu na troca de semana: usa os numeros guardados.
+  var semB = x.r.paradas.filter(function (q) { return q.op === 'RECOLHA' && q.pedido && !(eq[q.pedido] || []).some(function (e) { return e.cat === 'BARRIL'; }); });
+  if (semB.length) {
+    var velhos = lerAba('BARRIS_ANTIGOS');
+    semB.forEach(function (q) {
+      var l = velhos.filter(function (b) { return b.Pedido === q.pedido && b.Barril; }), vez = l.length ? l[l.length - 1].ArquivadoEm : '';
+      l = l.filter(function (b) { return b.ArquivadoEm === vez; }).map(function (b) { return { cat: 'BARRIL', n: b.Barril, d: b.Tamanho, produto: b.Produto }; });
+      if (!l.length) return;
+      [10, 20, 30, 50].forEach(function (t) { for (var n = (Number(q['B' + t]) || 0) - l.filter(function (b) { return parseInt(b.d, 10) === t; }).length; n > 0; n--) l.push({ cat: 'BARRIL', n: '', d: t + 'L', produto: '' }); });
+      eq[q.pedido] = (eq[q.pedido] || []).concat(l);
+    });
+  }
   x.r.paradas.forEach(function (q) { if (q.encaixe) peds[q.id.split('|')[0]] = 1; });
   var ct = encContatos(ctx, peds);
   return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '',

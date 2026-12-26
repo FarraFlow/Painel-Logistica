@@ -228,48 +228,37 @@ function receberDias(p) {
 /* Limpa os dados da semana que passou.
    Sai tudo: ROTAS, EQUIP_DET, EQUIP, CONTATOS (a macro manda de novo ao publicar).
    Sai o que e de dia anterior a hoje: AJUSTES, PREVISOES, ACESSOS.
-   Pedidos e barris: fica quem ainda esta com o cliente (recolha nao concluida).
+   Pedidos e barris: fica so quem tem entrega de hoje em diante.
    Numeros de barril que saem vao para BARRIS_ANTIGOS. Nada mais e tocado:
    HISTORICO, STATUS, ENCAIXES, ADIADAS, HORAS_ROTA, LOG_PAINEL, USUARIOS, PRODUTOS. */
-var DIAS_SEM_DATA = 15;   // barril de pedido sem data conhecida: fica por esse prazo
-
 function limparSemana() {
   var trava = LockService.getScriptLock();
   if (!trava.tryLock(30000)) return resposta(false, 'Outra gravacao em andamento. Tente de novo.');
   try {
     var hoje = eqHoje(), hojeIso = hoje.split('/').reverse().join('-'), ord = eqOrd(hoje);
-    var pedidos = lerAba('PEDIDOS'), barris = lerAba('BARRIS'), ficha = {}, voltou = {}, falhou = {}, adiada = {};
+    var pedidos = lerAba('PEDIDOS'), barris = lerAba('BARRIS'), ficha = {}, vaiSair = {};
     pedidos.forEach(function (p) { ficha[p.Pedido] = p; });
-    lerStatus().forEach(function (s) { if (s.operacao === 'RECOLHA') (s.status === 'ok' ? voltou : falhou)[s.pedido] = true; });
-    lerAba('HISTORICO').forEach(function (h) { if (h.Operacao === 'RECOLHA' && h.Resultado) (h.Resultado === 'ok' ? voltou : falhou)[h.Pedido] = true; });
-    lerAba('ADIADAS').forEach(function (a) { if (eqOrd(a.ParaData) >= ord) adiada[a.Id.split('|')[0]] = true; });
+    lerAba('ADIADAS').forEach(function (a) { if (!/\|RECOLHA/.test(a.Id) && eqOrd(a.ParaData) >= ord) vaiSair[a.Id.split('|')[0]] = true; });
 
-    var fica = function (ped, quando) {
-      if (voltou[ped]) return false;
-      if (falhou[ped] || adiada[ped]) return true;
-      var p = ficha[ped], iso = /^\d{4}-\d\d-\d\d$/;
-      if (p && p.Entrega >= hojeIso) return true;
-      if (p && iso.test(p.Recolha)) return p.Recolha >= hojeIso;
-      var base = p && iso.test(p.Entrega) ? p.Entrega.split('-').reverse().join('/') : String(quando || '').slice(0, 10);
-      return /^\d{2}\/\d{2}\/\d{4}$/.test(base) && eqOrd(base) >= eqOrd(eqMais(hoje, -DIAS_SEM_DATA));
-    };
+    // Onde o barril esta e controlado no Beer Sales. Aqui fica so o que ainda vai ser entregue.
+    var fica = function (ped) { return !!vaiSair[ped] || (!!ficha[ped] && ficha[ped].Entrega >= hojeIso); };
 
     // 1) Guarda os numeros que vao sair, antes de tirar qualquer coisa.
-    var saem = barris.filter(function (b) { return !fica(b.Pedido, b.Quando); }), agora = eqAgora();
+    var saem = barris.filter(function (b) { return !fica(b.Pedido); }), agora = eqAgora();
     guardarBarris(saem.filter(function (b) { return b.Barril; }).map(function (b) {
       var p = ficha[b.Pedido] || {}; b.Cliente = p.Cliente || ''; b.Entrega = p.Entrega || ''; b.Recolha = p.Recolha || ''; b.ArquivadoEm = agora; return b;
     }));
     // 2) Limpa.
     var ficam = barris.filter(function (b) { return saem.indexOf(b) < 0; });
-    manterLinhas('BARRIS', function (b) { return fica(b.Pedido, b.Quando); });
-    ['PEDIDOS', 'PED_QTD', 'EQUIP_ALOC'].forEach(function (n) { manterLinhas(n, function (l) { return fica(l.Pedido, ''); }); });
+    manterLinhas('BARRIS', function (b) { return fica(b.Pedido); });
+    ['PEDIDOS', 'PED_QTD', 'EQUIP_ALOC'].forEach(function (n) { manterLinhas(n, function (l) { return fica(l.Pedido); }); });
     ['ROTAS', 'EQUIP_DET', 'EQUIP', 'CONTATOS'].forEach(function (n) { manterLinhas(n, function () { return false; }); });
     ['AJUSTES', 'ACESSOS'].forEach(function (n) { manterLinhas(n, function (l) { return eqOrd(l.Data) >= ord; }); });
     manterLinhas('PREVISOES', function (l) { return eqOrd(l.Chave.slice(0, 10)) >= ord; });
     refazerAlocacao();
     SpreadsheetApp.flush();
     var comNum = function (l) { return l.filter(function (b) { return b.Barril; }).length; };
-    return resposta(true, 'Barris liberados: ' + comNum(saem) + '. Barris que continuam com clientes: ' + comNum(ficam) + '.');
+    return resposta(true, 'Barris liberados: ' + comNum(saem) + '. Barris de entregas que ainda vao sair: ' + comNum(ficam) + '.');
   } finally { trava.releaseLock(); }
 }
 
