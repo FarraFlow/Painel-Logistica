@@ -40,7 +40,7 @@
   .nome{flex:1;min-width:0;} .nome b{display:block;font-size:16.5px;overflow-wrap:anywhere;}
   .op{font-size:11.5px;font-weight:700;letter-spacing:.4px;padding:3px 8px;border-radius:6px;display:inline-block;margin:4px 8px 0 0;}
   .MONTAGEM{background:#E8F2E4;color:#2F6B2A;--c:#1FA84A;} .RECOLHA{background:#E2EEF6;color:#1F5C86;--c:#1565C0;} .ENTREGA{background:#FBEEDC;color:#8A500B;--c:#F07F09;}
-  .RECARGA{background:#EFE7F4;color:#6A3E8E;--c:#9C27B0;} .OUTRO{background:#ECE7DE;color:#5A5141;--c:#7A7167;}
+  .op.dz{background:#E3DDF5;color:#46308A;letter-spacing:0;} .RECARGA{background:#EFE7F4;color:#6A3E8E;--c:#9C27B0;} .OUTRO{background:#ECE7DE;color:#5A5141;--c:#7A7167;}
   .par.MONTAGEM,.par.RECOLHA,.par.ENTREGA,.par.RECARGA,.par.OUTRO{background:var(--card);color:var(--ink);}
   .soft{color:var(--soft);} .p{font-size:14px;} .mono{font-family:'IBM Plex Mono',monospace;font-weight:600;}
   .ev{text-align:right;} .ev span{display:block;font-size:12px;color:var(--soft);font-weight:500;}
@@ -259,7 +259,7 @@
   function parada(p) {
     if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
     const r = resultado(p), ab = aberta === p.id, ev = vazio(p.evento) ? "-" : p.evento, i = esc(p.id);
-    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span><span class="soft p">${esc(p.local)}</span>${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}</span>${r ? selo(r) : `<span class="lado"><span class="st pe">Pendente</span><span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span></span>`}</button>`;
+    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b><span class="op ${cor(p.op)}">${esc(p.op)}</span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}<span class="soft p">${esc(p.local)}</span>${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}</span>${r ? selo(r) : `<span class="lado"><span class="st pe">Pendente</span><span class="ev"><span>Evento</span><b class="mono">${esc(ev)}</b></span></span>`}</button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.empresa) ? "" : `<div><span>Empresa</span><b>${esc(p.empresa)}</b></div>`}${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
         ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${vazio(p.itens) ? "" : `<div class="it"><span>Itens</span>${esc(p.itens)}</div>`}${contato(p)}`;

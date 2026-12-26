@@ -409,7 +409,7 @@ function equipeLer(p, jaCtx) {
   return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '',
     paradas: x.r.paradas.map(function (q) {
       var c = ct[q.id.split('|')[0]] || {};
-      return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
+      return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), ded: q.ded || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
         endereco: q.endereco, evento: encEvento(q, x.d.data), partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
         res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: !!q.res.foto, adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || encEquip(q) };
