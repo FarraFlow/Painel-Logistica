@@ -436,7 +436,7 @@ function equipeBaixa(p) {
   if (['ok', 'nao', ''].indexOf(r) < 0) return erroObj('DADOS', 'Resultado inválido.');
   if (q.res && q.res.adiada) return erroObj('MUDOU', 'Esta parada já foi passada para outro dia. Fale com o plantonista.');
   var jaTem = (ctx.hist[x.d.data + '|' + q.id] || {}).Foto || '';
-  if (r === 'ok' && (q.op === 'MONTAGEM' || q.op === 'ENTREGA') && !p.foto && !jaTem) return erroObj('FOTO', 'A foto é obrigatória.');
+  if (r === 'ok' && q.op === 'MONTAGEM' && !p.foto && !jaTem) return erroObj('FOTO', 'A foto é obrigatória.');
   var motivo = r === 'nao' ? eqLivre(p.motivo) : '';
   if (r === 'nao' && !motivo) return erroObj('MOTIVO', 'Informe o motivo.');
   var foto = p.foto && r ? eqGuardarFoto(p.foto, x.d.data, x.r.rota, q) : null;
@@ -673,7 +673,7 @@ function acFechar(p) {
   if (!a) return erroObj('MUDOU', EQ_VELHO);
   if (p.r !== 'ok' && p.r !== 'nao') return erroObj('DADOS', 'Resultado inválido.');
   var foto = (ctx.hist[d.data + '|' + p.id] || {}).Foto, motivo = eqLivre(p.motivo);
-  if (!motivo && (p.r === 'nao' || (!foto && (a.parada.op === 'MONTAGEM' || a.parada.op === 'ENTREGA')))) return erroObj('MOTIVO', 'Informe o motivo.');
+  if (!motivo && (p.r === 'nao' || (!foto && a.parada.op === 'MONTAGEM'))) return erroObj('MOTIVO', 'Informe o motivo.');
   eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, lacrados: eqLivre(p.lacrados, 400) });
   eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não feita: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
   eqRecalcular(p.dia, a.rota.rota);

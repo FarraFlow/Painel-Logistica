@@ -36,12 +36,9 @@ const MANUAL = (() => {
       ['Entender os horários', [
         ['l', ['**A partir:** o horário a partir do qual o cliente recebe.', '**Previsto:** o horário calculado na planilha.', '**Agora:** a previsão atual de chegada. É recalculada a cada baixa, com o trânsito quando disponível.', '**Conclusão** ou **Tentativa:** a hora em que a baixa foi dada.', '**Evento:** a hora do evento. Com data junto, o evento é em outro dia.']],
       ]],
-      ['Cores e avisos', [
-        ['l', ['**Amarelo, Pendente:** ainda sem baixa.', '**Verde, Concluída:** feita.', '**Vermelho, Não feita:** a equipe não conseguiu. O motivo aparece na parada.', '**Vermelho, Menos de 1h antes** ou **Atrasa o evento:** a previsão está apertada ou depois do evento.', '**Roxo, Dedicada:** entrega ou recolha com hora marcada, lida da observação do pedido.', '**Laranja, Pagamento no dia:** o cliente paga na entrega.', '**Laranja, barril consignado:** conferir na recolha se algum barril voltou lacrado.']],
-        ['a', 'Dedicada, pagamento e consignado são lidos do texto da observação. Se não estiver escrito lá, o aviso não aparece.'],
-      ]],
       ['Ver o pedido e falar com o cliente', [
         ['p', 'Toque no **número do pedido**. Abre o detalhe com endereço, equipamentos, barris, telefone e a **OBS Pedido**. Use **Ligar** ou **WhatsApp** direto dali.'],
+        ['a', 'Os avisos de dedicada, pagamento no dia e barril consignado são lidos da OBS Pedido. Se não estiver escrito lá, o aviso não aparece.'],
       ]],
       ['Dar baixa pelo painel', [
         ['p', 'O normal é o freteiro dar a baixa. Use o painel quando ele não conseguir.'],
@@ -74,8 +71,8 @@ const MANUAL = (() => {
     ]],
     ['App do freteiro', [
       ['Como o freteiro usa', [
-        ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'Na parada, veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
-        ['l', ['A foto é obrigatória em montagem e entrega. Na recolha é opcional.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
+        ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'Na parada, veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
+        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.']],
       ]],
       ['Sem sinal', [
         ['p', 'Com a página já aberta, o freteiro pode dar baixa sem internet. Fica **Aguardando sinal** e é enviada quando o sinal voltar, com a hora em que ele salvou.'],

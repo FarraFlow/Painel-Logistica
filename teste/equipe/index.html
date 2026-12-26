@@ -269,10 +269,10 @@
       } else if (!form) {
         h += `<div class="bt dois"><button class="pri feito" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec naofoi" data-a="nao">Não consegui</button></div>`;
       } else {
-        const obrig = form === "ok" && (p.op === "MONTAGEM" || p.op === "ENTREGA"), temFoto = foto || (form === "ok" && p.temFoto);
+        const obrig = form === "ok" && p.op === "MONTAGEM", temFoto = foto || (form === "ok" && p.temFoto);
         h += '<div class="bt">';
         if (form === "nao") h += `<label>O que aconteceu?<select id="mot"><option value="">Escolha o motivo</option>${MOTIVOS.map((m) => `<option ${m === motivo ? "selected" : ""}>${m}</option>`).join("")}</select></label>${motivo === "Outro motivo" ? `<label>Escreva em poucas palavras<input id="txt" type="text" maxlength="80" value="${esc(texto)}"></label>` : ""}`;
-        else h += formLacrados(p) + `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar."}</div>`;
+        else h += formLacrados(p) + `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : (p.op === "ENTREGA" ? "Se quiser, tire uma foto para comprovar a entrega ou algum problema." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar.")}</div>`;
         if (foto) h += `<img class="foto" src="${foto}" alt="Foto tirada agora">`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo.</div>';
         const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : (!obrig || temFoto) && lacOk(p);
         h += `<button class="sec cam" data-a="foto">${CAMERA}${foto ? "Tirar outra" : form === "nao" ? "Tirar foto (opcional)" : "Tirar foto"}</button><div class="bt dois"><button class="pri" id="salvar" data-a="salvar" data-i="${i}" ${pode ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="cancelar">Cancelar</button></div></div>`;
