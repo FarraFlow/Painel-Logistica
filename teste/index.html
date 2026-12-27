@@ -211,6 +211,10 @@
 
   .q-hint{font-size:11.5px;color:var(--ink-soft);margin:0 4px 12px;}
   .q-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch;background:var(--card);}
+  /* Computador: a tabela Geral passa da largura da pagina, centralizada, ate caber todas as colunas. */
+  @media(min-width:800px){.q-wrap{width:max-content;min-width:100%;max-width:calc(100vw - 48px);}.q-fora{display:grid;justify-content:center;}
+    .topbar:has(~ .content .q-fora)::before,.topbar:has(~ .content .q-fora)::after{content:'';position:absolute;top:0;bottom:-1px;width:max(0px,calc(50vw - 390px));background:#EDE6D9;}
+    .topbar:has(~ .content .q-fora)::before{right:100%;}.topbar:has(~ .content .q-fora)::after{left:100%;}}
   .q-table{border-collapse:collapse;width:100%;font-size:11.5px;white-space:nowrap;}
   .q-table th{background:var(--ink);color:var(--paper);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:0.4px;padding:8px 11px;text-align:left;}
   .q-head td{background:var(--ink);color:var(--paper);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:0.4px;padding:7px 11px;border-bottom:none;}
@@ -644,6 +648,7 @@
         </div>
       </div>
       <div class="content">${body}</div>`;
+    ajustarDica();
     // Celular: o dia e a aba abertos ficam sempre a vista.
     document.querySelectorAll('.days>.active,.views>.active').forEach(e=>{const c=e.parentElement,x=e.getBoundingClientRect(),y=c.getBoundingClientRect();if(x.left<y.left||x.right>y.right)c.scrollLeft+=x.left-y.left-(y.width-x.width)/2;});
   }
@@ -693,6 +698,8 @@
       }).join("");
   }
 
+  function ajustarDica(){const w=document.querySelector('.q-wrap'),h=document.querySelector('.q-hint');if(w&&h)h.style.display=w.scrollWidth>w.clientWidth+1?'':'none';}
+  addEventListener('resize',ajustarDica);
   let PED_REG={}, PED_SEQ=0;
   function renderQuadro(rotas){
     PED_REG={}; PED_SEQ=0;
@@ -734,9 +741,9 @@
       }
     });
     return `<p class="q-hint">\u2194 Arraste para o lado para ver todas as colunas \u00b7 gire o celular para ver mais.</p>
-      <div class="q-wrap"><table class="q-table">
+      <div class="q-fora"><div class="q-wrap"><table class="q-table">
         <tbody>${rows}</tbody>
-      </table></div>`;
+      </table></div></div>`;
   }
 
   // ================= BARRIS =================
