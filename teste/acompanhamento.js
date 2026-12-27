@@ -46,7 +46,7 @@ const AC = (() => {
   @media(max-width:600px){.ac .bk{grid-template-columns:minmax(0,1fr) auto}.ac .bk>.mid,.ac .bk>.ex{grid-column:1/-1}.ac .mid{flex-direction:column}.ac .mid .dd{width:100%;flex:none}.ac .bk>.di{grid-column:1/-1!important;grid-row:auto!important}.ac .li .di{flex:1 1 100%;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:7px}.ac .di .bt{width:auto;padding:0 10px}.ac .di .tg{margin-right:auto}}
   .acq .ca.fe{background:#F6F1E8}.acq .ca.fe>b{font-weight:600;color:#5F564A}
   .acq .ca.ex{border:1px dashed #A89A82;background:none;padding:6px 10px}.acq .sd{display:flex;gap:8px;align-items:center;min-height:32px;margin-bottom:5px;font-size:12.5px;cursor:pointer}.acq .sd input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--amber-deep)}
-  .ac .tg.tr svg{width:14px;height:14px;flex:none}.ac .tg.tr{display:inline-flex;align-items:center;gap:6px;border:0;background:#E3DDF5;color:#46308A;font:700 12px 'IBM Plex Sans',sans-serif;white-space:normal;text-align:left}.ac .tg.tr:hover{background:#D3C9F0}.ac .tg.tr.av1{background:#FBE3DF;color:#8E2417}.ac .tcv{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-top:7px;font-size:13.5px}.ac .tct{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:3px}.ac .tcs .av{margin-top:9px}.ac .tcf{display:flex;flex-direction:column;gap:8px;padding-bottom:11px;border-bottom:1px solid var(--line-strong)}.ac .tcf .av:empty{display:none}.ac .tcg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.4fr) 32px;gap:8px;align-items:start}.ac .tcg.a{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.4fr) 32px;max-width:560px}.ac .tcg .bt.i{margin-top:19px;min-height:32px;height:32px;color:#8E2417}.ac .tcg .bt.i svg{color:#8E2417;width:16px;height:16px}.ac .tcf input:disabled{background:var(--paper-2);border-color:var(--line)}@media(max-width:600px){.ac .tcg,.ac .tcg.a{grid-template-columns:repeat(2,minmax(0,1fr))}.ac .tcg .bt.i{margin-top:0;grid-column:1/-1;justify-self:end}}
+  .ac .tg.tr svg{width:14px;height:14px;flex:none}.ac .tg.tr{display:inline-flex;align-items:center;gap:6px;border:0;background:#E3DDF5;color:#46308A;font:700 12px 'IBM Plex Sans',sans-serif;white-space:normal;text-align:left}.ac .tg.tr:hover{background:#D3C9F0}.ac .tg.tr.av1{background:#FBE3DF;color:#8E2417}.ac .tcv{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-top:7px;font-size:13.5px}.ac .tg.tr.en{background:#F9D79F;color:#5E3A06}.ac .tg.tr.en:hover{background:#F3C779}.ac .tce{display:grid;gap:4px;margin-bottom:4px;overflow-wrap:anywhere}.ac .tct{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:3px}.ac .tcs .av{margin-top:9px}.ac .tcf{display:flex;flex-direction:column;gap:8px;padding-bottom:11px;border-bottom:1px solid var(--line-strong)}.ac .tcf .av:empty{display:none}.ac .tcg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.4fr) 32px;gap:8px;align-items:start}.ac .tcg.a{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.4fr) 32px;max-width:560px}.ac .tcg .bt.i{margin-top:19px;min-height:32px;height:32px;color:#8E2417}.ac .tcg .bt.i svg{color:#8E2417;width:16px;height:16px}.ac .tcf input:disabled{background:var(--paper-2);border-color:var(--line)}@media(max-width:600px){.ac .tcg,.ac .tcg.a{grid-template-columns:repeat(2,minmax(0,1fr))}.ac .tcg .bt.i{margin-top:0;grid-column:1/-1;justify-self:end}}
   .ac .hc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:6px 18px;align-items:start;padding:11px 14px;margin-bottom:8px}.ac .hc .hd{margin-bottom:5px}.ac .hc .cl2>b{display:block;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}.ac .hc .dt{font-size:13px;min-width:0}.ac .hc .tcv{margin-top:0}.ac .hc .tcv+.tcv{margin-top:7px}.ac .hc .dt .bt{margin-top:7px}@media(max-width:600px){.ac .hc{grid-template-columns:minmax(0,1fr)}}.ac .tcf input:not([data-tr$=txt]){text-transform:uppercase}
   .ac .cd{display:inline-block;margin-top:4px;white-space:normal}
   .ac textarea{font:400 14px/1.4 'IBM Plex Sans',sans-serif;width:100%;margin-top:5px;padding:10px;border:1px solid #A89A82;border-radius:9px;background:var(--card);color:var(--ink);resize:vertical}.ac .av{background:#F9E9C8;color:#5E3A06;border-radius:9px;padding:8px 11px;font-weight:600;font-size:13px}.ac .ls .li:first-child{border-top:0}.ac [hidden]{display:none!important}#ac-cont{margin-top:14px}
@@ -101,12 +101,13 @@ const AC = (() => {
 
   // ---------- Troca de equipamento ----------
   // As trocas vem em cada parada e valem para o pedido inteiro (montagem e recolha).
-  function trocasDe(p) {
-    if (p.trocas) return p.trocas; if (!D || !p) return [];
-    const k = p.pedido || (/^@enc/.test(p.id || '') ? p.id.split('|')[0] : ''); if (!k || k === '0') return [];
-    for (const d of Object.values(D.dias)) for (const r of d.rotas) for (const q of r.paradas) if (q.id.split('|')[0] === String(k)) return q.trocas || [];
-    return [];
+  function doServidor(p) {                                  // a mesma parada, como veio do servidor (a aba Rotas nao traz trocas nem endereco)
+    if (!D || !p) return null; const k = p.pedido || (/^@enc/.test(p.id || '') ? p.id.split('|')[0] : ''); if (!k || k === '0') return null;
+    for (const d of Object.values(D.dias)) for (const r of d.rotas) for (const q of r.paradas) if (q.id.split('|')[0] === String(k)) return q;
+    return null;
   }
+  const trocasDe = (p) => p.trocas || (doServidor(p) || {}).trocas || [];
+  const endDe = (p) => p.endR !== undefined ? p.endR : (doServidor(p) || {}).endR || null;
   // d: { chop, extr, cil } e nums (barris), no formato do detalhe do pedido.
   function comTrocas(p, d, ns) {
     const t = trocasDe(p); if (!t.length) return { d, nums: ns };
@@ -123,15 +124,25 @@ const AC = (() => {
   const saiu = (t) => `<div class="tcv"><div class="tct"><b>${TROCAS.NOMES[t.tipo]}</b>${TROCAS.num(t.entra) ? `<span>Saiu <b class="mo">${esc(t.sai || 'sem número')}</b></span><span>Entrou <b class="mo">${esc(t.entra)}</b></span>` : `<span><b class="mo">${esc(t.sai || 'sem número')}</b></span><span class="tg nf">Avaria na recolha</span>`}</div>`;
   const quemTroca = (t) => `${esc(t.motivo)}. Por ${esc(t.quem)}${t.origem === 'painel' ? ' no Painel' : ' no app'}, ${esc(t.quando.slice(0, 5))} às ${esc(t.quando.slice(11))}.`;
   const qualBarril = (t) => t.tipo === 'BARRIL' && (t.desc || t.produto) ? esc([t.desc, t.produto].filter(Boolean).join(' ')) + '. ' : '';
+  // Aberto de proposito: quem chama fecha a div (cabe o botao Desfazer).
+  const cartaoEnd = (e) => `<div class="tcv"><div class="tce"><div><span class="s">De</span> ${esc(e.de)}</div><div><span class="s">Para</span> <b>${esc(e.para)}</b>${zero(e.compl) ? '' : `<br>${esc(e.compl)}`}</div></div><div class="s">Por ${esc(e.quem)} no Painel, ${esc(e.quando.slice(0, 5))} às ${esc(e.quando.slice(11))}.</div>`;
   const reapTxt = (t) => String(t.reap || '').split(',').filter(Boolean).map((k) => /^@/.test(k) ? 'Equipamento será reaproveitado em um encaixe sem número.' : `Equipamento será reaproveitado no pedido nº ${esc(k)}.`).join(' ');
   function trocasHtml(p, desfaz) {
+    return endHtml(p, desfaz) + eqTrocasHtml(p, desfaz);
+  }
+  function endHtml(p, desfaz) {
+    const e = endDe(p); if (!e) return '';
+    return `<div class="ac tcs"><div class="eqm-eqt" style="margin-top:15px">Endereço da recolha</div>${cartaoEnd(e)}${p.endFora ? '<div class="tg ru" style="white-space:normal;margin-top:6px">A planilha trouxe outro endereço depois desta mudança e está valendo o da planilha. Confira e, se precisar, altere de novo.</div>' : ''}${desfaz ? `<div style="margin-top:8px">${btn('', 'endDesfaz', 'Desfazer', `data-i="${esc(e.id)}"`)}</div>` : ''}</div></div>`;
+  }
+  function eqTrocasHtml(p, desfaz) {
     const l = trocasDe(p); if (!l.length) return '';
     return `<div class="ac tcs"><div class="eqm-eqt" style="margin-top:15px">${l.every((t) => TROCAS.num(t.entra)) ? 'Trocas de equipamento' : l.some((t) => TROCAS.num(t.entra)) ? 'Trocas e avarias' : 'Avarias'}</div>${l.map((t) => `${saiu(t)}<div class="s">${qualBarril(t)}${quemTroca(t)}</div>${t.reap ? `<div class="tg no" style="white-space:normal;margin-top:6px">${reapTxt(t)}</div>` : ''}${desfaz ? `<div style="margin-top:8px">${btn('', 'trDesfaz', 'Desfazer', `data-i="${esc(t.id)}"`)}</div>` : ''}</div>`).join('')}${l.some((t) => t.tipo === 'BARRIL' && TROCAS.num(t.entra)) ? '<div class="av">Se o barril já estiver alocado no Beer Sales, corrija lá também.</div>' : ''}</div>`;
   }
   // Observacao em destaque na parada. A avaria so aparece na recolha, onde foi vista.
   function tagTrocas(p, i) {
     const t = (p.trocas || []).filter((x) => TROCAS.num(x.entra)).length, a = p.op === 'RECOLHA' ? (p.trocas || []).length - t : 0, b = (c, x) => `<button class="tg ${c}" data-ac="trocas" ${i} title="Ver detalhes" aria-label="${x}. Ver detalhes">${x}${ic('verTroca')}</button>`;
-    return (t ? b('tr', t > 1 ? `${t} equipamentos trocados` : 'Equipamento trocado') : '') + (a ? b('tr av1', a > 1 ? `${a} equipamentos com avaria` : 'Equipamento com avaria') : '');
+    const e = p.endR ? (p.endFora ? b('tr av1', 'Conferir endereço da recolha') : b('tr en', p.op === 'RECOLHA' ? 'End. alterado' : 'End. da recolha alterado')) : '';
+    return e + (t ? b('tr', t > 1 ? `${t} equipamentos trocados` : 'Equipamento trocado') : '') + (a ? b('tr av1', a > 1 ? `${a} equipamentos com avaria` : 'Equipamento com avaria') : '');
   }
   function janelaTrocas(id) {
     const p = achar(id).p, b = document.getElementById('eqm-badge'), w = document.getElementById('eq-modal');
@@ -139,9 +150,10 @@ const AC = (() => {
     document.getElementById('eqm-body').innerHTML = trocasHtml(p, true); w.classList.add('on'); w.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
   }
   function formTroca() {
-    const { r, p } = achar(ed.id), l = eqLista(p), px = proximas(r, p), av = TROCAS.ehAvaria(p);
+    const { r, p } = achar(ed.id), l = eqLista(p), px = proximas(r, p), av = TROCAS.ehAvaria(p), abas = podeEnd(p) ? `<div class="tb" style="align-self:flex-start;background:var(--card)">${[['eq', av ? 'Avaria em equipamento' : 'Equipamentos'], ['end', av ? 'Endereço' : 'Endereço da recolha']].map((x) => `<button data-ac="trAba" data-i="${x[0]}" aria-pressed="${ed.aba === x[0]}" ${ed.aba === x[0] ? 'style="background:var(--ink);color:var(--paper)"' : ''}>${x[1]}</button>`).join('')}</div>` : `<b>${av ? 'Informar avaria em equipamento' : 'Trocar equipamento'}</b>`;
+    if (ed.aba === 'end') return formEnd(p, abas);
     const cx = (k, c, v, r) => `<input type="text" maxlength="30" autocomplete="off" data-tr="${k}:${c}" value="${esc(v)}" ${r ? `aria-label="${r}"` : ''}>`;
-    return `<div class="cx enf" style="flex:1 1 100%;margin:0"><b>${av ? 'Informar avaria em equipamento' : 'Trocar equipamento'}</b>${ed.l.map((x, k) => {
+    return `<div class="cx enf" style="flex:1 1 100%;margin:0">${abas}${ed.l.map((x, k) => {
       const c = TROCAS.campoSai(x, l, ed.l), rot = (av ? 'Nº do equipamento' : 'Nº que sai') + (c.dica ? ` (${esc(c.dica)})` : '');
       return `<div class="tcf"><div class="tcg ${av ? 'a' : ''}"><label>Equipamento<select data-tr="${k}:cat">${opt('', 'Escolha', x.cat)}${Object.entries(TROCAS.NOMES).map(([v, t]) => opt(v, t, x.cat)).join('')}</select></label>
         <label>${rot}${c.lista ? `<select data-tr="${k}:k">${x.k ? '' : opt('', 'Escolha', x.k)}${c.lista.map((q) => opt(q.k, q.t, x.k)).join('')}</select>${c.digita ? cx(k, 'sai', x.sai, 'Digite o número') : ''}` : c.digita ? cx(k, 'sai', x.sai) : '<input type="text" disabled>'}</label>
@@ -149,6 +161,15 @@ const AC = (() => {
         ${ed.l.length > 1 ? btn('i', 'trTira', '', `data-i="${k}" aria-label="Remover equipamento ${k + 1}" title="Remover"`) : ''}</div>${x.mot === 'Outros' ? `<label>Escreva em poucas palavras<input type="text" maxlength="80" data-tr="${k}:txt" value="${esc(x.txt)}"></label>` : ''}<div class="av" id="rp${k}" role="status">${esc(TROCAS.aviso(x, l, px))}</div></div>`;
     }).join('')}<div>${btn('', 'trMais', av ? 'Informar mais um equipamento' : 'Trocar mais um equipamento')}</div>${falhaTxt()}${acoes('sTroca', !trOk(l))}</div>`;
   }
+  const endIni = (p) => p.endR ? Object.assign(endPartes(p.endR.para), { compl: p.endR.compl || '' }) : { rua: '', bairro: '', cidade: endPartes(p.endereco).cidade, compl: '' };
+  const podeEnd = (p) => !!D.endereco && !(p.op === 'RECOLHA' && p.res && p.res.r === 'ok');
+  const endPartes = (t) => { const m = /^(.*) - ([^,]*), (.*)$/.exec(t || ''); return m ? { rua: m[1], bairro: m[2], cidade: m[3] } : { rua: '', bairro: '', cidade: String(t || '').split(',').pop().trim() }; };
+  function formEnd(p, abas) {
+    const c = (k, r, m, w) => `<label style="${w}">${r}<input type="text" maxlength="${m}" autocomplete="off" data-ten="${k}" value="${esc(ed.e[k])}" style="text-transform:uppercase"></label>`;
+    return `<div class="cx enf" style="flex:1 1 100%;margin:0">${abas}<div class="s">Endereço atual: ${esc(p.endR ? p.endR.para : p.endereco || 'sem endereço')}</div><div class="fx">${c('rua', 'Rua e número', 120, 'flex:3 1 240px')}${c('bairro', 'Bairro', 60, 'flex:1 1 130px')}${c('cidade', 'Cidade', 60, 'flex:1 1 130px')}${c('compl', 'Complemento ou referência (opcional)', 120, 'flex:1 1 100%')}</div><div class="s">Vale só para a recolha deste pedido, no dia em que ela acontecer. O app do freteiro, o mapa e a previsão passam a usar o endereço novo.</div>${falhaTxt()}${acoes('sEnd', !endOk())}</div>`;
+  }
+  const endOk = () => ['rua', 'bairro', 'cidade'].every((k) => ed.e[k].trim());
+  document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.ten; if (!k || !ed || !ed.e) return; ed.e[k] = e.target.value; const s = document.querySelector('[data-ac="sEnd"]'); if (s) s.disabled = !endOk(); });
   const trOk = (l, av = TROCAS.ehAvaria(achar(ed.id).p)) => ed.l.every((x) => TROCAS.pronta(x, av) && (av || TROCAS.num(x.entra) !== TROCAS.num(TROCAS.alvo(x, l).n)));
   document.addEventListener('change', (e) => {
     const c = e.target.dataset && e.target.dataset.tr; if (!c || !ed || ed.tipo !== 'troca' || e.target.tagName !== 'SELECT') return;
@@ -313,7 +334,7 @@ const AC = (() => {
       <span class="nu">${num}</span><div class="in bk"><div class="hd">${ped}${op(p)}${dedic(p)}${p.encaixe ? '<span class="tg">Encaixe</span>' : ''}${p.repete ? `<span class="tg ru">Também está na planilha, ${esc(diaTxt(p.repete))}</span>` : ''}${p.veioDe ? `<span class="tg">Veio de ${esc(p.veioDe.slice(0, 5))}</span>` : ''}</div><span class="tg ${st[0]}">${st[1]}</span><b class="nm">${esc(titulo(p))}</b>
       ${p.sede ? '' : `<div class="mid">${dados3(p)}<div class="hs"><div><span>A partir</span><b class="mo">${zero(p.partir) ? '-' : esc(p.partir)}</b></div><div><span>Previsto</span><b class="mo">${esc(p.previo || '-')}</b></div><div><span>${x ? (x.r === 'ok' ? 'Conclusão' : 'Tentativa') : edita ? 'Depois' : 'Agora'}</span><b class="mo fo">${esc(x ? (x.quando || '').slice(11) || '-' : eta || '-')}</b></div><div><span>Evento</span><b class="mo">${zero(p.evento) ? '-' : esc(evTxt(p))}</b></div></div></div>
       <div class="ex">${tagTrocas(p, i) || (p.usado || []).length ? `<div class="av2">${tagTrocas(p, i)}${x ? '' : TROCAS.faltando(p.usado, eqLista(p)).map((u) => `<span class="tg ru" style="white-space:normal">${esc(TROCAS.usado(u))}</span>`).join('')}</div>` : ''}${avisos(p)}${x ? '' : cedo(p, eta)}${x && x.por ? `<div class="pq">${x.r === 'ok' ? 'Concluída' : 'Não realizada'} por ${esc(x.por)}${x.registrado ? `, registro feito às ${esc(x.registrado.slice(11))}` : ''}.${x.motivo ? ` ${x.r === 'ok' ? (x.foto || p.op !== 'MONTAGEM' ? 'Observação' : 'Sem foto') : 'Motivo'}: ${esc(x.motivo)}.` : ''}${x.semIda ? ' A equipe não foi ao local.' : ''}${x.foto && /galeria/.test(x.fotoDe) ? ' Foto Galeria.' : ''}${x.foto && /painel/.test(x.fotoDe) ? ' Foto incluída no Painel.' : ''}${corrigida(x.registrado, x.horaPor)}</div>` : ''}${x && x.lacrados ? lacTxt(x.lacrados) : ''}</div>
-      <div class="di">${livre && !x ? btn('', 'fechar', 'Fechar pedido', i) : ''}${livre && x ? btn('', 'reabrir', 'Reabrir pedido', i) : ''}${livre && x && x.quando && !x.adiada ? btn('', 'quando', 'Mudar hora', i) : ''}${livre && x && nFotos(x.foto) < 2 && !x.adiada ? btn('', 'fotoArq', x.foto ? 'Outra foto' : 'Incluir foto', i) : ''}${livre && D.troca && ['MONTAGEM', 'ENTREGA', 'RECOLHA'].includes(p.op) && !(x && x.adiada) ? btn('', 'troca', TROCAS.ehAvaria(p) ? 'Informar avaria' : 'Trocar equipam.', i) : ''}${ordena && x && x.r === 'nao' && !x.adiada ? btn('', 'volta', 'Refazer hoje', i) : ''}${ordena && (!x || (x.r === 'nao' && !x.adiada)) ? btn('', 'adiar', 'Adiar', i) : ''}${x && x.foto ? btn('', 'foto', nFotos(x.foto) > 1 ? 'Ver 2 fotos' : 'Ver foto', `data-i="${esc(x.foto)}"`) : ''}</div>`}</div>
+      <div class="di">${livre && !x ? btn('', 'fechar', 'Fechar pedido', i) : ''}${livre && x ? btn('', 'reabrir', 'Reabrir pedido', i) : ''}${livre && x && x.quando && !x.adiada ? btn('', 'quando', 'Mudar hora', i) : ''}${livre && x && nFotos(x.foto) < 2 && !x.adiada ? btn('', 'fotoArq', x.foto ? 'Outra foto' : 'Incluir foto', i) : ''}${livre && D.troca && ['MONTAGEM', 'ENTREGA', 'RECOLHA'].includes(p.op) && !(x && x.adiada) ? btn('', 'troca', !D.endereco ? (TROCAS.ehAvaria(p) ? 'Informar avaria' : 'Trocar equipam.') : !TROCAS.ehAvaria(p) ? 'Trocas' : podeEnd(p) ? 'Troca ou avaria' : 'Informar avaria', i) : ''}${ordena && x && x.r === 'nao' && !x.adiada ? btn('', 'volta', 'Refazer hoje', i) : ''}${ordena && (!x || (x.r === 'nao' && !x.adiada)) ? btn('', 'adiar', 'Adiar', i) : ''}${x && x.foto ? btn('', 'foto', nFotos(x.foto) > 1 ? 'Ver 2 fotos' : 'Ver foto', `data-i="${esc(x.foto)}"`) : ''}</div>`}</div>
       ${ed && ed.tipo === 'fechar' && ed.id === p.id ? formFechar() : ''}${ed && ed.tipo === 'quando' && ed.id === p.id ? formQuando() : ''}${ed && ed.tipo === 'troca' && ed.id === p.id ? formTroca() : ''}</div>`;
   }
   function noPainel(p) { for (const r of DADOS.dias[estado.dia] || []) for (const q of r.paradas) if (q.pedido === p.pedido && String(q.op).toUpperCase().trim() === p.op) return Object.create(q); return null; }
@@ -375,9 +396,9 @@ const AC = (() => {
   // Quadro padrao do Historico: data, pedido e operacao em cima; cliente, empresa e rota embaixo; o detalhe a direita.
   const quadroHist = (h, dt) => `<div class="ro hc"><div class="cl2"><div class="hd"><span class="mo">${esc(h.data.slice(0, 5))}</span>${zero(h.pedido) ? '' : `<span class="mo">${esc(h.pedido)}</span>`}${op({ op: h.op })}</div><b>${esc(h.cliente)}</b><span class="s">${[h.empresa, h.vendedor].filter((v) => !zero(v)).map(esc).concat('Rota ' + esc(h.rota)).join(', ')}</span></div><div class="dt">${dt}</div></div>`;
   function listaTrocas(t) {
-    const l = (hist.trocas || []).filter((x) => (!hDia || x.data === hDia) && (!t || [x.pedido, x.cliente, x.empresa, x.vendedor, x.quem, x.sai, x.entra, x.motivo, TROCAS.NOMES[x.tipo], 'rota ' + x.rota].join(' ').toLowerCase().includes(t)));
+    const l = (hist.trocas || []).concat((hist.enderecos || []).map((x) => Object.assign({ end: true }, x))).sort((a, b) => (ordD(b.data) + b.quando.slice(11)).localeCompare(ordD(a.data) + a.quando.slice(11))).filter((x) => (!hDia || x.data === hDia) && (!t || [x.pedido, x.cliente, x.empresa, x.vendedor, x.quem, x.sai, x.entra, x.motivo, TROCAS.NOMES[x.tipo], x.end ? 'endereço ' + x.de + ' ' + x.para : '', 'rota ' + x.rota].join(' ').toLowerCase().includes(t)));
     const g = []; l.forEach((x) => { const u = g.find((q) => q[0].data === x.data && q[0].rota === x.rota && q[0].op === x.op && q[0].cliente === x.cliente && q[0].pedido === x.pedido); if (u) u.push(x); else g.push([x]); });      // um quadro por parada
-    return g.length ? g.slice(0, 200).map((v) => quadroHist(v[0], v.map((x) => `${saiu(x)}<div class="s">${qualBarril(x)}${quemTroca(x)}${x.reap ? ' ' + reapTxt(x) : ''}</div></div>`).join(''))).join('') + hMais(200, g) : hVazio();
+    return g.length ? g.slice(0, 200).map((v) => quadroHist(v[0], v.map((x) => x.end ? `<div class="s"><b>Endereço da recolha</b></div>${cartaoEnd(x)}</div>` : `${saiu(x)}<div class="s">${qualBarril(x)}${quemTroca(x)}${x.reap ? ' ' + reapTxt(x) : ''}</div></div>`).join(''))).join('') + hMais(200, g) : hVazio();
   }
   function listaHist() {
     const t = busca.trim().toLowerCase(); if (hAba === 'log') return listaLog(t); if (hAba === 'troca') return listaTrocas(t);
@@ -580,7 +601,7 @@ const AC = (() => {
     if (tipo === 'hora') { const r = rota(x.rota); ed = { tipo, rota: x.rota, ini: r.inicio, fim: r.termino }; }
     if (tipo === 'fechar') ed = { tipo, rota: achar(x.id).r.rota, id: x.id, r: 'ok', mot: '', txt: '', fotos: [], hora: horaJa(), hora0: horaJa(), foi: (pend(achar(x.id).r).filter((p) => !p.sede)[0] || {}).id === x.id ? '1' : '' };
     if (tipo === 'quando') { const a = achar(x.id); ed = { tipo, rota: a.r.rota, id: x.id, hora: a.p.res.quando.slice(11) }; }
-    if (tipo === 'troca') ed = { tipo, rota: achar(x.id).r.rota, id: x.id, l: [TROCAS.nova()] };
+    if (tipo === 'troca') ed = { tipo, rota: achar(x.id).r.rota, id: x.id, l: [TROCAS.nova()], aba: 'eq', e: endIni(achar(x.id).p) };
     if (tipo === 'equipe') { const r = rota(x.rota); ed = { tipo, rota: x.rota, mot: zero(r.motorista) ? '' : r.motorista, aju: zero(r.ajudante) ? '' : r.ajudante }; }
     if (tipo === 'adiar') return adAbre(x.id);
     if (tipo === 'quebra') abrirQuadro(x.rota);
@@ -648,6 +669,7 @@ const AC = (() => {
     if (a === 'hAba') { hAba = i; return render(); } if (a === 'hHoje') { hDia = D.hoje; return render(); } if (a === 'hSemDia') { hDia = ''; return render(); }
     if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim(), foto: ed.fotos[0] || '', foto2: ed.fotos[1] || '', foi: !!ed.foi, hora: ed.hora === ed.hora0 ? '' : ed.hora });
     if (a === 'trocas') return janelaTrocas(i); if (a === 'trMais') { ed.l.push(TROCAS.nova()); return render(); } if (a === 'trTira') { ed.l.splice(+i, 1); return render(); }
+    if (a === 'trAba') { ed.aba = i; erro = ''; return render(); } if (a === 'endDesfaz') { closeEqModal(); return gravar({ acao: 'ac_endereco_desfaz', id: i }); } if (a === 'sEnd') return gravar(Object.assign({ acao: 'ac_endereco', id: ed.id }, ed.e));
     if (a === 'trDesfaz') { closeEqModal(); return gravar({ acao: 'ac_troca_desfaz', troca: i }); } if (a === 'sTroca') { const p = achar(ed.id).p; return gravar({ acao: 'ac_troca', id: ed.id, itens: TROCAS.envio(ed.l, eqLista(p)) }); }
     if (a === 'sQuando') return gravar({ acao: 'ac_quando', id: ed.id, hora: ed.hora });
     if (a === 'sEquipe') return gravar({ acao: 'ac_equipe', rota: ed.rota, motorista: ed.mot, ajudante: ed.aju });

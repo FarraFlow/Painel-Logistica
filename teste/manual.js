@@ -70,13 +70,18 @@ const MANUAL = (() => {
       ]],
       ['Troca de equipamento', [
         ['p', 'Na montagem e na entrega, o freteiro registra a troca no app. O plantonista também pode, pelo painel.'],
-        ['n', ['Abra a rota e, na parada, toque em **Trocar equipam.**', 'Escolha o **Equipamento**: chopeira, extratora, cilindro ou barril.', 'Confira o **Nº que sai**. Se houver mais de um, escolha. Se o pedido não tiver o número, o campo fica em branco para digitar. **Outro número** serve quando o equipamento no local é diferente do previsto.', 'Digite o **Nº que entra** e escolha o motivo.', 'Para mais de um, toque em **Trocar mais um equipamento**. Depois, **Salvar**.']],
+        ['n', ['Abra a rota e, na parada, toque em **Trocas**, na opção **Equipamentos**.', 'Escolha o **Equipamento**: chopeira, extratora, cilindro ou barril.', 'Confira o **Nº que sai**. Se houver mais de um, escolha. Se o pedido não tiver o número, o campo fica em branco para digitar. **Outro número** serve quando o equipamento no local é diferente do previsto.', 'Digite o **Nº que entra** e escolha o motivo.', 'Para mais de um, toque em **Trocar mais um equipamento**. Depois, **Salvar**.']],
         ['l', ['**Equipamento será reaproveitado no pedido nº...:** o que entrou estava previsto para uma parada seguinte da mesma rota. Dá para salvar assim mesmo, e a outra parada passa a mostrar que o equipamento já foi usado.', '**Onde ver:** a parada mostra **Equipamento trocado**. Toque para abrir os detalhes. Fica também no Histórico.', '**Recolha:** já aparece com o número novo.', '**App do freteiro:** mostra a mesma etiqueta **Equipamento trocado**, que abre os detalhes, mesmo quando a troca é feita pelo painel, para ele não se guiar pelo número da comanda impressa.', '**Errou?** Abra os detalhes e toque em **Desfazer**, no painel ou no app. No app, precisa de sinal e só vale para o que foi registrado naquele dia. Fica em **Alterações do dia**, com o nome de quem desfez.']],
         ['a', 'A troca não altera a planilha, a aba Barris nem o Beer Sales. Se o barril já estiver alocado, corrija lá também.'],
       ]],
+      ['Cliente levou o equipamento para outro endereço', [
+        ['p', 'Muda só o endereço da recolha, e só pelo painel. Pode ser feito já na parada da montagem ou da entrega, assim que o cliente avisar, ou na própria recolha.'],
+        ['n', ['Na montagem ou entrega, toque em **Trocas** e escolha **Endereço da recolha**. Na recolha, toque em **Troca ou avaria** e escolha **Endereço**.', 'Preencha rua e número, bairro e cidade. O complemento é opcional.', 'Toque em **Salvar**.']],
+        ['l', ['**App do freteiro:** a recolha mostra o endereço novo com o aviso **End. alterado**. O mapa e a previsão de chegada também usam o novo.', '**Onde ver:** toque em **End. alterado**, na parada, para ver o endereço antigo, o novo e quem mudou, ou para **Desfazer**. Fica também no Histórico, em **Trocas e avarias**.', '**Conferir endereço da recolha:** aparece se a planilha trouxer um endereço diferente depois da mudança. Nesse caso, vale o da planilha.']],
+      ]],
       ['Equipamento avariado na recolha', [
         ['p', 'Na recolha não há troca. Se algum equipamento voltar com problema, toque em **Informar avaria**, escolha o equipamento e o problema. A parada mostra **Equipamento com avaria**. Toque para ver o detalhe.'],
-        ['l', ['**No app:** o botão aparece depois de tocar em **Concluir recolha**.', '**No painel:** fica na própria parada.']],
+        ['l', ['**No app:** o botão aparece depois de tocar em **Concluir recolha**.', '**No painel:** na parada, toque em **Troca ou avaria**.']],
       ]],
       ['Carro quebrou', [
         ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande a mensagem para as equipes que mudaram.']],
@@ -124,7 +129,7 @@ const MANUAL = (() => {
       ]],
       ['Consultar o que já foi feito', [
         ['p', 'O **Histórico** guarda as baixas dos últimos 60 dias, com hora, responsável, motivo e foto. Busque por pedido, cliente, vendedor ou equipe. Limpar o painel não apaga o histórico.'],
-        ['l', ['**Histórico das rotas:** tudo o que foi concluído ou não realizado.', '**Barris lacrados:** recolhas em que algum barril voltou fechado.', '**Trocas e avarias:** equipamentos trocados na rua e avarias vistas na recolha.', '**Alterações do dia:** o que foi mudado no painel, com nome e horário de quem fez.']],
+        ['l', ['**Histórico das rotas:** tudo o que foi concluído ou não realizado.', '**Barris lacrados:** recolhas em que algum barril voltou fechado.', '**Trocas e avarias:** equipamentos trocados na rua e avarias vistas na recolha e endereços de recolha alterados.', '**Alterações do dia:** o que foi mudado no painel, com nome e horário de quem fez.']],
         ['p', 'Em todas as opções, escolha o **Dia da rota** ou toque em **Todos os dias**.'],
       ]],
     ]],

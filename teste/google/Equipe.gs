@@ -18,6 +18,7 @@
  *   ACESSOS      codigo do link de cada rota
  *   PREVISOES    ultima previsao calculada de cada rota
  *   LOG_PAINEL   quem mudou o que
+ *   ENDERECOS    endereco da recolha alterado no painel
  *   TROCAS       equipamentos trocados na montagem ou entrega e avarias vistas na recolha (Entra vazio)
  *
  * PRIMEIRA VEZ: escolha a funcao instalarEquipe no editor e clique em
@@ -60,6 +61,7 @@ var EQ_ABAS = {
   ENCAIXES: ['Id', 'Data', 'Rota', 'Pos', 'Estado', 'Parada', 'Telefone', 'Obs', 'Recolha', 'Motivo', 'Origem', 'Quem', 'Quando'],
   USUARIOS: ['Nome', 'Senha', 'Funcao', 'Ativo', 'Chave', 'UltimoAcesso'],
   LOG_PAINEL: ['Id', 'Quando', 'Data', 'Quem', 'Texto', 'Ciente'],
+  ENDERECOS: ['Id', 'Data', 'Rota', 'Parada', 'Pedido', 'Operacao', 'Cliente', 'Empresa', 'Vendedor', 'De', 'DeBairro', 'Para', 'Bairro', 'Complemento', 'Quem', 'Quando', 'Desfeito'],
   TROCAS: ['Id', 'Data', 'Rota', 'Parada', 'Pedido', 'Operacao', 'Cliente', 'Empresa', 'Vendedor', 'Tipo', 'Sai', 'Entra', 'Descricao',
            'Produto', 'Motivo', 'Quem', 'Quando', 'Origem', 'Reaproveita', 'Fora', 'Desfeita']
            // Reaproveita: pedidos da mesma rota que iam usar o que entrou. Fora: o que saiu nao estava na lista do pedido.
@@ -86,7 +88,7 @@ function tratarEquipe(p) {
 
   var mapa = { ac_reservar: acReservar, ac_liberar: acLiberar, ac_ordem: acOrdem, ac_quebra: acQuebra,
                ac_adiar: acAdiar, ac_fechar: acFechar, ac_foto: acFoto, ac_quando: acQuando, ac_equipe: acEquipe, ac_reabrir: acReabrir, ac_hora: acHora,
-               ac_ciente: acCiente, ac_acesso: acAcesso, ac_troca: acTroca, ac_troca_desfaz: acTrocaDesfaz,
+               ac_ciente: acCiente, ac_acesso: acAcesso, ac_troca: acTroca, ac_troca_desfaz: acTrocaDesfaz, ac_endereco: acEndereco, ac_endereco_desfaz: acEnderecoDesfaz,
                ac_encaixar: acEncaixar, ac_enc_nao: acEncNao, ac_enc_desfazer: acEncDesfazer };
   if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
   return eqConcluir(comTrava(function () { return mapa[acao](p); }));
@@ -196,6 +198,7 @@ function eqContexto() {
   lerAba('EQUIPE_ROTA').forEach(function (h) { ctx.equipes[h.Chave] = h; });
   lerAba('PREVISOES').forEach(function (h) { try { ctx.prev[h.Chave] = JSON.parse(h.Previsao); } catch (e) {} });
   lerStatus().forEach(function (s) { ctx.status[s.dia + '|' + s.pedido + '|' + s.operacao] = s; });
+  ctx.ends = lerAba('ENDERECOS').filter(function (t) { return t.Id && !t.Desfeito; });
   ctx.trocas = lerAba('TROCAS').filter(function (t) { return t.Id && !t.Desfeita; });
   ctx.datas = eqDatas(ctx);
   return ctx;
@@ -275,6 +278,7 @@ function eqMontarDia(ctx, dia) {
     r.paradas = r.ids.map(function (id, i) {
       var p = {}, o = pool[id]; Object.keys(o).forEach(function (k) { p[k] = o[k]; });
       p.num = i + 1; p.res = eqResultado(ctx, data, dia, p);
+      eqAplicarEndereco(ctx, data, p);
       p.trocas = eqTrocasDe(ctx, data, id); p.usado = eqUsadoAntes(ctx, data, p);
       var av = encAvisos(encObs(ctx)[id.split('|')[0]], p.op, data); p.pgto = av.pgto; p.consig = av.consig; p.ded = av.ded;   // Encaixes.gs
       return p;
@@ -327,7 +331,7 @@ function eqAcompanhamento(ctx) {
   var dias = {};
   EQ_DOW.forEach(function (d) { dias[d] = eqMontarDia(ctx, d); });
   var datas = {}; EQ_DOW.forEach(function (d) { datas[ctx.datas[d]] = 1; });
-  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, troca: true, fotosDias: EQ_DIAS_FOTOS,
+  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, troca: true, endereco: true, fotosDias: EQ_DIAS_FOTOS,
     adiadas: ctx.adiadas.filter(function (a) { return datas[a.DeData]; }).map(function (a) {
       var p = JSON.parse(a.Parada);
       return { id: a.Id, cliente: p.cliente, op: p.op, pedido: p.pedido, deData: a.DeData, paraData: a.ParaData, paraDia: a.ParaDia, paraRota: a.ParaRota, pos: a.Pos, motivo: a.Motivo };
@@ -341,7 +345,7 @@ function eqRotasAjustadas(ctx, ac) {
   ctx.rotas.forEach(function (r) { (orig[r.Dia] = orig[r.Dia] || []).push(r); });
   var out = [], pub = ctx.rotas.length ? ctx.rotas[0].PublicadoEm : '';
   Object.keys(orig).forEach(function (dia) {
-    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.trocou || r.paradas.some(function (p) { return p.veioDe || p.encaixe; }); });
+    var d = ac.dias[dia], mudou = d.alterado || d.rotas.some(function (r) { return r.trocou || r.paradas.some(function (p) { return p.veioDe || p.encaixe || p.endAlt; }); });
     if (!mudou) { out = out.concat(orig[dia]); return; }
     d.rotas.forEach(function (r) {
       var link = 'https://www.google.com/maps/dir/' + [EQ_SEDE].concat(r.paradas.map(function (p) { return p.endereco; }).filter(String)).map(encodeURIComponent).join('/');
@@ -457,7 +461,7 @@ function equipeLer(p, jaCtx) {
     paradas: x.r.paradas.map(function (q) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), ded: q.ded || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
-        endereco: q.endereco, evento: encEvento(q, x.d.data), partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
+        endereco: q.endereco, endAlt: !!q.endAlt, endCompl: q.endAlt ? q.endR.compl : '', evento: encEvento(q, x.d.data), partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
         res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: q.res.foto ? q.res.foto.split(',').length : 0, horaPor: q.res.registrado ? q.res.horaPor || 'plantonista' : '', semIda: q.res.semIda || '', adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
         temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.id], trocas: q.trocas, usado: q.usado };
     }) };
@@ -532,6 +536,7 @@ function eqHistorico() {
   return { ok: true, dias: EQ_DIAS_FOTOS, linhas: lerAba('HISTORICO').filter(function (h) { return h.Resultado && eqOrd(h.Data) >= corte; })
     .sort(function (a, b) { return (eqOrd(b.Data) + b.Quando.slice(11)).localeCompare(eqOrd(a.Data) + a.Quando.slice(11)); })
     .map(function (h) { delete h.Chave; return h; }),
+    enderecos: lerAba('ENDERECOS').filter(function (t) { return t.Id && !t.Desfeito && eqOrd(t.Data) >= corte; }).reverse().map(eqEndPub),
     trocas: lerAba('TROCAS').filter(function (t) { return t.Id && !t.Desfeita && eqOrd(t.Data) >= corte; })
       .sort(function (a, b) { return (eqOrd(b.Data) + b.Quando.slice(11)).localeCompare(eqOrd(a.Data) + a.Quando.slice(11)); }).map(eqTrocaPub),
     log: lerAba('LOG_PAINEL').filter(function (l) { return l.Texto && eqOrd(l.Data) >= corte; }).reverse()
@@ -1077,4 +1082,55 @@ function eqDesfazTroca(id, quem, x) {                                    // devo
   t.Desfeita = quem + ', ' + eqAgora(); eqGravar('TROCAS', 'Id', t.Id, t);
   eqLog(t.Data, quem, (eqNum(t.Entra) ? 'desfez a troca de ' : 'retirou a avaria de ') + t.Cliente + ', Rota ' + t.Rota + ': ' + EQ_TROCA[t.Tipo] + ' ' + (t.Sai || 'sem número') + (eqNum(t.Entra) ? ' por ' + t.Entra : '') + (x ? ' (pelo app)' : ''));
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Endereco da recolha alterado (o cliente levou o equipamento para outro lugar). So no painel.
+// ---------------------------------------------------------------------------
+function eqEndPub(t) {
+  return { id: t.Id, data: t.Data, rota: t.Rota, pedido: t.Pedido, op: t.Operacao, cliente: t.Cliente, empresa: t.Empresa, vendedor: t.Vendedor, de: t.De, para: t.Para, bairro: t.Bairro, compl: t.Complemento, quem: t.Quem, quando: t.Quando };
+}
+// Vale para a recolha do pedido, em qualquer dia. Se a planilha vier com outro endereco depois, vale a planilha (endFora avisa).
+function eqAplicarEndereco(ctx, data, p) {
+  if (p.endAlt) { p.endereco = p.endDe.e; p.local = p.endDe.l; p.regiao = p.endDe.r; }      // parada adiada guardada ja com o endereco novo: volta ao original
+  p.endAlt = p.endFora = false; p.endR = null; delete p.endDe;
+  var k = eqPedDe(p.id), solta = /^@\d/.test(k), l = ctx.ends.filter(function (t) { return eqPedDe(t.Parada) === k && (!solta || t.Data === data); }), t = l[l.length - 1];
+  if (!t) return; p.endR = eqEndPub(t); if (p.op !== 'RECOLHA') return;
+  var agora = eqNum(p.endereco);
+  if (agora !== eqNum(t.De) && agora !== eqNum(t.Para)) { p.endFora = true; return; }
+  p.endDe = { e: p.endereco, l: p.local, r: p.regiao }; p.endereco = t.Para; p.local = t.Bairro; p.regiao = ''; p.endAlt = true;
+}
+function eqRecolhasDe(ctx, id, data) {                                   // onde a recolha deste pedido aparece nos dias publicados
+  var out = [], k = eqPedDe(id), solta = /^@\d/.test(k);
+  EQ_DOW.forEach(function (dia) { var d = eqMontarDia(ctx, dia); if (solta && d.data !== data) return;
+    d.rotas.forEach(function (r) { r.paradas.forEach(function (q) { if (q.op === 'RECOLHA' && eqPedDe(q.id) === k) out.push({ dia: dia, rota: r.rota, p: q }); }); }); });
+  return out;
+}
+/* { acao:"ac_endereco", dia, id, rua, bairro, cidade, compl } */
+function acEndereco(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id); if (!a) return erroObj('MUDOU', EQ_VELHO);
+  var q = a.parada, t = function (v, n) { return eqLivre(v, n).toUpperCase(); }, rua = t(p.rua, 120), bairro = t(p.bairro, 60), cidade = t(p.cidade, 60), para = rua + ' - ' + bairro + ', ' + cidade;
+  if (['MONTAGEM', 'ENTREGA', 'RECOLHA'].indexOf(q.op) < 0) return erroObj('DADOS', 'Esta parada não tem recolha.');
+  if (!rua || !bairro || !cidade) return erroObj('DADOS', 'Preencha rua e número, bairro e cidade.');
+  var recs = eqRecolhasDe(ctx, q.id, d.data);
+  if (recs.some(function (x) { return x.p.res && x.p.res.r === 'ok'; })) return erroObj('DADOS', 'A recolha deste pedido já foi concluída.');
+  recs = recs.filter(function (x) { return !(x.p.res && x.p.res.adiada); });
+  var r0 = recs[0] && recs[0].p, de = r0 ? (r0.endAlt ? r0.endDe.e : r0.endereco) : q.endR ? q.endR.de : q.endereco, deB = r0 ? (r0.endAlt ? r0.endDe.l : r0.local) : q.local;
+  if (eqNum(para) === eqNum(de)) return erroObj('DADOS', 'Este já é o endereço da recolha.');
+  lerAba('ENDERECOS').forEach(function (e) { if (!e.Desfeito && q.endR && e.Id === q.endR.id) { e.Desfeito = 'substituído, ' + eqAgora(); eqGravar('ENDERECOS', 'Id', e.Id, e); } });
+  eqGravar('ENDERECOS', null, null, { Id: Utilities.getUuid(), Data: d.data, Rota: a.rota.rota, Parada: q.id, Pedido: q.pedido, Operacao: q.op, Cliente: q.cliente, Empresa: q.empresa, Vendedor: q.vendedor,
+    De: de, DeBairro: deB, Para: para, Bairro: bairro, Complemento: t(p.compl, 120), Quem: p.quemNome, Quando: ctx.agora, Desfeito: '' });
+  eqLog(d.data, p.quemNome, 'mudou o endereço da recolha de ' + q.cliente + ', Rota ' + a.rota.rota + ': de ' + de + ' para ' + para);
+  recs.forEach(function (x) { if (!x.p.res) eqRecalcular(x.dia, x.rota); });
+  return eqResposta();
+}
+/* { acao:"ac_endereco_desfaz", id } */
+function acEnderecoDesfaz(p) {
+  var ctx = eqContexto(), t = ctx.ends.filter(function (e) { return e.Id === String(p.id); })[0]; if (!t) return erroObj('MUDOU', EQ_VELHO);
+  var recs = eqRecolhasDe(ctx, t.Parada, t.Data);
+  if (recs.some(function (x) { return x.p.res && x.p.res.r === 'ok'; })) return erroObj('DADOS', 'A recolha deste pedido já foi concluída.');
+  t.Desfeito = p.quemNome + ', ' + eqAgora(); eqGravar('ENDERECOS', 'Id', t.Id, t);
+  eqLog(t.Data, p.quemNome, 'desfez a mudança de endereço da recolha de ' + t.Cliente + ', Rota ' + t.Rota + ': voltou para ' + t.De);
+  recs.forEach(function (x) { if (!x.p.res) eqRecalcular(x.dia, x.rota); });
+  return eqResposta();
 }
