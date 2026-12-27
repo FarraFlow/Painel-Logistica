@@ -67,7 +67,7 @@
   .mn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;} .mn button{width:auto;flex:1 0 44px;min-height:38px;background:var(--card);border:1px solid #A89A82;border-radius:9px;} .mn button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink);} .mn input{flex:1 0 84px;width:84px;min-height:38px;margin:0;}
   .tc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px 11px;margin-bottom:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 9px;align-items:start;} .tc .tudo{grid-column:1/-1;} .tc label{font-size:12.5px;} .tc select,.tc input[type=text]{min-height:38px;margin-top:3px;padding:0 9px;border-radius:8px;font-weight:500;text-transform:uppercase;} .tc select,.tc input[type=text].livre{text-transform:none;} .tc input:disabled{background:var(--paper-2);border-color:var(--line);}
   .tc .lixo{position:absolute;top:-9px;right:-7px;width:32px;height:32px;min-height:0;border-radius:50%;background:var(--card);border:1px solid #A89A82;color:#8E2417;display:grid;place-items:center;padding:0;} .cab .pg.tr{background:#E3DDF5;color:#46308A;}
-  .rp{background:#F9D79F;color:#5E3A06;border-radius:9px;padding:9px 11px;font-size:14px;font-weight:600;} .rp:empty{display:none;}
+  #tfs:empty{display:none;} .rp{background:#F9D79F;color:#5E3A06;border-radius:9px;padding:9px 11px;font-size:14px;font-weight:600;} .rp:empty{display:none;}
   .ta{background:#E3DDF5;color:#33226F;border-radius:12px;padding:10px 12px;font-size:14px;} .ta b{display:block;} .ta div{margin-top:4px;} .ta .mini{min-height:34px;font-size:13px;margin-top:2px;} .ta .cf{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-weight:600;}
   .cab .pg.us{background:#FBE3DF;color:#8E2417;}
 </style>
@@ -135,6 +135,7 @@
     if (!form && !folha) desenhar();
   }
 
+  function soTrocas() { const e = document.getElementById("tfs"), p = rota && rota.paradas.find((q) => q.id === aberta); if (form && !folha && e && p) e.innerHTML = trocasFeitas(p); }
   async function enviarFila() {
     if (enviando) return; enviando = true;
     for (const x of Object.values(fila)) {
@@ -146,7 +147,7 @@
         else if (r.codigo === "OCUPADO" || !r.codigo) { break; }
         else { await tirarDaFila(x); aviso = ""; falha = nomeDe(qual) + ": " + (x.troca ? "os dados do equipamento não foram gravados. " : "") + r.mensagem; aberta = qual; }
       } catch (_) { break; }
-      if (!form && !folha) desenhar();
+      if (!form && !folha) desenhar(); else soTrocas();
     }
     enviando = false;
     if (Object.values(fila).some((x) => !x.tentada)) enviarFila();      // entrou outra enquanto enviava
@@ -219,20 +220,27 @@
     const b = eqs(p).filter((e) => e.cat === "BARRIL").map((e) => ({ n: vazio(e.n) ? "" : e.n, t: String(e.d || "").replace(/\s+/g, ""), pr: String(e.produto || "").replace(/\s*\d+\s*L(TS?)?\s*$/i, "") }));
     return b.length ? b : [10, 20, 30, 50].flatMap((t) => Array.from({ length: Number(p["B" + t]) || 0 }, () => ({ n: "", t: t + "L", pr: "" })));
   }
-  const marcados = () => Object.keys(lac).filter((k) => k !== "nenhum");
+  const marcados = (l) => Object.keys(l).filter((k) => k !== "nenhum");
   // Barril marcado precisa de numero; no consignado, a resposta e obrigatoria.
-  function lacOk(p) {
+  function lacOk(p, l = lac) {
     if (form !== "ok" || p.op !== "RECOLHA") return true;
-    const b = barris(p); return marcados().every((k) => b[k].n || lac[k].trim()) && (!consignado(p) || !b.length || !!lac.nenhum || marcados().length > 0);
+    const b = barris(p); return marcados(l).every((k) => b[k].n || l[k].trim()) && (!consignado(p) || !b.length || !!l.nenhum || marcados(l).length > 0);
   }
   function lacrados(p) {
     if (form !== "ok" || p.op !== "RECOLHA") return "";
-    const b = barris(p); return lac.nenhum ? "Nenhum" : marcados().map((k) => [b[k].n || lac[k].trim(), b[k].t, b[k].pr].filter(Boolean).join(" ")).join("; ");
+    const b = barris(p); return lac.nenhum ? "Nenhum" : marcados(lac).map((k) => [b[k].n || lac[k].trim(), b[k].t, b[k].pr].filter(Boolean).join(" ")).join("; ");
   }
+  // Tela aberta pelo botao "Informar barril lacrado": trabalha em uma copia, que so vale ao confirmar.
   function formLacrados(p) {
-    const b = barris(p); if (form !== "ok" || p.op !== "RECOLHA" || !b.length) return "";
-    return `<b>${consignado(p) ? "Barril consignado: algum voltou lacrado?" : "Algum barril voltou lacrado?"}</b><div class="lcs">${b.map((x, k) => { const on = lac[k] !== undefined; return `<div><button class="lc" data-a="lac" data-i="${k}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${x.n ? esc(x.n) + ", " : ""}${esc(x.t)}</b>${x.pr ? ` <span class="soft">${esc(x.pr)}</span>` : ""}${x.n ? "" : ' <span class="soft">(sem número)</span>'}</span></button>${on && !x.n ? `<input type="text" maxlength="20" data-lac="${k}" placeholder="Número do barril (obrigatório)" aria-label="Número do barril ${k + 1}, obrigatório" required value="${esc(lac[k])}">` : ""}</div>`; }).join("")}
-      <button class="lc" data-a="lac" data-i="nenhum" aria-pressed="${!!lac.nenhum}"><i>${lac.nenhum ? "✓" : ""}</i><span><b>Nenhum</b></span></button></div>`;
+    const b = barris(p), l = folha.lac;
+    return `<p class="soft p" style="margin-bottom:9px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p><b class="p">Quais barris voltaram lacrados?</b><div class="lcs" style="margin-top:7px">${b.map((x, k) => { const on = l[k] !== undefined; return `<div><button class="lc" data-a="lac" data-i="${k}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${x.n ? esc(x.n) + ", " : ""}${esc(x.t)}</b>${x.pr ? ` <span class="soft">${esc(x.pr)}</span>` : ""}${x.n ? "" : ' <span class="soft">(sem número)</span>'}</span></button>${on && !x.n ? `<input type="text" maxlength="20" autocapitalize="characters" autocomplete="off" data-lac="${k}" placeholder="Número do barril (obrigatório)" aria-label="Número do barril ${k + 1}, obrigatório" required value="${esc(l[k])}">` : ""}</div>`; }).join("")}
+      <button class="lc" data-a="lac" data-i="nenhum" aria-pressed="${!!l.nenhum}"><i>${l.nenhum ? "✓" : ""}</i><span><b>Nenhum</b></span></button></div><div class="bt dois" style="margin-top:12px"><button class="pri" id="lacSim" data-a="lacSim" ${lacOk(p, l) ? "" : "disabled"}>Confirmar</button><button class="lnk" data-a="fecha">Cancelar</button></div>`;
+  }
+  // Ao concluir a recolha: um botao para cada informacao, e o que ja foi respondido logo abaixo.
+  function infoRecolha(p) {
+    if (p.op !== "RECOLHA") return "";
+    const tem = barris(p).length, t = lacrados(p), falta = tem && !lacOk(p);
+    return `${tem || rota.troca ? `<div class="bt dois">${tem ? '<button class="sec" data-a="lacrado">Informar barril lacrado</button>' : ""}${rota.troca ? `<button class="sec" data-a="troca" data-i="${esc(p.id)}">Informar avaria</button>` : ""}</div>` : ""}${falta ? '<div class="rp">Barril consignado: informe se algum voltou lacrado.</div>' : t ? `<div class="ta">${t === "Nenhum" ? "Nenhum barril voltou lacrado." : `<b>Voltou lacrado</b>${t.split("; ").map((x) => `<div>${esc(x)}</div>`).join("")}`}</div>` : ""}`;
   }
   // Minutos ate a parada, pela previsao com transito recalculada na ultima baixa. 0 = nao da para calcular.
   function faltam(p) {
@@ -271,13 +279,13 @@
   function folhaHtml() {
     const p = folha && rota.paradas.find((q) => q.id === folha.id); if (!p) return "";
     let h;
-    if (folha.tipo === "troca") h = formTroca(p); else if (folha.tipo === "obs") h = `<p class="soft p" style="margin-bottom:8px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p><div class="obs">${esc(p.obs)}</div>`;
+    if (folha.tipo === "troca") h = formTroca(p); else if (folha.tipo === "lacrado") h = formLacrados(p); else if (folha.tipo === "obs") h = `<p class="soft p" style="margin-bottom:8px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p><div class="obs">${esc(p.obs)}</div>`;
     else h = `<p class="soft p" style="margin-bottom:10px">${esc(p.cliente)}, ${esc(fone(p.tel).mostra)}</p>` + mensagens(p).map((m, k) => {
       const on = folha.k === k, ok = !m.min || folha.min > 0, t = assina(m.x(ok ? folha.min : "__"));
       return `<div class="ms ${on ? "on" : ""}"><button data-a="msg" data-i="${k}" aria-expanded="${on}">${m.t}</button>${on ? `<div class="c">${m.min ? `<b class="p">Chega em quantos minutos?</b>${folha.calc ? `<div class="soft p">${folha.calc} min pelo trânsito, desde a última parada. Mude se precisar.</div>` : m.calc ? '<div class="soft p">Sem cálculo agora. Escolha o tempo.</div>' : ""}<div class="mn">${opcoes().map((n) => `<button data-a="min" data-i="${n}" aria-pressed="${folha.min === n}">${n}</button>`).join("")}<input id="mn" type="number" inputmode="numeric" min="1" max="300" placeholder="Outro" aria-label="Outro tempo em minutos" value="${folha.min && !opcoes().includes(folha.min) ? folha.min : ""}"></div>` : ""}<div class="tx" id="tx">${esc(t)}</div><a class="mini z" id="ir" style="width:100%;${ok ? "" : "opacity:.4;pointer-events:none"}" ${ok ? `href="${esc(link(p, t))}"` : 'aria-disabled="true"'} target="_blank" rel="noopener">Abrir no WhatsApp</a></div>` : ""}</div>`;
     }).join("") + `<a class="mini" style="width:100%;margin-top:4px" href="${esc(link(p))}" target="_blank" rel="noopener">Abrir conversa sem mensagem</a>`;
-    const tit = { obs: "Observação", troca: TROCAS.ehAvaria(p) ? "Informar avaria" : "Trocar equipamento" }[folha.tipo] || "Mensagem para o cliente";
-    return `<div class="fundo" ${folha.tipo === "troca" ? "" : 'data-a="fecha"'}><div class="folha" role="dialog" aria-modal="true" aria-label="${tit}"><div class="t"><h2>${tit}</h2><button class="mini" data-a="fecha">Fechar</button></div>${h}</div></div>`;
+    const tit = { obs: "Observação", lacrado: "Barril lacrado", troca: TROCAS.ehAvaria(p) ? "Informar avaria" : "Trocar equipamento" }[folha.tipo] || "Mensagem para o cliente";
+    return `<div class="fundo" ${folha.tipo === "troca" || folha.tipo === "lacrado" ? "" : 'data-a="fecha"'}><div class="folha" role="dialog" aria-modal="true" aria-label="${tit}"><div class="t"><h2>${tit}</h2><button class="mini" data-a="fecha">Fechar</button></div>${h}</div></div>`;
   }
   // ---------- Troca de equipamento ----------
   const listaTroca = (p) => { const l = eqs(p); return l.some((e) => e.cat === "BARRIL") ? l : l.concat(TROCAS.quantos(p)); };
@@ -329,7 +337,7 @@
     let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="mio"><span class="cima"><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b></span><span class="lado">${r ? selo(r) : '<span class="st pe">Pendente</span>'}<span class="ev"><span>Evento</span> <b class="mono">${esc(ev)}</b></span></span></span><span class="oeb"><span class="op ${cor(p.op)}">${esc(p.op)}</span>${vazio(p.empresa) ? "" : `<strong>${esc(p.empresa)}</strong>`}<span class="soft">${esc(p.local)}</span></span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}${tagTrocas(p)}${r ? "" : TROCAS.faltando(p.usado, eqs(p)).map((u) => `<span class="pg us">${esc(TROCAS.usado(u))}</span>`).join("")}</span></button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
-        ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}${trocasFeitas(p)}${rota.troca && !form && ["MONTAGEM", "ENTREGA", "RECOLHA"].includes(p.op) && !(r && r.adiada) ? `<button class="mini" data-a="troca" data-i="${i}">${TROCAS.ehAvaria(p) ? "Informar avaria em equipamento" : "Trocar equipamento"}</button>` : ""}${contato(p)}`;
+        ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}<div id="tfs">${trocasFeitas(p)}</div>${rota.troca && !form && ["MONTAGEM", "ENTREGA"].includes(p.op) && !(r && r.adiada) ? `<button class="mini" data-a="troca" data-i="${i}">Trocar equipamento</button>` : ""}${contato(p)}`;
       if (r) {
         h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não realizada"}${r.horaPor ? ` por ${esc(r.por)}. Hora corrigida para ${esc(r.quando.slice(11))} ${r.horaPor === "plantonista" ? "pelo plantonista" : `por ${esc(r.horaPor)} no Painel`}.` : `${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.`}${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? (r.foto > 1 ? " 2 fotos enviadas." : " Foto enviada.") : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
@@ -339,7 +347,7 @@
         const obrig = form === "ok" && p.op === "MONTAGEM", temFoto = fotos.length || (form === "ok" && p.temFoto);
         h += '<div class="bt">';
         if (form === "nao") h += `<label>O que aconteceu?<select id="mot"><option value="">Escolha o motivo</option>${motivosDe(p).map((m) => `<option ${m === motivo ? "selected" : ""}>${m}</option>`).join("")}</select></label>${motivo === "Outro motivo" ? `<label>Escreva em poucas palavras<input id="txt" type="text" maxlength="80" value="${esc(texto)}"></label>` : ""}<label>Vocês foram até o local?<select id="foi">${[["1", "Sim"], ["", "Não"]].map((o) => `<option value="${o[0]}" ${!!o[0] === foi ? "selected" : ""}>${o[1]}</option>`).join("")}</select></label>`;
-        else h += formLacrados(p) + `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : (p.op === "ENTREGA" ? "Se quiser, tire uma foto para comprovar a entrega ou algum problema." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar.")}</div>`;
+        else h += infoRecolha(p) + `<b>${obrig ? "Foto obrigatória" : "Foto (opcional)"}</b><div class="soft p">${obrig ? "Se não conseguir tirar, fale com o plantonista: ele pode fechar o pedido." : (p.op === "ENTREGA" ? "Se quiser, tire uma foto para comprovar a entrega ou algum problema." : "Se houver avaria ou problema em algum equipamento, tire uma foto para comprovar.")}</div>`;
         if (form === "nao") h += "<b>Foto (opcional)</b>";
         if (fotos.length) h += `<div class="fts">${fotos.map((f, k) => `<div><img class="foto" src="${f.d}" alt="Foto ${k + 1}"><button data-a="tirafoto" data-i="${k}" aria-label="Remover foto ${k + 1}">Remover</button></div>`).join("")}</div>`; else if (temFoto) h += '<div class="soft p">A foto enviada antes continua valendo. Se mandar outra, ela é trocada.</div>';
         const pode = form === "nao" ? motivo && (motivo !== "Outro motivo" || texto.trim()) : (!obrig || temFoto) && lacOk(p);
@@ -382,7 +390,9 @@
     else if (a === "trSalvar") { b.disabled = true; salvarTroca(); return; }
     else if (a === "msg") { folha.k = folha.k === +i ? -1 : +i; const q = rota.paradas.find((x) => x.id === folha.id), g = folha.k >= 0 && mensagens(q)[folha.k]; folha.calc = g && g.calc ? faltam(q) : 0; folha.min = folha.calc; return folhaNova(); }
     else if (a === "min") { folha.min = +i; return folhaNova(); }
-    else if (a === "lac") { if (i === "nenhum") lac = lac.nenhum ? {} : { nenhum: 1 }; else { delete lac.nenhum; if (lac[i] === undefined) lac[i] = ""; else delete lac[i]; } const y = scrollY; desenhar(); scrollTo(0, y); return; }
+    else if (a === "lac") { const l = folha.lac; if (i === "nenhum") folha.lac = l.nenhum ? {} : { nenhum: 1 }; else { delete l.nenhum; if (l[i] === undefined) l[i] = ""; else delete l[i]; } return folhaNova(); }
+    else if (a === "lacrado") folha = { tipo: a, id: aberta, lac: Object.assign({}, lac) };
+    else if (a === "lacSim") { lac = folha.lac; folha = null; }
     else if (a === "abrir") { aberta = aberta === i ? null : i; form = null; lac = {}; fotos = []; motivo = texto = ""; }
     else if (a === "ok" || a === "nao") { form = a; fotos = []; motivo = texto = ""; lac = {}; const px = rota.paradas.find((q) => !resultado(q) && !q.sede); foi = !px || px.id === aberta; }
     else if (a === "cancelar") { form = null; lac = {}; fotos = []; motivo = texto = ""; }
@@ -419,7 +429,7 @@
       folha.min = v; document.getElementById("tx").textContent = t; document.querySelectorAll(".mn button").forEach((x) => x.setAttribute("aria-pressed", "false"));
       if (v) { ir.href = link(q, t); ir.style.cssText = "width:100%"; ir.removeAttribute("aria-disabled"); } else { ir.removeAttribute("href"); ir.style.cssText = "width:100%;opacity:.4;pointer-events:none"; ir.setAttribute("aria-disabled", "true"); } return;
     }
-    if (e.target.dataset.lac) { lac[e.target.dataset.lac] = e.target.value; document.getElementById("salvar").disabled = !lacOk(rota.paradas.find((q) => q.id === aberta)); return; }
+    if (e.target.dataset.lac) { folha.lac[e.target.dataset.lac] = e.target.value; document.getElementById("lacSim").disabled = !lacOk(rota.paradas.find((q) => q.id === folha.id), folha.lac); return; }
     if (e.target.id === "txt") { texto = e.target.value; document.getElementById("salvar").disabled = !texto.trim(); }
   });
 

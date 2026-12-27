@@ -75,7 +75,8 @@ const MANUAL = (() => {
         ['a', 'A troca não altera a planilha, a aba Barris nem o Beer Sales. Se o barril já estiver alocado, corrija lá também.'],
       ]],
       ['Equipamento avariado na recolha', [
-        ['p', 'Na recolha não há troca. Se algum equipamento voltar com problema, toque em **Informar avaria**, no app ou no painel, escolha o equipamento e o problema. A parada mostra **Equipamento com avaria**.'],
+        ['p', 'Na recolha não há troca. Se algum equipamento voltar com problema, toque em **Informar avaria**, escolha o equipamento e o problema. A parada mostra **Equipamento com avaria**.'],
+        ['l', ['**No app:** o botão aparece depois de tocar em **Concluir recolha**.', '**No painel:** fica na própria parada.']],
       ]],
       ['Carro quebrou', [
         ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande a mensagem para as equipes que mudaram.']],
@@ -100,14 +101,14 @@ const MANUAL = (() => {
     ['App do freteiro', [
       ['Como o freteiro usa', [
         ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'As paradas começam recolhidas: toque na parada para abrir e veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não realizada** e escolha o motivo.']],
-        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Trocou algum equipamento? Use **Trocar equipamento**. Na recolha, use **Informar avaria em equipamento**.', 'Tocou errado? Use **Reabrir pedido**.', 'Se a rota mudar, aparece **Rota alterada**, com a próxima parada.', 'Fora do horário, o app mostra só o aviso: a rota abre às 7h do dia ou já foi encerrada.']],
+        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Trocou algum equipamento? Use **Trocar equipamento**. Na recolha, toque em **Concluir recolha** e use **Informar avaria**.', 'Tocou errado? Use **Reabrir pedido**.', 'Se a rota mudar, aparece **Rota alterada**, com a próxima parada.', 'Fora do horário, o app mostra só o aviso: a rota abre às 7h do dia ou já foi encerrada.']],
       ]],
       ['Sem sinal', [
         ['p', 'Com a página já aberta, o freteiro pode dar baixa sem internet. Fica **Aguardando sinal** e é enviada quando o sinal voltar, com a hora em que ele salvou.'],
         ['a', 'Não feche a página enquanto houver baixa aguardando sinal.'],
       ]],
       ['Recolha: barril que voltou lacrado', [
-        ['p', 'Na recolha, o app pergunta se algum barril voltou lacrado. O freteiro marca quais e informa o número, se faltar. Em pedido consignado, a resposta é obrigatória.'],
+        ['p', 'Depois de tocar em **Concluir recolha**, o freteiro usa **Informar barril lacrado**, marca quais voltaram fechados e informa o número, se faltar. É opcional, menos em pedido consignado: nesse caso, só salva depois de responder, nem que seja **Nenhum**.'],
         ['p', 'O comercial e o estoque veem em **Histórico**, na opção **Barris lacrados**.'],
       ]],
     ]],
