@@ -65,10 +65,15 @@
   .folha{background:var(--paper);width:100%;max-width:560px;max-height:86vh;overflow:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:0 16px calc(18px + env(safe-area-inset-bottom));} .folha .t{position:sticky;top:0;background:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0 10px;} .folha h2{font-size:19px;} .folha .obs{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;}
   .ms{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden;} .ms.on{border-color:var(--amber);} .ms>button{background:none;border:0;border-radius:0;text-align:left;padding:10px 12px;min-height:44px;} .ms .c{padding:0 12px 12px;} .ms .tx{background:#E4F3DD;border-radius:10px;padding:9px 11px;white-space:pre-wrap;font-size:14px;margin-bottom:10px;}
   .mn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;} .mn button{width:auto;flex:1 0 44px;min-height:38px;background:var(--card);border:1px solid #A89A82;border-radius:9px;} .mn button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink);} .mn input{flex:1 0 84px;width:84px;min-height:38px;margin:0;}
+  .tc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:11px;} .tc .cb{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;} .tc input{text-transform:uppercase;} .tc input.livre{text-transform:none;}
+  .rp{background:#F9D79F;color:#5E3A06;border-radius:9px;padding:9px 11px;font-size:14px;font-weight:600;} .rp:empty{display:none;}
+  .ta{background:#E3DDF5;color:#33226F;border-radius:12px;padding:10px 12px;font-size:14px;} .ta b{display:block;} .ta div{margin-top:4px;}
+  .cab .pg.us{background:#FBE3DF;color:#8E2417;}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<script src="../trocas.js?v=1"></script>
 <script>
 {
   // ====== AMBIENTE DE TESTE ======  mesma URL usada em teste/index.html
@@ -134,17 +139,20 @@
     for (const x of Object.values(fila)) {
       Object.defineProperty(x, "tentada", { value: true, configurable: true });
       try {
-        const r = await pedir(Object.assign({ acao: "equipe_baixa", codigo }, x));
-        if (r.codigo === "ENCERRADA") { const n = nomeDe(x.id); await tirarDaFila(x); encerrar(r.gravou ? "" : `A última alteração (${n}) não foi gravada.`); }
+        const r = await pedir(Object.assign({ acao: x.troca ? "equipe_troca" : "equipe_baixa", codigo }, x)), qual = x.troca ? x.parada : x.id;
+        if (r.codigo === "ENCERRADA") { const n = nomeDe(qual); await tirarDaFila(x); encerrar(r.gravou ? "" : `A última alteração (${n}) não foi gravada.`); }
         else if (r.ok) { await tirarDaFila(x); receber(r); falha = ""; }
         else if (r.codigo === "OCUPADO" || !r.codigo) { break; }
-        else { await tirarDaFila(x); aviso = ""; falha = nomeDe(x.id) + ": " + r.mensagem; aberta = x.id; }
+        else { await tirarDaFila(x); aviso = ""; falha = nomeDe(qual) + ": " + (x.troca ? "os dados do equipamento não foram gravados. " : "") + r.mensagem; aberta = qual; }
       } catch (_) { break; }
       if (!form && !folha) desenhar();
     }
     enviando = false;
     if (Object.values(fila).some((x) => !x.tentada)) enviarFila();      // entrou outra enquanto enviava
   }
+  // Equipamentos da parada, com as trocas que ainda estao neste celular esperando sinal.
+  const pendTrocas = (p) => Object.values(fila).filter((x) => x.troca && x.parada.split("|")[0] === p.id.split("|")[0]).flatMap((x) => x.itens.map((t) => Object.assign({ quem: x.por, quando: x.quando, espera: true }, t)));
+  const eqs = (p) => TROCAS.aplicar(p.equip, pendTrocas(p), p);
   const nomeDe = (id) => { const p = rota && rota.paradas.find((q) => q.id === id); return p ? p.cliente : "Parada"; };
 
   // Resultado visivel: o que esta na fila vale mais do que o que veio do servidor.
@@ -177,12 +185,12 @@
   // ---------- Telas ----------
   // Encaixe: o que nao e barril. Os barris ja aparecem acima, com o produto.
   function itens(p) {
-    const temB = p.equip.some((e) => e.cat === "BARRIL"), t = String(p.itens || "").split(", ").filter((x) => x && !(temB && /\b(10|20|30|50)\s*(L|LTS?|LITROS)\b/i.test(x))).join(", ");
+    const temB = eqs(p).some((e) => e.cat === "BARRIL"), t = String(p.itens || "").split(", ").filter((x) => x && !(temB && /\b(10|20|30|50)\s*(L|LTS?|LITROS)\b/i.test(x))).join(", ");
     return t ? `<div class="it"><span>Itens</span>${esc(t)}</div>` : "";
   }
   function equip(p) {
     const g = { CHOPEIRA: [], BARRIL: [], EXTRATORA: [], CILINDRO: [] };
-    p.equip.forEach((e) => { if (g[e.cat]) g[e.cat].push(e); });
+    eqs(p).forEach((e) => { if (g[e.cat]) g[e.cat].push(e); });
     const c = (n, d) => `<div class="ch">${vazio(n) ? "" : `<b>${esc(n)}</b>`}${vazio(d) ? "" : `<span>${esc(d)}</span>`}</div>`;
     // Barris juntos por produto e tamanho, com o mesmo nome curto do painel.
     const gr = {}; g.BARRIL.forEach((e) => { const pr = String(e.produto || "").replace(/^CHOPE (DE )?/i, "").replace(/\s*\d+\s*L(TS?)?\s*$/i, "").trim(), k = pr + "|" + e.d; (gr[k] = gr[k] || { pr, d: e.d, ns: [] }).ns.push(vazio(e.n) ? "" : e.n); });
@@ -207,7 +215,7 @@
   // ---------- Barris que voltaram lacrados (recolha) ----------
   const consignado = (p) => p.op === "RECOLHA" && /consigna/i.test(String(p.obs || ""));
   function barris(p) {
-    const b = p.equip.filter((e) => e.cat === "BARRIL").map((e) => ({ n: vazio(e.n) ? "" : e.n, t: String(e.d || "").replace(/\s+/g, ""), pr: String(e.produto || "").replace(/\s*\d+\s*L(TS?)?\s*$/i, "") }));
+    const b = eqs(p).filter((e) => e.cat === "BARRIL").map((e) => ({ n: vazio(e.n) ? "" : e.n, t: String(e.d || "").replace(/\s+/g, ""), pr: String(e.produto || "").replace(/\s*\d+\s*L(TS?)?\s*$/i, "") }));
     return b.length ? b : [10, 20, 30, 50].flatMap((t) => Array.from({ length: Number(p["B" + t]) || 0 }, () => ({ n: "", t: t + "L", pr: "" })));
   }
   const marcados = () => Object.keys(lac).filter((k) => k !== "nenhum");
@@ -262,22 +270,46 @@
   function folhaHtml() {
     const p = folha && rota.paradas.find((q) => q.id === folha.id); if (!p) return "";
     let h;
-    if (folha.tipo === "obs") h = `<p class="soft p" style="margin-bottom:8px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p><div class="obs">${esc(p.obs)}</div>`;
+    if (folha.tipo === "troca") h = formTroca(p); else if (folha.tipo === "obs") h = `<p class="soft p" style="margin-bottom:8px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p><div class="obs">${esc(p.obs)}</div>`;
     else h = `<p class="soft p" style="margin-bottom:10px">${esc(p.cliente)}, ${esc(fone(p.tel).mostra)}</p>` + mensagens(p).map((m, k) => {
       const on = folha.k === k, ok = !m.min || folha.min > 0, t = assina(m.x(ok ? folha.min : "__"));
       return `<div class="ms ${on ? "on" : ""}"><button data-a="msg" data-i="${k}" aria-expanded="${on}">${m.t}</button>${on ? `<div class="c">${m.min ? `<b class="p">Chega em quantos minutos?</b>${folha.calc ? `<div class="soft p">${folha.calc} min pelo trânsito, desde a última parada. Mude se precisar.</div>` : m.calc ? '<div class="soft p">Sem cálculo agora. Escolha o tempo.</div>' : ""}<div class="mn">${opcoes().map((n) => `<button data-a="min" data-i="${n}" aria-pressed="${folha.min === n}">${n}</button>`).join("")}<input id="mn" type="number" inputmode="numeric" min="1" max="300" placeholder="Outro" aria-label="Outro tempo em minutos" value="${folha.min && !opcoes().includes(folha.min) ? folha.min : ""}"></div>` : ""}<div class="tx" id="tx">${esc(t)}</div><a class="mini z" id="ir" style="width:100%;${ok ? "" : "opacity:.4;pointer-events:none"}" ${ok ? `href="${esc(link(p, t))}"` : 'aria-disabled="true"'} target="_blank" rel="noopener">Abrir no WhatsApp</a></div>` : ""}</div>`;
     }).join("") + `<a class="mini" style="width:100%;margin-top:4px" href="${esc(link(p))}" target="_blank" rel="noopener">Abrir conversa sem mensagem</a>`;
-    return `<div class="fundo" data-a="fecha"><div class="folha" role="dialog" aria-modal="true" aria-label="${folha.tipo === "obs" ? "Observação do pedido" : "Mensagem para o cliente"}"><div class="t"><h2>${folha.tipo === "obs" ? "Observação" : "Mensagem para o cliente"}</h2><button class="mini" data-a="fecha">Fechar</button></div>${h}</div></div>`;
+    const tit = { obs: "Observação", troca: TROCAS.ehAvaria(p) ? "Informar avaria" : "Trocar equipamento" }[folha.tipo] || "Mensagem para o cliente";
+    return `<div class="fundo" ${folha.tipo === "troca" ? "" : 'data-a="fecha"'}><div class="folha" role="dialog" aria-modal="true" aria-label="${tit}"><div class="t"><h2>${tit}</h2><button class="mini" data-a="fecha">Fechar</button></div>${h}</div></div>`;
+  }
+  // ---------- Troca de equipamento ----------
+  const listaTroca = (p) => { const l = eqs(p); return l.some((e) => e.cat === "BARRIL") ? l : l.concat(TROCAS.quantos(p)); };
+  const proximas = (p) => rota.paradas.slice(rota.paradas.indexOf(p) + 1).filter((q) => !resultado(q) && ["MONTAGEM", "ENTREGA"].includes(q.op) && q.id.split("|")[0] !== p.id.split("|")[0]).map((q) => ({ pedido: q.pedido, cliente: q.cliente, equip: eqs(q) }));
+  function formTroca(p) {
+    const l = listaTroca(p), px = proximas(p), av = TROCAS.ehAvaria(p);
+    return `<p class="soft p" style="margin-bottom:10px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p>` + folha.l.map((x, k) => {
+      const e = TROCAS.alvo(x, l), op = (v, t) => `<option value="${esc(v)}" ${x.k === v ? "selected" : ""}>${esc(t)}</option>`, usados = folha.l.filter((y) => y !== x).map((y) => y.k);
+      return `<div class="tc"><div class="cb"><span>${folha.l.length > 1 ? "Equipamento " + (k + 1) : av ? "O que está com problema?" : "O que foi trocado?"}</span>${folha.l.length > 1 ? `<button class="mini" data-a="trTira" data-i="${k}">Remover</button>` : ""}</div>
+        <label>${av ? "Equipamento" : "Equipamento que sai"}<select data-tr="${k}:k"><option value="">Escolha</option>${l.map((q, i) => usados.includes(String(i)) ? "" : op(String(i), TROCAS.rotulo(q))).join("")}<optgroup label="Não está na lista">${TROCAS.FORA.map((f) => op(f.k, "Outro: " + TROCAS.NOMES[f.cat].toLowerCase())).join("")}</optgroup></select></label>
+        ${e && e.fora ? `<label>${av ? "Número do equipamento" : "Número do que sai (se tiver)"}<input type="text" maxlength="30" autocapitalize="characters" autocomplete="off" data-tr="${k}:sai" value="${esc(x.sai)}"></label>` : ""}
+        ${av ? "" : `<label>Número do que entra<input type="text" maxlength="30" autocapitalize="characters" autocomplete="off" data-tr="${k}:entra" value="${esc(x.entra)}"></label>`}<div class="rp" id="rp${k}" role="status">${esc(TROCAS.aviso(x, l, px))}</div>
+        <label>${av ? "Problema" : "Motivo"}<select data-tr="${k}:mot"><option value="">Escolha</option>${TROCAS.motivos(e && e.cat, av).map((m) => `<option ${m === x.mot ? "selected" : ""}>${m}</option>`).join("")}</select></label>${x.mot === "Outros" ? `<label>Escreva em poucas palavras<input class="livre" type="text" maxlength="80" data-tr="${k}:txt" value="${esc(x.txt)}"></label>` : ""}</div>`;
+    }).join("") + `<button class="sec" data-a="trMais">${av ? "Informar mais um equipamento" : "Trocar mais um equipamento"}</button><div class="bt dois" style="margin-top:12px"><button class="pri" id="trSalvar" data-a="trSalvar" ${trOk(p) ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="fecha">Cancelar</button></div>`;
+  }
+  const trOk = (p) => { const l = listaTroca(p); const av = TROCAS.ehAvaria(p); return folha.l.every((x) => TROCAS.pronta(x, av) && (av || TROCAS.num(x.entra) !== TROCAS.num(TROCAS.alvo(x, l).n))); };
+  async function salvarTroca() {
+    const p = rota.paradas.find((q) => q.id === folha.id), itens = TROCAS.envio(folha.l, listaTroca(p));
+    folha = null; falha = ""; await porNaFila({ id: "troca:" + itens[0].id, troca: true, parada: p.id, por: nome, quando: agora(), itens }); desenhar(); enviarFila();
+  }
+  function trocasFeitas(p) {
+    const l = (p.trocas || []).concat(pendTrocas(p)), f = TROCAS.faltando(p.usado, eqs(p));
+    return (f.length ? `<div class="erro">${f.map((u) => esc(TROCAS.usado(u)) + ".").join(" ")} Leve outro e registre a troca.</div>` : "") + [["Equipamento trocado", l.filter((t) => TROCAS.num(t.entra))], ["Avaria informada", l.filter((t) => !TROCAS.num(t.entra))]].map(([h, ts]) => ts.length ? `<div class="ta"><b>${h}</b>${ts.map((t) => `<div>${TROCAS.NOMES[t.tipo]} ${esc(t.sai || "sem número")}${TROCAS.num(t.entra) ? ` por <strong>${esc(t.entra)}</strong>` : ""}. ${esc(t.motivo)}.${t.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`).join("")}</div>` : "").join("");
   }
   function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st ${r.adiada ? 'adi">Adiada' : 'nao">Não feita'}</span>`; }
 
   function parada(p) {
     if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
     const r = resultado(p), ab = aberta === p.id, ev = vazio(p.evento) ? "-" : p.evento, i = esc(p.id);
-    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="mio"><span class="cima"><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b></span><span class="lado">${r ? selo(r) : '<span class="st pe">Pendente</span>'}<span class="ev"><span>Evento</span> <b class="mono">${esc(ev)}</b></span></span></span><span class="oeb"><span class="op ${cor(p.op)}">${esc(p.op)}</span>${vazio(p.empresa) ? "" : `<strong>${esc(p.empresa)}</strong>`}<span class="soft">${esc(p.local)}</span></span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}</span></button>`;
+    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="mio"><span class="cima"><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b></span><span class="lado">${r ? selo(r) : '<span class="st pe">Pendente</span>'}<span class="ev"><span>Evento</span> <b class="mono">${esc(ev)}</b></span></span></span><span class="oeb"><span class="op ${cor(p.op)}">${esc(p.op)}</span>${vazio(p.empresa) ? "" : `<strong>${esc(p.empresa)}</strong>`}<span class="soft">${esc(p.local)}</span></span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}${r ? "" : TROCAS.faltando(p.usado, eqs(p)).map((u) => `<span class="pg us">${esc(TROCAS.usado(u))}</span>`).join("")}</span></button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
-        ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}${contato(p)}`;
+        ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}${trocasFeitas(p)}${rota.troca && !form && ["MONTAGEM", "ENTREGA", "RECOLHA"].includes(p.op) && !(r && r.adiada) ? `<button class="mini" data-a="troca" data-i="${i}">${TROCAS.ehAvaria(p) ? "Informar avaria em equipamento" : "Trocar equipamento"}</button>` : ""}${contato(p)}`;
       if (r) {
         h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.horaPor ? ` por ${esc(r.por)}. Hora corrigida para ${esc(r.quando.slice(11))} ${r.horaPor === "plantonista" ? "pelo plantonista" : `por ${esc(r.horaPor)} no Painel`}.` : `${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.`}${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? (r.foto > 1 ? " 2 fotos enviadas." : " Foto enviada.") : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
@@ -323,6 +355,10 @@
     const a = b.dataset.a, i = b.dataset.i;
     if (a === "fecha") { if (b.classList.contains("fundo") && e.target !== b) return; folha = null; }
     else if (a === "zap" || a === "obs") folha = { tipo: a, id: i, k: -1, min: 0 };
+    else if (a === "troca") folha = { tipo: a, id: i, l: [TROCAS.nova()] };
+    else if (a === "trMais") { folha.l.push(TROCAS.nova()); folhaNova(); document.querySelector(`[data-tr="${folha.l.length - 1}:k"]`).focus(); return; }
+    else if (a === "trTira") { folha.l.splice(+i, 1); return folhaNova(); }
+    else if (a === "trSalvar") { b.disabled = true; salvarTroca(); return; }
     else if (a === "msg") { folha.k = folha.k === +i ? -1 : +i; const q = rota.paradas.find((x) => x.id === folha.id), g = folha.k >= 0 && mensagens(q)[folha.k]; folha.calc = g && g.calc ? faltam(q) : 0; folha.min = folha.calc; return folhaNova(); }
     else if (a === "min") { folha.min = +i; return folhaNova(); }
     else if (a === "lac") { if (i === "nenhum") lac = lac.nenhum ? {} : { nenhum: 1 }; else { delete lac.nenhum; if (lac[i] === undefined) lac[i] = ""; else delete lac[i]; } const y = scrollY; desenhar(); scrollTo(0, y); return; }
@@ -341,6 +377,11 @@
     desenhar();
   });
   app.addEventListener("change", (e) => {
+    if (e.target.dataset.tr && e.target.tagName === "SELECT" && folha) {
+      const [k, c] = e.target.dataset.tr.split(":"), x = folha.l[k], p = rota.paradas.find((q) => q.id === folha.id); x[c] = e.target.value;
+      if (c === "k") { x.sai = ""; const e2 = TROCAS.alvo(x, listaTroca(p)); if (!TROCAS.motivos(e2 && e2.cat, TROCAS.ehAvaria(p)).includes(x.mot)) x.mot = ""; }
+      return folhaNova();
+    }
     if (e.target.id === "cam" || e.target.id === "gal") lerFoto(e.target.files[0], e.target.id === "gal");
     if (e.target.id === "foi") foi = !!e.target.value;
     if (e.target.id === "mot") { motivo = e.target.value; desenhar(); if (motivo === "Outro motivo") document.getElementById("txt").focus(); }
@@ -348,6 +389,10 @@
   function folhaNova() { const f = document.querySelector(".folha"), y = f.scrollTop; document.querySelector(".fundo").outerHTML = folhaHtml(); document.querySelector(".folha").scrollTop = y; }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && folha) { folha = null; desenhar(); } });
   app.addEventListener("input", (e) => {
+    if (e.target.dataset.tr && e.target.tagName === "INPUT" && folha) {      // sem redesenhar, para o teclado nao fechar
+      const [k, c] = e.target.dataset.tr.split(":"), p = rota.paradas.find((q) => q.id === folha.id), x = folha.l[k]; x[c] = e.target.value;
+      document.getElementById("rp" + k).textContent = TROCAS.aviso(x, listaTroca(p), proximas(p)); document.getElementById("trSalvar").disabled = !trOk(p); return;
+    }
     if (e.target.id === "mn") {                               // atualiza sem redesenhar, para o teclado nao fechar
       const v = Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0)), q = rota.paradas.find((x) => x.id === folha.id), t = assina(mensagens(q)[folha.k].x(v || "__")), ir = document.getElementById("ir");
       folha.min = v; document.getElementById("tx").textContent = t; document.querySelectorAll(".mn button").forEach((x) => x.setAttribute("aria-pressed", "false"));

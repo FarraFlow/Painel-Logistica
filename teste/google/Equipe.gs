@@ -18,6 +18,7 @@
  *   ACESSOS      codigo do link de cada rota
  *   PREVISOES    ultima previsao calculada de cada rota
  *   LOG_PAINEL   quem mudou o que
+ *   TROCAS       equipamentos trocados na montagem ou entrega e avarias vistas na recolha (Entra vazio)
  *
  * PRIMEIRA VEZ: escolha a funcao instalarEquipe no editor e clique em
  * Executar. Ela cria as abas, a pasta de fotos e a limpeza diaria.
@@ -58,7 +59,10 @@ var EQ_ABAS = {
   PREVISOES: ['Chave', 'Previsao', 'Quando'],
   ENCAIXES: ['Id', 'Data', 'Rota', 'Pos', 'Estado', 'Parada', 'Telefone', 'Obs', 'Recolha', 'Motivo', 'Origem', 'Quem', 'Quando'],
   USUARIOS: ['Nome', 'Senha', 'Funcao', 'Ativo', 'Chave', 'UltimoAcesso'],
-  LOG_PAINEL: ['Id', 'Quando', 'Data', 'Quem', 'Texto', 'Ciente']
+  LOG_PAINEL: ['Id', 'Quando', 'Data', 'Quem', 'Texto', 'Ciente'],
+  TROCAS: ['Id', 'Data', 'Rota', 'Parada', 'Pedido', 'Operacao', 'Cliente', 'Empresa', 'Vendedor', 'Tipo', 'Sai', 'Entra', 'Descricao',
+           'Produto', 'Motivo', 'Quem', 'Quando', 'Origem', 'Reaproveita', 'Fora', 'Desfeita']
+           // Reaproveita: pedidos da mesma rota que iam usar o que entrou. Fora: o que saiu nao estava na lista do pedido.
 };
 
 // ---------------------------------------------------------------------------
@@ -70,6 +74,7 @@ function tratarEquipe(p) {
   EQ_FILA = [];
   if (acao === 'equipe_ler') return equipeLer(p);
   if (acao === 'equipe_baixa') return eqConcluir(comTrava(function () { return equipeBaixa(p); }));
+  if (acao === 'equipe_troca') return eqConcluir(comTrava(function () { return equipeTroca(p); }));
 
   var quem = quemGrava(p);
   if (quem.codigo) return erroObj(quem.codigo, quem.mensagem);
@@ -80,7 +85,7 @@ function tratarEquipe(p) {
 
   var mapa = { ac_reservar: acReservar, ac_liberar: acLiberar, ac_ordem: acOrdem, ac_quebra: acQuebra,
                ac_adiar: acAdiar, ac_fechar: acFechar, ac_foto: acFoto, ac_quando: acQuando, ac_equipe: acEquipe, ac_reabrir: acReabrir, ac_hora: acHora,
-               ac_ciente: acCiente, ac_acesso: acAcesso,
+               ac_ciente: acCiente, ac_acesso: acAcesso, ac_troca: acTroca, ac_troca_desfaz: acTrocaDesfaz,
                ac_encaixar: acEncaixar, ac_enc_nao: acEncNao, ac_enc_desfazer: acEncDesfazer };
   if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
   return eqConcluir(comTrava(function () { return mapa[acao](p); }));
@@ -190,6 +195,7 @@ function eqContexto() {
   lerAba('EQUIPE_ROTA').forEach(function (h) { ctx.equipes[h.Chave] = h; });
   lerAba('PREVISOES').forEach(function (h) { try { ctx.prev[h.Chave] = JSON.parse(h.Previsao); } catch (e) {} });
   lerStatus().forEach(function (s) { ctx.status[s.dia + '|' + s.pedido + '|' + s.operacao] = s; });
+  ctx.trocas = lerAba('TROCAS').filter(function (t) { return t.Id && !t.Desfeita; });
   ctx.datas = eqDatas(ctx);
   return ctx;
 }
@@ -268,6 +274,7 @@ function eqMontarDia(ctx, dia) {
     r.paradas = r.ids.map(function (id, i) {
       var p = {}, o = pool[id]; Object.keys(o).forEach(function (k) { p[k] = o[k]; });
       p.num = i + 1; p.res = eqResultado(ctx, data, dia, p);
+      p.trocas = eqTrocasDe(ctx, data, id); p.usado = eqUsadoAntes(ctx, data, p);
       var av = encAvisos(encObs(ctx)[id.split('|')[0]], p.op, data); p.pgto = av.pgto; p.consig = av.consig; p.ded = av.ded;   // Encaixes.gs
       return p;
     });
@@ -319,7 +326,7 @@ function eqAcompanhamento(ctx) {
   var dias = {};
   EQ_DOW.forEach(function (d) { dias[d] = eqMontarDia(ctx, d); });
   var datas = {}; EQ_DOW.forEach(function (d) { datas[ctx.datas[d]] = 1; });
-  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, fotosDias: EQ_DIAS_FOTOS,
+  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, troca: true, fotosDias: EQ_DIAS_FOTOS,
     adiadas: ctx.adiadas.filter(function (a) { return datas[a.DeData]; }).map(function (a) {
       var p = JSON.parse(a.Parada);
       return { id: a.Id, cliente: p.cliente, op: p.op, pedido: p.pedido, deData: a.DeData, paraData: a.ParaData, paraDia: a.ParaDia, paraRota: a.ParaRota, pos: a.Pos, motivo: a.Motivo };
@@ -410,21 +417,16 @@ function eqCedo(ctx, data) {
   return EQ_ABRE.replace(/^0/, '').replace(/:00$/, 'h').replace(':', 'h') + ' do dia ' + data.slice(0, 5);
 }
 
-function equipeLer(p, jaCtx) {
-  var a = eqAcesso(p);
-  if (!a) return erroObj('LINK', 'Link inválido. Peça um novo ao plantonista.');
-  var ctx = jaCtx || eqContexto(), x = equipeRota(ctx, a);
-  if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
-  var cedo = eqCedo(ctx, x.d.data); if (cedo) return erroObj('CEDO', 'Esta rota abre às ' + cedo + '.');
-  if (x.r.termino || x.r.fechada) return erroObj('ENCERRADA', 'Rota encerrada');
-  var peds = {}; x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
+// Equipamentos de cada parada, ja com as trocas feitas na rua. { id: [{cat, n, d, produto, antes}] }
+function eqEquips(ctx, data, paradas) {
+  var peds = {}; paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
   var eq = {};
   lerAba('EQUIP_DET').forEach(function (e) { if (peds[e.Pedido]) (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: e.Categoria, n: e.Numero, d: e.Descricao }); });
   lerAba('ALOCACAO').forEach(function (e) {
     if (peds[e.Pedido] && e.Tipo === 'BARRIL') (eq[e.Pedido] = eq[e.Pedido] || []).push({ cat: 'BARRIL', n: e.Numero, d: e.Tamanho, produto: e.Descricao });
   });
   // Recolha de pedido que saiu na troca de semana: usa os numeros guardados.
-  var semB = x.r.paradas.filter(function (q) { return q.op === 'RECOLHA' && q.pedido && !(eq[q.pedido] || []).some(function (e) { return e.cat === 'BARRIL'; }); });
+  var semB = paradas.filter(function (q) { return q.op === 'RECOLHA' && q.pedido && !(eq[q.pedido] || []).some(function (e) { return e.cat === 'BARRIL'; }); });
   if (semB.length) {
     var velhos = lerAba('BARRIS_ANTIGOS');
     semB.forEach(function (q) {
@@ -435,15 +437,28 @@ function equipeLer(p, jaCtx) {
       eq[q.pedido] = (eq[q.pedido] || []).concat(l);
     });
   }
+  var out = {};
+  paradas.forEach(function (q) { out[q.id] = eqAplicarTrocas(eq[q.pedido] || encEquip(q), q.trocas || eqTrocasDe(ctx, data, q.id), q); });
+  return out;
+}
+
+function equipeLer(p, jaCtx) {
+  var a = eqAcesso(p);
+  if (!a) return erroObj('LINK', 'Link inválido. Peça um novo ao plantonista.');
+  var ctx = jaCtx || eqContexto(), x = equipeRota(ctx, a);
+  if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var cedo = eqCedo(ctx, x.d.data); if (cedo) return erroObj('CEDO', 'Esta rota abre às ' + cedo + '.');
+  if (x.r.termino || x.r.fechada) return erroObj('ENCERRADA', 'Rota encerrada');
+  var peds = {}, eq = eqEquips(ctx, x.d.data, x.r.paradas); x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
   x.r.paradas.forEach(function (q) { if (q.encaixe) peds[q.id.split('|')[0]] = 1; });
   var ct = encContatos(ctx, peds);
-  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '',
+  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '', troca: true,
     paradas: x.r.paradas.map(function (q) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), ded: q.ded || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
         endereco: q.endereco, evento: encEvento(q, x.d.data), partir: q.partir, prev: q.res ? '' : q.prev || '', sede: eqEhSede(q), B10: q.B10, B20: q.B20, B30: q.B30, B50: q.B50,
         res: q.res ? { r: q.res.r, quando: q.res.quando, por: q.res.por, motivo: q.res.motivo, foto: q.res.foto ? q.res.foto.split(',').length : 0, horaPor: q.res.registrado ? q.res.horaPor || 'plantonista' : '', semIda: q.res.semIda || '', adiada: q.res.adiada, lacrados: q.res.lacrados || '' } : null,
-        temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.pedido] || encEquip(q) };
+        temFoto: !!(ctx.hist[x.d.data + '|' + q.id] || {}).Foto, equip: eq[q.id], trocas: q.trocas, usado: q.usado };
     }) };
 }
 
@@ -461,8 +476,7 @@ function equipeBaixa(p) {
   if (!alvo || alvo.rota.rota !== x.r.rota) return erroObj('MUDOU', 'Esta parada saiu da sua rota.');
   var q = alvo.parada, r = String(p.r || ''), atrasada = false;
   if (x.r.termino || x.r.fechada) {                     // encerrada: so entra baixa salva sem sinal antes do encerramento
-    var h = ctx.horas[x.d.data + '|' + x.r.rota], ord = function (s) { return eqOrd(s.slice(0, 10)) + s.slice(11); };
-    atrasada = !!r && !q.res && /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && ord(p.quando) <= (x.r.termino ? ord(h.Quando) : eqOrd(eqUltimoDia(ctx, x.d.data, x.r.rota)) + '23:59');
+    atrasada = !!r && !q.res && eqAntesDoFim(ctx, x, p.quando);
     if (!atrasada) return erroObj('ENCERRADA', 'Rota encerrada');
   }
   if (['ok', 'nao', ''].indexOf(r) < 0) return erroObj('DADOS', 'Resultado inválido.');
@@ -473,7 +487,7 @@ function equipeBaixa(p) {
   if (r === 'nao' && !motivo) return erroObj('MOTIVO', 'Informe o motivo.');
   var foto = p.foto && r ? eqGuardarFotos(p, x.d.data, x.r.rota, q) : null;
   // Baixa guardada sem sinal: usa a hora em que a pessoa salvou, se for de hoje e nao futura (ou de antes do encerramento).
-  var quando = atrasada ? p.quando : /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(p.quando || '') && p.quando.slice(0, 10) === ctx.agora.slice(0, 10) && p.quando <= ctx.agora ? p.quando : ctx.agora;
+  var quando = atrasada ? p.quando : eqQuandoApp(ctx, p.quando);
   eqSalvarBaixa(ctx, x.d, alvo, { r: r, por: eqLivre(p.por, 40) || 'equipe', motivo: motivo, foto: foto, fotoDe: p.fotoDe === 'galeria' ? 'galeria' : '', quando: quando, semIda: r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
   SpreadsheetApp.flush();
   eqRecalcular(x.d.dia, x.r.rota);
@@ -517,6 +531,8 @@ function eqHistorico() {
   return { ok: true, dias: EQ_DIAS_FOTOS, linhas: lerAba('HISTORICO').filter(function (h) { return h.Resultado && eqOrd(h.Data) >= corte; })
     .sort(function (a, b) { return (eqOrd(b.Data) + b.Quando.slice(11)).localeCompare(eqOrd(a.Data) + a.Quando.slice(11)); })
     .map(function (h) { delete h.Chave; return h; }),
+    trocas: lerAba('TROCAS').filter(function (t) { return t.Id && !t.Desfeita && eqOrd(t.Data) >= corte; })
+      .sort(function (a, b) { return (eqOrd(b.Data) + b.Quando.slice(11)).localeCompare(eqOrd(a.Data) + a.Quando.slice(11)); }).map(eqTrocaPub),
     log: lerAba('LOG_PAINEL').filter(function (l) { return l.Texto && eqOrd(l.Data) >= corte; }).reverse()
       .map(function (l) { return { Quando: l.Quando, Data: l.Data, Quem: l.Quem, Texto: l.Texto }; }) };
 }
@@ -941,4 +957,112 @@ function eqSimular(ends) {
     var out = rota.map(function (x) { var h = String(x.tempo_deslocamento).split(':').map(Number); return Math.round(h[0] * 60 + h[1] + (h[2] || 0) / 60); });
     return out.every(function (t) { return t >= 0 && t < 600; }) ? out : null;      // endereco sem rota volta com tempo absurdo
   } catch (e) { Logger.log('Simular: ' + e); return null; }
+}
+
+// ---------------------------------------------------------------------------
+// Troca de equipamento na montagem ou entrega, e avaria vista na recolha (aba TROCAS, com Entra vazio)
+// ---------------------------------------------------------------------------
+var EQ_TROCA = { CHOPEIRA: 'chopeira', EXTRATORA: 'extratora', CILINDRO: 'cilindro', BARRIL: 'barril' };
+
+function eqNum(s) { var n = String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); return n === '0' ? '' : n; }     // "FB 011" = "fb011"
+function eqPedDe(id) { return String(id).split('|')[0]; }                 // numero do pedido, ou @enc... no encaixe sem numero
+function eqAntesDoFim(ctx, x, quando) {                                  // feito sem sinal, antes de a rota ser encerrada
+  var h = ctx.horas[x.d.data + '|' + x.r.rota], ord = function (s) { return eqOrd(s.slice(0, 10)) + s.slice(11); };
+  return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(quando || '') && ord(quando) <= (x.r.termino ? ord(h.Quando) : eqOrd(eqUltimoDia(ctx, x.d.data, x.r.rota)) + '23:59');
+}
+function eqQuandoApp(ctx, q) { return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(q || '') && q.slice(0, 10) === ctx.agora.slice(0, 10) && q <= ctx.agora ? q : ctx.agora; }
+
+function eqTrocaPub(t) {
+  return { id: t.Id, data: t.Data, rota: t.Rota, pedido: t.Pedido, op: t.Operacao, cliente: t.Cliente, empresa: t.Empresa, vendedor: t.Vendedor, tipo: t.Tipo, sai: t.Sai, entra: t.Entra,
+    desc: t.Descricao, produto: t.Produto, motivo: t.Motivo, quem: t.Quem, quando: t.Quando, origem: t.Origem, reap: t.Reaproveita, fora: t.Fora };
+}
+// A troca segue o pedido: a feita na montagem aparece na recolha. Parada sem numero (@rota.posicao) so vale no proprio dia.
+function eqTrocasDe(ctx, data, id) {
+  var k = eqPedDe(id), solta = /^@\d/.test(k);
+  return ctx.trocas.filter(function (t) { return eqPedDe(t.Parada) === k && (!solta || t.Data === data); }).map(eqTrocaPub);
+}
+// O que este pedido ia usar e ja foi usado em outro, na mesma data.
+function eqUsadoAntes(ctx, data, p) {
+  if (p.res || (p.op !== 'MONTAGEM' && p.op !== 'ENTREGA')) return [];
+  var k = eqPedDe(p.id);
+  return ctx.trocas.filter(function (t) { return t.Data === data && eqPedDe(t.Parada) !== k && t.Reaproveita.split(',').indexOf(k) >= 0; })
+    .map(function (t) { return { tipo: t.Tipo, n: t.Entra, pedido: t.Pedido, cliente: t.Cliente }; });
+}
+function eqAplicarTrocas(lista, trocas, q) {
+  var l = lista.map(function (e) { var o = {}; Object.keys(e).forEach(function (k) { o[k] = e[k]; }); return o; });
+  trocas.forEach(function (t) {
+    if (!eqNum(t.entra)) return;                                          // avaria: nada muda na lista
+    var tem = function (n) { return function (e) { return e.cat === t.tipo && eqNum(e.n) === n; }; }, sai = eqNum(t.sai);
+    if (t.tipo === 'BARRIL' && !l.some(function (e) { return e.cat === 'BARRIL'; }))        // sem lista de barris: usa as quantidades da rota
+      [10, 20, 30, 50].forEach(function (b) { for (var n = Number(q['B' + b]) || 0; n > 0; n--) l.push({ cat: 'BARRIL', n: '', d: b + 'L', produto: '' }); });
+    if (l.some(tem(eqNum(t.entra)))) return;                              // a planilha ja veio com o numero novo
+    var i = t.fora ? -1 : sai ? l.findIndex(tem(sai)) : l.findIndex(function (e) { return tem('')(e) && eqNum(e.d) === eqNum(t.desc); });
+    if (i < 0 && !sai && !t.fora) i = l.findIndex(tem(''));
+    if (i >= 0) { l[i].antes = l[i].antes || l[i].n || 'sem número'; l[i].n = t.entra; }
+    else if (t.fora || !l.some(function (e) { return e.cat === t.tipo; })) l.push({ cat: t.tipo, n: t.entra, d: t.desc, produto: t.produto, antes: t.sai || 'sem número' });
+    // Senao, a planilha trouxe outro equipamento depois da troca: vale a planilha.
+  });
+  return l;
+}
+
+/* itens: [ {id, tipo, sai, entra, desc, produto, motivo, fora} ]. Devolve o erro, ou null se gravou. */
+function eqSalvarTrocas(ctx, d, a, itens, quem, quando, origem) {
+  var q = a.parada, r = a.rota, eq = eqEquips(ctx, d.data, r.paradas), l = eq[q.id], ja = {}, av = q.op === 'RECOLHA';     // na recolha nao ha troca, so avaria
+  if (['MONTAGEM', 'ENTREGA', 'RECOLHA'].indexOf(q.op) < 0) return erroObj('DADOS', 'Esta parada não tem equipamento.');
+  if (!Array.isArray(itens) || !itens.length || itens.length > 20) return erroObj('DADOS', 'Nenhum equipamento informado.');
+  lerAba('TROCAS').forEach(function (t) { ja[t.Id] = 1; });
+  itens = itens.filter(function (x) { return !ja[String(x.id)]; });        // reenvio da mesma troca nao duplica
+  var prontas = [], entram = {}, saem = {};
+  for (var i = 0; i < itens.length; i++) {
+    var x = itens[i], tipo = String(x.tipo || ''), nome = EQ_TROCA[tipo];
+    if (!nome || !/^[A-Za-z0-9-]{8,60}$/.test(String(x.id || ''))) return erroObj('DADOS', 'Equipamento inválido.');
+    var lim = function (v) { v = eqLivre(v, 30).toUpperCase(); return tipo === 'BARRIL' ? normalizarBarril(v) : v; };
+    var t = { tipo: tipo, sai: lim(x.sai), entra: av ? '' : lim(x.entra), desc: eqLivre(x.desc, 80), produto: eqLivre(x.produto, 80), motivo: eqLivre(x.motivo, 100), fora: x.fora ? '1' : '' }, kE = tipo + eqNum(t.entra), kS = tipo + eqNum(t.sai);
+    if (av ? t.fora && !eqNum(t.sai) : !eqNum(t.entra)) return erroObj('DADOS', av ? 'Informe o número do equipamento.' : 'Informe o número do novo equipamento.');
+    if (!t.motivo) return erroObj('MOTIVO', av ? 'Informe o problema.' : 'Informe o motivo da troca.');
+    if (!av && kE === kS) return erroObj('DADOS', 'O número novo é igual ao que saiu: ' + t.entra + '.');
+    if (!av && entram[kE]) return erroObj('DADOS', 'O número ' + t.entra + ' aparece duas vezes.');
+    if (eqNum(t.sai) && saem[kS]) return erroObj('DADOS', 'O número ' + t.sai + ' aparece duas vezes.');
+    if (eqNum(t.sai) && !t.fora && !l.some(function (e) { return e.cat === tipo && eqNum(e.n) === eqNum(t.sai); })) return erroObj('MUDOU', 'Este equipamento já foi trocado (' + t.sai + '). Confira o pedido.');
+    entram[kE] = 1; saem[kS] = 1; t.id = String(x.id); prontas.push(t);
+  }
+  for (var k = 0; k < prontas.length; k++) {
+    var y = prontas[k], kk = y.tipo + eqNum(y.entra);
+    if (!av && !saem[kk] && l.some(function (e) { return e.cat === y.tipo && eqNum(e.n) === eqNum(y.entra); })) return erroObj('DADOS', 'O número ' + y.entra + ' já está neste pedido.');
+  }
+  var pos = r.paradas.indexOf(q);
+  prontas.forEach(function (t) {
+    var reap = av ? [] : r.paradas.slice(pos + 1).filter(function (o) { return !o.res && (o.op === 'MONTAGEM' || o.op === 'ENTREGA') && eqPedDe(o.id) !== eqPedDe(q.id) &&
+      eq[o.id].some(function (e) { return e.cat === t.tipo && eqNum(e.n) === eqNum(t.entra); }); }).map(function (o) { return eqPedDe(o.id); });
+    eqGravar('TROCAS', null, null, { Id: t.id, Data: d.data, Rota: r.rota, Parada: q.id, Pedido: q.pedido, Operacao: q.op, Cliente: q.cliente, Empresa: q.empresa, Vendedor: q.vendedor,
+      Tipo: t.tipo, Sai: t.sai, Entra: t.entra, Descricao: t.desc, Produto: t.produto, Motivo: t.motivo, Quem: quem, Quando: quando, Origem: origem, Reaproveita: reap.join(','), Fora: t.fora, Desfeita: '' });
+    if (origem === 'painel') eqLog(d.data, quem, (av ? 'informou avaria em equipamento de ' : 'trocou equipamento de ') + q.cliente + ', Rota ' + r.rota + ': ' + EQ_TROCA[t.tipo] + ' ' + (t.sai || 'sem número') + (av ? '' : ' por ' + t.entra) + ' (' + t.motivo + ')');
+  });
+  return null;
+}
+
+/* { acao:"equipe_troca", codigo, parada, por, quando, itens } */
+function equipeTroca(p) {
+  var a = eqAcesso(p); if (!a) return erroObj('LINK', 'Link inválido ou vencido.');
+  var ctx = eqContexto(), x = equipeRota(ctx, a); if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var cedo = eqCedo(ctx, x.d.data); if (cedo) return erroObj('CEDO', 'Esta rota abre às ' + cedo + '.');
+  var alvo = eqAcharParada(x.d, String(p.parada)), fim = x.r.termino || x.r.fechada;
+  if (!alvo || alvo.rota.rota !== x.r.rota) return erroObj('MUDOU', 'Esta parada saiu da sua rota.');
+  if (fim && !eqAntesDoFim(ctx, x, p.quando)) return erroObj('ENCERRADA', 'Rota encerrada');
+  return eqSalvarTrocas(ctx, x.d, alvo, p.itens, eqLivre(p.por, 40) || 'equipe', fim ? p.quando : eqQuandoApp(ctx, p.quando), 'app') || { ok: true, equipe: p };
+}
+/* { acao:"ac_troca", dia, id, itens } */
+function acTroca(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id); if (!a) return erroObj('MUDOU', EQ_VELHO);
+  return eqSalvarTrocas(ctx, d, a, p.itens, p.quemNome, ctx.agora, 'painel') || eqResposta();
+}
+/* { acao:"ac_troca_desfaz", troca } */
+function acTrocaDesfaz(p) {
+  var todas = lerAba('TROCAS').filter(function (t) { return !t.Desfeita; }), t = todas.filter(function (x) { return x.Id === String(p.troca); })[0];
+  if (!t) return erroObj('MUDOU', EQ_VELHO);
+  if (eqNum(t.Entra) && todas.slice(todas.indexOf(t) + 1).some(function (x) { return eqPedDe(x.Parada) === eqPedDe(t.Parada) && x.Tipo === t.Tipo && eqNum(x.Sai) === eqNum(t.Entra) && eqNum(x.Entra); }))
+    return erroObj('DADOS', 'O número ' + t.Entra + ' já foi trocado de novo. Desfaça primeiro a troca mais recente.');
+  t.Desfeita = p.quemNome + ', ' + eqAgora(); eqGravar('TROCAS', 'Id', t.Id, t);
+  eqLog(t.Data, p.quemNome, (eqNum(t.Entra) ? 'desfez a troca de ' : 'retirou a avaria de ') + t.Cliente + ', Rota ' + t.Rota + ': ' + EQ_TROCA[t.Tipo] + ' ' + (t.Sai || 'sem número') + (eqNum(t.Entra) ? ' por ' + t.Entra : ''));
+  return eqResposta();
 }

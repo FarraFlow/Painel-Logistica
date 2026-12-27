@@ -68,6 +68,15 @@ const MANUAL = (() => {
         ['n', ['Na rota, toque em **Trocar equipe**.', 'Escolha ou digite o freteiro e o ajudante. O painel avisa se a pessoa já está em outra rota.', 'Toque em **Salvar** e depois em **Enviar Rota**, para mandar o link a quem entrou. O link é o mesmo de antes.']],
         ['p', 'A troca vale só para aquela rota, naquele dia. Se a planilha for publicada com outros nomes, vale a planilha.'],
       ]],
+      ['Troca de equipamento', [
+        ['p', 'Na montagem e na entrega, o freteiro registra a troca no app. O plantonista também pode, pelo painel.'],
+        ['n', ['Abra a rota e, na parada, toque em **Trocar equipam.**', 'Escolha o **Equipamento que sai**: chopeira, extratora, cilindro ou barril. Se não estiver na lista, use **Outro**.', 'Digite o **Número do que entra** e escolha o motivo.', 'Para mais de um, toque em **Trocar mais um equipamento**. Depois, **Salvar**.']],
+        ['l', ['**Equipamento será reaproveitado no pedido nº...:** o que entrou estava previsto para uma parada seguinte da mesma rota. Dá para salvar assim mesmo, e a outra parada passa a mostrar que o equipamento já foi usado.', '**Onde ver:** a parada mostra **Equipamento trocado**. Toque para abrir os detalhes. Fica também no Histórico.', '**Recolha:** já aparece com o número novo.', '**Errou?** Abra os detalhes e toque em **Desfazer**. Só dá para fazer pelo painel.']],
+        ['a', 'A troca não altera a planilha, a aba Barris nem o Beer Sales. Se o barril já estiver alocado, corrija lá também.'],
+      ]],
+      ['Equipamento avariado na recolha', [
+        ['p', 'Na recolha não há troca. Se algum equipamento voltar com problema, toque em **Informar avaria**, no app ou no painel, escolha o equipamento e o problema. A parada mostra **Equipamento com avaria**.'],
+      ]],
       ['Carro quebrou', [
         ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande a mensagem para as equipes que mudaram.']],
         ['p', 'Nada vem escolhido: a distribuição é sua. Quem assume entrega ou montagem passa antes no carro parado para pegar a carga, e o horário já conta isso.'],
@@ -91,7 +100,7 @@ const MANUAL = (() => {
     ['App do freteiro', [
       ['Como o freteiro usa', [
         ['n', ['Abra o link recebido e escolha o seu nome.', 'Toque em **Abrir mapa da rota** para navegar.', 'As paradas começam recolhidas: toque na parada para abrir e veja equipamentos, contato e **OBS Pedido**.', 'Ao terminar, toque em **Concluir**, tire a foto se for montagem e toque em **Salvar**.', 'Se não der, toque em **Não consegui** e escolha o motivo.']],
-        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Tocou errado? Use **Reabrir pedido**.', 'Se a rota mudar, aparece **Rota alterada**, com a próxima parada.', 'Fora do horário, o app mostra só o aviso: a rota abre às 7h do dia ou já foi encerrada.']],
+        ['l', ['A foto é obrigatória só na montagem. Na entrega e na recolha é opcional. Pode ser tirada na hora ou escolhida na **Galeria**. São até **2 fotos** por parada.', 'Em **WhatsApp**, há mensagens prontas: a caminho, no local, vamos atrasar e outras.', 'Trocou algum equipamento? Use **Trocar equipamento**. Na recolha, use **Informar avaria em equipamento**.', 'Tocou errado? Use **Reabrir pedido**.', 'Se a rota mudar, aparece **Rota alterada**, com a próxima parada.', 'Fora do horário, o app mostra só o aviso: a rota abre às 7h do dia ou já foi encerrada.']],
       ]],
       ['Sem sinal', [
         ['p', 'Com a página já aberta, o freteiro pode dar baixa sem internet. Fica **Aguardando sinal** e é enviada quando o sinal voltar, com a hora em que ele salvou.'],
@@ -114,8 +123,8 @@ const MANUAL = (() => {
       ]],
       ['Consultar o que já foi feito', [
         ['p', 'O **Histórico** guarda as baixas dos últimos 60 dias, com hora, responsável, motivo e foto. Busque por pedido, cliente, vendedor ou equipe. Limpar o painel não apaga o histórico.'],
-        ['l', ['**Histórico das rotas:** tudo o que foi feito ou não feito.', '**Barris lacrados:** recolhas em que algum barril voltou fechado.', '**Alterações do dia:** o que foi mudado no painel, com nome e horário de quem fez.']],
-        ['p', 'Nas três opções, escolha o **Dia da rota** ou toque em **Todos os dias**.'],
+        ['l', ['**Histórico das rotas:** tudo o que foi feito ou não feito.', '**Barris lacrados:** recolhas em que algum barril voltou fechado.', '**Trocas e avarias:** equipamentos trocados na rua e avarias vistas na recolha.', '**Alterações do dia:** o que foi mudado no painel, com nome e horário de quem fez.']],
+        ['p', 'Em todas as opções, escolha o **Dia da rota** ou toque em **Todos os dias**.'],
       ]],
     ]],
   ];
