@@ -65,7 +65,8 @@
   .folha{background:var(--paper);width:100%;max-width:560px;max-height:86vh;overflow:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:0 16px calc(18px + env(safe-area-inset-bottom));} .folha .t{position:sticky;top:0;background:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0 10px;} .folha h2{font-size:19px;} .folha .obs{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;}
   .ms{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden;} .ms.on{border-color:var(--amber);} .ms>button{background:none;border:0;border-radius:0;text-align:left;padding:10px 12px;min-height:44px;} .ms .c{padding:0 12px 12px;} .ms .tx{background:#E4F3DD;border-radius:10px;padding:9px 11px;white-space:pre-wrap;font-size:14px;margin-bottom:10px;}
   .mn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;} .mn button{width:auto;flex:1 0 44px;min-height:38px;background:var(--card);border:1px solid #A89A82;border-radius:9px;} .mn button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink);} .mn input{flex:1 0 84px;width:84px;min-height:38px;margin:0;}
-  .tc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:11px;} .tc .cb{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;} .tc input{text-transform:uppercase;} .tc input.livre{text-transform:none;}
+  .tc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px 11px;margin-bottom:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 9px;align-items:start;} .tc .tudo{grid-column:1/-1;} .tc label{font-size:12.5px;} .tc select,.tc input[type=text]{min-height:38px;margin-top:3px;padding:0 9px;border-radius:8px;font-weight:500;text-transform:uppercase;} .tc select,.tc input[type=text].livre{text-transform:none;} .tc input:disabled{background:var(--paper-2);border-color:var(--line);}
+  .tc .lixo{position:absolute;top:-9px;right:-7px;width:32px;height:32px;min-height:0;border-radius:50%;background:var(--card);border:1px solid #A89A82;color:#8E2417;display:grid;place-items:center;padding:0;} .cab .pg.tr{background:#E3DDF5;color:#46308A;}
   .rp{background:#F9D79F;color:#5E3A06;border-radius:9px;padding:9px 11px;font-size:14px;font-weight:600;} .rp:empty{display:none;}
   .ta{background:#E3DDF5;color:#33226F;border-radius:12px;padding:10px 12px;font-size:14px;} .ta b{display:block;} .ta div{margin-top:4px;}
   .cab .pg.us{background:#FBE3DF;color:#8E2417;}
@@ -73,7 +74,7 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="../trocas.js?v=1"></script>
+<script src="../trocas.js?v=2"></script>
 <script>
 {
   // ====== AMBIENTE DE TESTE ======  mesma URL usada em teste/index.html
@@ -281,40 +282,48 @@
   // ---------- Troca de equipamento ----------
   const listaTroca = (p) => { const l = eqs(p); return l.some((e) => e.cat === "BARRIL") ? l : l.concat(TROCAS.quantos(p)); };
   const proximas = (p) => rota.paradas.slice(rota.paradas.indexOf(p) + 1).filter((q) => !resultado(q) && ["MONTAGEM", "ENTREGA"].includes(q.op) && q.id.split("|")[0] !== p.id.split("|")[0]).map((q) => ({ pedido: q.pedido, cliente: q.cliente, equip: eqs(q) }));
+  const LIXO = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   function formTroca(p) {
-    const l = listaTroca(p), px = proximas(p), av = TROCAS.ehAvaria(p);
-    return `<p class="soft p" style="margin-bottom:10px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p>` + folha.l.map((x, k) => {
-      const e = TROCAS.alvo(x, l), op = (v, t) => `<option value="${esc(v)}" ${x.k === v ? "selected" : ""}>${esc(t)}</option>`, usados = folha.l.filter((y) => y !== x).map((y) => y.k);
-      return `<div class="tc"><div class="cb"><span>${folha.l.length > 1 ? "Equipamento " + (k + 1) : av ? "O que está com problema?" : "O que foi trocado?"}</span>${folha.l.length > 1 ? `<button class="mini" data-a="trTira" data-i="${k}">Remover</button>` : ""}</div>
-        <label>${av ? "Equipamento" : "Equipamento que sai"}<select data-tr="${k}:k"><option value="">Escolha</option>${l.map((q, i) => usados.includes(String(i)) ? "" : op(String(i), TROCAS.rotulo(q))).join("")}<optgroup label="Não está na lista">${TROCAS.FORA.map((f) => op(f.k, "Outro: " + TROCAS.NOMES[f.cat].toLowerCase())).join("")}</optgroup></select></label>
-        ${e && e.fora ? `<label>${av ? "Número do equipamento" : "Número do que sai (se tiver)"}<input type="text" maxlength="30" autocapitalize="characters" autocomplete="off" data-tr="${k}:sai" value="${esc(x.sai)}"></label>` : ""}
-        ${av ? "" : `<label>Número do que entra<input type="text" maxlength="30" autocapitalize="characters" autocomplete="off" data-tr="${k}:entra" value="${esc(x.entra)}"></label>`}<div class="rp" id="rp${k}" role="status">${esc(TROCAS.aviso(x, l, px))}</div>
-        <label>${av ? "Problema" : "Motivo"}<select data-tr="${k}:mot"><option value="">Escolha</option>${TROCAS.motivos(e && e.cat, av).map((m) => `<option ${m === x.mot ? "selected" : ""}>${m}</option>`).join("")}</select></label>${x.mot === "Outros" ? `<label>Escreva em poucas palavras<input class="livre" type="text" maxlength="80" data-tr="${k}:txt" value="${esc(x.txt)}"></label>` : ""}</div>`;
-    }).join("") + `<button class="sec" data-a="trMais">${av ? "Informar mais um equipamento" : "Trocar mais um equipamento"}</button><div class="bt dois" style="margin-top:12px"><button class="pri" id="trSalvar" data-a="trSalvar" ${trOk(p) ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="fecha">Cancelar</button></div>`;
+    const l = listaTroca(p), px = proximas(p), av = TROCAS.ehAvaria(p), op = (v, t, s) => `<option value="${esc(v)}" ${s === v ? "selected" : ""}>${esc(t)}</option>`;
+    const cx = (k, c, v, r) => `<input type="text" maxlength="30" autocapitalize="characters" autocomplete="off" data-tr="${k}:${c}" value="${esc(v)}" ${r ? `aria-label="${r}"` : ""}>`;
+    return `<p class="soft p" style="margin-bottom:9px">${p.pedido ? "#" + esc(p.pedido) + " " : ""}${esc(p.cliente)}</p>` + folha.l.map((x, k) => {
+      const c = TROCAS.campoSai(x, l, folha.l), rot = (av ? "Nº do equipamento" : "Nº que sai") + (c.dica ? ` (${esc(c.dica)})` : "");
+      return `<div class="tc">${folha.l.length > 1 ? `<button class="lixo" data-a="trTira" data-i="${k}" aria-label="Remover equipamento ${k + 1}">${LIXO}</button>` : ""}
+        <label>Equipamento<select data-tr="${k}:cat">${op("", "Escolha", x.cat)}${Object.entries(TROCAS.NOMES).map(([v, t]) => op(v, t, x.cat)).join("")}</select></label>
+        <label>${rot}${c.lista ? `<select data-tr="${k}:k">${x.k ? "" : op("", "Escolha", x.k)}${c.lista.map((q) => op(q.k, q.t, x.k)).join("")}</select>${c.digita ? cx(k, "sai", x.sai, "Digite o número") : ""}` : c.digita ? cx(k, "sai", x.sai) : '<input type="text" disabled>'}</label>
+        ${av ? "" : `<label>Nº que entra${cx(k, "entra", x.entra)}</label>`}
+        <label>${av ? "Problema" : "Motivo"}<select data-tr="${k}:mot">${op("", "Escolha", x.mot)}${TROCAS.motivos(x.cat, av).map((m) => op(m, m, x.mot)).join("")}</select></label>
+        ${x.mot === "Outros" ? `<label class="tudo">Escreva em poucas palavras<input class="livre" type="text" maxlength="80" data-tr="${k}:txt" value="${esc(x.txt)}"></label>` : ""}<div class="rp tudo" id="rp${k}" role="status">${esc(TROCAS.aviso(x, l, px))}</div></div>`;
+    }).join("") + `<button class="mini" data-a="trMais">${av ? "Informar mais um equipamento" : "Trocar mais um equipamento"}</button><div class="bt dois" style="margin-top:12px"><button class="pri" id="trSalvar" data-a="trSalvar" ${trOk(p) ? "" : "disabled"}>Salvar</button><button class="lnk" data-a="fecha">Cancelar</button></div>`;
   }
   const trOk = (p) => { const l = listaTroca(p); const av = TROCAS.ehAvaria(p); return folha.l.every((x) => TROCAS.pronta(x, av) && (av || TROCAS.num(x.entra) !== TROCAS.num(TROCAS.alvo(x, l).n))); };
   async function salvarTroca() {
     const p = rota.paradas.find((q) => q.id === folha.id), itens = TROCAS.envio(folha.l, listaTroca(p));
     folha = null; falha = ""; await porNaFila({ id: "troca:" + itens[0].id, troca: true, parada: p.id, por: nome, quando: agora(), itens }); desenhar(); enviarFila();
   }
+  // Observacao igual a do painel, visivel com a parada recolhida: a comanda impressa traz o numero antigo.
+  function tagTrocas(p) {
+    const l = (p.trocas || []).concat(pendTrocas(p)), t = l.filter((x) => TROCAS.num(x.entra)).length, a = p.op === "RECOLHA" ? l.length - t : 0;
+    return (t ? `<span class="pg tr">${t > 1 ? t + " equipamentos trocados" : "Equipamento trocado"}</span>` : "") + (a ? `<span class="pg us">${a > 1 ? a + " equipamentos com avaria" : "Equipamento com avaria"}</span>` : "");
+  }
   function trocasFeitas(p) {
     const l = (p.trocas || []).concat(pendTrocas(p)), f = TROCAS.faltando(p.usado, eqs(p));
-    return (f.length ? `<div class="erro">${f.map((u) => esc(TROCAS.usado(u)) + ".").join(" ")} Leve outro e registre a troca.</div>` : "") + [["Equipamento trocado", l.filter((t) => TROCAS.num(t.entra))], ["Avaria informada", l.filter((t) => !TROCAS.num(t.entra))]].map(([h, ts]) => ts.length ? `<div class="ta"><b>${h}</b>${ts.map((t) => `<div>${TROCAS.NOMES[t.tipo]} ${esc(t.sai || "sem número")}${TROCAS.num(t.entra) ? ` por <strong>${esc(t.entra)}</strong>` : ""}. ${esc(t.motivo)}.${t.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`).join("")}</div>` : "").join("");
+    return (f.length ? `<div class="erro">${f.map((u) => esc(TROCAS.usado(u)) + ".").join(" ")} Leve outro e registre a troca.</div>` : "") + [["Equipamento trocado", l.filter((t) => TROCAS.num(t.entra))], ["Avaria informada", l.filter((t) => !TROCAS.num(t.entra))]].map(([h, ts]) => ts.length ? `<div class="ta"><b>${h}</b>${ts.map((t) => `<div>${TROCAS.NOMES[t.tipo]} ${esc(t.sai || "sem número")}${TROCAS.num(t.entra) ? ` por <strong>${esc(t.entra)}</strong>` : ""}. ${esc(t.motivo)}.${t.quem ? ` Por ${esc(t.quem)}${t.origem === "painel" ? " no Painel" : ""}, às ${esc(String(t.quando).slice(11))}.` : ""}${t.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`).join("")}</div>` : "").join("");
   }
-  function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st ${r.adiada ? 'adi">Adiada' : 'nao">Não feita'}</span>`; }
+  function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st ${r.adiada ? 'adi">Adiada' : 'nao">Não realizada'}</span>`; }
 
   function parada(p) {
     if (p.sede) return `<div class="par RECARGA"><div class="cab" style="display:flex"><span class="num">${p.num}</span><span class="nome"><b>Parada na sede</b>${p.op ? `<span class="op RECARGA">${esc(p.op)}</span>` : ""}</span></div></div>`;
     const r = resultado(p), ab = aberta === p.id, ev = vazio(p.evento) ? "-" : p.evento, i = esc(p.id);
-    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="mio"><span class="cima"><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b></span><span class="lado">${r ? selo(r) : '<span class="st pe">Pendente</span>'}<span class="ev"><span>Evento</span> <b class="mono">${esc(ev)}</b></span></span></span><span class="oeb"><span class="op ${cor(p.op)}">${esc(p.op)}</span>${vazio(p.empresa) ? "" : `<strong>${esc(p.empresa)}</strong>`}<span class="soft">${esc(p.local)}</span></span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}${r ? "" : TROCAS.faltando(p.usado, eqs(p)).map((u) => `<span class="pg us">${esc(TROCAS.usado(u))}</span>`).join("")}</span></button>`;
+    let h = `<div class="par ${cor(p.op)}"><button class="cab" aria-expanded="${ab}" data-a="abrir" data-i="${i}"><span class="num">${p.num}</span><span class="mio"><span class="cima"><span class="nome">${p.pedido ? `<span class="pd mono">#${esc(p.pedido)}</span>` : ""}<b>${esc(p.cliente)}</b></span><span class="lado">${r ? selo(r) : '<span class="st pe">Pendente</span>'}<span class="ev"><span>Evento</span> <b class="mono">${esc(ev)}</b></span></span></span><span class="oeb"><span class="op ${cor(p.op)}">${esc(p.op)}</span>${vazio(p.empresa) ? "" : `<strong>${esc(p.empresa)}</strong>`}<span class="soft">${esc(p.local)}</span></span>${p.ded ? `<span class="op dz">${esc(p.ded)}</span>` : ""}${pagamento(p) ? `<span class="pg">${esc(pagamento(p))}</span>` : ""}${!r && consignado(p) ? '<span class="pg">Conferir barril consignado</span>' : ""}${tagTrocas(p)}${r ? "" : TROCAS.faltando(p.usado, eqs(p)).map((u) => `<span class="pg us">${esc(TROCAS.usado(u))}</span>`).join("")}</span></button>`;
     if (ab) {
       h += `<div class="det"><div class="tres">${vazio(p.vendedor) ? "" : `<div><span>Vendedor</span><b>${esc(p.vendedor)}</b></div>`}${vazio(p.partir) || p.partir === "-" ? "" : `<div><span>A partir de</span><b class="mono">${esc(p.partir)}</b></div>`}</div>
         ${vazio(p.endereco) ? "" : `<div class="soft p">${esc(p.endereco)}</div>`}${equip(p)}${itens(p)}${trocasFeitas(p)}${rota.troca && !form && ["MONTAGEM", "ENTREGA", "RECOLHA"].includes(p.op) && !(r && r.adiada) ? `<button class="mini" data-a="troca" data-i="${i}">${TROCAS.ehAvaria(p) ? "Informar avaria em equipamento" : "Trocar equipamento"}</button>` : ""}${contato(p)}`;
       if (r) {
-        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não feita"}${r.horaPor ? ` por ${esc(r.por)}. Hora corrigida para ${esc(r.quando.slice(11))} ${r.horaPor === "plantonista" ? "pelo plantonista" : `por ${esc(r.horaPor)} no Painel`}.` : `${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.`}${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? (r.foto > 1 ? " 2 fotos enviadas." : " Foto enviada.") : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
+        h += `<div class="st ${r.espera ? "esp" : r.r}" style="padding:10px 12px;font-size:14px;font-weight:600">${r.r === "ok" ? "Concluída" : "Não realizada"}${r.horaPor ? ` por ${esc(r.por)}. Hora corrigida para ${esc(r.quando.slice(11))} ${r.horaPor === "plantonista" ? "pelo plantonista" : `por ${esc(r.horaPor)} no Painel`}.` : `${r.quando ? " às " + esc(r.quando.slice(11)) : ""}, por ${esc(r.por)}.`}${r.motivo ? " " + (r.r === "ok" ? "Observação: " : "Motivo: ") + esc(r.motivo) + "." : ""}${r.lacrados ? (/^nenhum$/i.test(r.lacrados) ? " Nenhum barril lacrado." : " Voltou lacrado: " + esc(r.lacrados) + ".") : ""}${r.foto ? (r.foto > 1 ? " 2 fotos enviadas." : " Foto enviada.") : ""}${r.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`;
         if (!r.adiada) h += `<button class="sec" data-a="reabrir" data-i="${i}">Reabrir pedido</button>`;
       } else if (!form) {
-        h += `<div class="bt dois"><button class="pri feito" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec naofoi" data-a="nao">Não consegui</button></div>`;
+        h += `<div class="bt dois"><button class="pri feito" data-a="ok">Concluir ${esc(p.op === "BUSCAR CARGA" ? "retirada" : (p.op || "parada").toLowerCase())}</button><button class="sec naofoi" data-a="nao">Não realizada</button></div>`;
       } else {
         const obrig = form === "ok" && p.op === "MONTAGEM", temFoto = fotos.length || (form === "ok" && p.temFoto);
         h += '<div class="bt">';
@@ -356,7 +365,7 @@
     if (a === "fecha") { if (b.classList.contains("fundo") && e.target !== b) return; folha = null; }
     else if (a === "zap" || a === "obs") folha = { tipo: a, id: i, k: -1, min: 0 };
     else if (a === "troca") folha = { tipo: a, id: i, l: [TROCAS.nova()] };
-    else if (a === "trMais") { folha.l.push(TROCAS.nova()); folhaNova(); document.querySelector(`[data-tr="${folha.l.length - 1}:k"]`).focus(); return; }
+    else if (a === "trMais") { folha.l.push(TROCAS.nova()); folhaNova(); document.querySelector(`[data-tr="${folha.l.length - 1}:cat"]`).focus(); return; }
     else if (a === "trTira") { folha.l.splice(+i, 1); return folhaNova(); }
     else if (a === "trSalvar") { b.disabled = true; salvarTroca(); return; }
     else if (a === "msg") { folha.k = folha.k === +i ? -1 : +i; const q = rota.paradas.find((x) => x.id === folha.id), g = folha.k >= 0 && mensagens(q)[folha.k]; folha.calc = g && g.calc ? faltam(q) : 0; folha.min = folha.calc; return folhaNova(); }
@@ -379,7 +388,7 @@
   app.addEventListener("change", (e) => {
     if (e.target.dataset.tr && e.target.tagName === "SELECT" && folha) {
       const [k, c] = e.target.dataset.tr.split(":"), x = folha.l[k], p = rota.paradas.find((q) => q.id === folha.id); x[c] = e.target.value;
-      if (c === "k") { x.sai = ""; const e2 = TROCAS.alvo(x, listaTroca(p)); if (!TROCAS.motivos(e2 && e2.cat, TROCAS.ehAvaria(p)).includes(x.mot)) x.mot = ""; }
+      if (c === "k") x.sai = ""; if (c === "cat") TROCAS.escolher(x, x.cat, listaTroca(p), folha.l, TROCAS.ehAvaria(p));
       return folhaNova();
     }
     if (e.target.id === "cam" || e.target.id === "gal") lerFoto(e.target.files[0], e.target.id === "gal");

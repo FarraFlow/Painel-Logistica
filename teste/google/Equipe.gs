@@ -730,7 +730,7 @@ function acFechar(p) {
   if (!motivo && (p.r === 'nao' || (!foto && a.parada.op === 'MONTAGEM'))) return erroObj('MOTIVO', 'Informe o motivo.');
   eqSalvarBaixa(ctx, d, a, { r: p.r, por: p.quemNome, motivo: motivo, foto: p.foto ? eqGuardarFotos(p, d.data, a.rota.rota, a.parada) : null, fotoDe: 'painel', quando: quando,
     registrado: quando ? ctx.agora : '', horaPor: quando ? p.quemNome : '', semIda: p.r === 'nao' && p.foi === false ? '1' : '', lacrados: eqLivre(p.lacrados, 400) });
-  eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não feita: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
+  eqLog(d.data, p.quemNome, (p.r === 'ok' ? 'informou concluída: ' : 'informou não realizada: ') + a.parada.cliente + ', Rota ' + a.rota.rota);
   eqRecalcular(p.dia, a.rota.rota);
   return eqResposta();
 }
@@ -997,15 +997,16 @@ function eqAplicarTrocas(lista, trocas, q) {
       [10, 20, 30, 50].forEach(function (b) { for (var n = Number(q['B' + b]) || 0; n > 0; n--) l.push({ cat: 'BARRIL', n: '', d: b + 'L', produto: '' }); });
     if (l.some(tem(eqNum(t.entra)))) return;                              // a planilha ja veio com o numero novo
     var i = t.fora ? -1 : sai ? l.findIndex(tem(sai)) : l.findIndex(function (e) { return tem('')(e) && eqNum(e.d) === eqNum(t.desc); });
+    if (i < 0 && sai && !t.fora) i = l.findIndex(function (e) { return tem('')(e) && eqNum(e.d) === eqNum(t.desc); });     // o numero do que saiu foi digitado na troca
     if (i < 0 && !sai && !t.fora) i = l.findIndex(tem(''));
-    if (i >= 0) { l[i].antes = l[i].antes || l[i].n || 'sem número'; l[i].n = t.entra; }
+    if (i >= 0) { l[i].antes = l[i].antes || l[i].n || t.sai || 'sem número'; l[i].n = t.entra; }
     else if (t.fora || !l.some(function (e) { return e.cat === t.tipo; })) l.push({ cat: t.tipo, n: t.entra, d: t.desc, produto: t.produto, antes: t.sai || 'sem número' });
     // Senao, a planilha trouxe outro equipamento depois da troca: vale a planilha.
   });
   return l;
 }
 
-/* itens: [ {id, tipo, sai, entra, desc, produto, motivo, fora} ]. Devolve o erro, ou null se gravou. */
+/* itens: [ {id, tipo, sai, entra, desc, produto, motivo, fora, branco} ]. branco: o pedido nao tinha o numero do que sai. Devolve o erro, ou null se gravou. */
 function eqSalvarTrocas(ctx, d, a, itens, quem, quando, origem) {
   var q = a.parada, r = a.rota, eq = eqEquips(ctx, d.data, r.paradas), l = eq[q.id], ja = {}, av = q.op === 'RECOLHA';     // na recolha nao ha troca, so avaria
   if (['MONTAGEM', 'ENTREGA', 'RECOLHA'].indexOf(q.op) < 0) return erroObj('DADOS', 'Esta parada não tem equipamento.');
@@ -1023,7 +1024,7 @@ function eqSalvarTrocas(ctx, d, a, itens, quem, quando, origem) {
     if (!av && kE === kS) return erroObj('DADOS', 'O número novo é igual ao que saiu: ' + t.entra + '.');
     if (!av && entram[kE]) return erroObj('DADOS', 'O número ' + t.entra + ' aparece duas vezes.');
     if (eqNum(t.sai) && saem[kS]) return erroObj('DADOS', 'O número ' + t.sai + ' aparece duas vezes.');
-    if (eqNum(t.sai) && !t.fora && !l.some(function (e) { return e.cat === tipo && eqNum(e.n) === eqNum(t.sai); })) return erroObj('MUDOU', 'Este equipamento já foi trocado (' + t.sai + '). Confira o pedido.');
+    if (eqNum(t.sai) && !t.fora && !x.branco && !l.some(function (e) { return e.cat === tipo && eqNum(e.n) === eqNum(t.sai); })) return erroObj('MUDOU', 'Este equipamento já foi trocado (' + t.sai + '). Confira o pedido.');
     entram[kE] = 1; saem[kS] = 1; t.id = String(x.id); prontas.push(t);
   }
   for (var k = 0; k < prontas.length; k++) {
