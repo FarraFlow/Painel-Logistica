@@ -219,6 +219,7 @@
   .q-mono{font-family:'IBM Plex Mono',monospace;}
   .q-cli{font-weight:600;}
   .q-ev{color:var(--amber-deep);font-weight:600;}
+  .q-ag{font-weight:700;}
   .q-rota td{background:var(--paper-2);font-weight:700;font-size:11px;letter-spacing:0.3px;color:var(--ink);border-top:2px solid var(--line-strong);font-family:'IBM Plex Mono',monospace;padding:0!important;}
   .q-rota-label{position:sticky;left:0;display:inline-block;padding:7px 14px 7px 11px;background:var(--paper-2);}
   .cli-st{font-size:14px;margin-left:6px;vertical-align:middle;}
@@ -309,8 +310,8 @@
 
 <script src="trocas.js?v=2"></script>
 
-<script src="acompanhamento.js?v=32"></script>
-<script src="manual.js?v=22"></script>
+<script src="acompanhamento.js?v=33"></script>
+<script src="manual.js?v=23"></script>
 <script>
   // ====== AMBIENTE DE TESTE ======
   // Cole aqui a URL /exec do Apps Script de TESTE (nunca a de producao).
@@ -668,6 +669,7 @@
             ${temVendedor(p.vendedor)?`<div class="stop-line"><span class="vend-lbl">Vendedor</span>${dash(p.vendedor)}</div>`:''}
             <div class="horarios">
               <div class="h"><span class="lbl">Hr. Prévio</span><span class="val">${dash(p.previo)}</span></div>
+              ${(a=>`<div class="h"><span class="lbl">${a.rotulo}</span><span class="val">${a.hora}</span></div>`)(AC.agoraDe(p,r.num))}
               <div class="h"><span class="lbl">A partir de</span><span class="val">${dash(p.partir)}</span></div>
               <div class="h evento"><span class="lbl">Evento</span><span class="val">${dash(p.evento)}</span></div>
             </div>
@@ -695,7 +697,7 @@
   function renderQuadro(rotas){
     PED_REG={}; PED_SEQ=0;
     if(rotas.length===0) return `<div class="empty"><div class="big">\u2205</div>Sem rotas para ${DIAS_LABEL[estado.dia]}.</div>`;
-    const cols=['','\u2713','Pedido','Opera\u00e7\u00e3o','Vendedor','Cliente','Hr. Pr\u00e9vio','A partir','Evento','Empresa','Local','Regi\u00e3o'];
+    const cols=['','\u2713','Pedido','Opera\u00e7\u00e3o','Vendedor','Empresa','Cliente','Hr. Pr\u00e9vio','Agora','A partir','Evento','Local','Regi\u00e3o'];
     let rows='';
     rotas.forEach(r=>{
       const crew=r.ajudante?`${r.motorista} / ${r.ajudante}`:r.motorista;
@@ -717,11 +719,12 @@
           <td class="q-mono">${pedCell}</td>
           <td><span class="op ${opClass(p.op)}">${p.op}</span></td>
           <td>${dash(p.vendedor)}</td>
+          <td>${dash(p.empresa)}</td>
           <td class="q-cli">${dash(p.cliente)}</td>
           <td class="q-mono">${dash(p.previo)}</td>
+          ${(a=>`<td class="q-mono q-ag" title="${a.rotulo}">${a.hora}</td>`)(AC.agoraDe(p,r.num))}
           <td class="q-mono">${dash(p.partir)}</td>
           <td class="q-mono q-ev">${dash(p.evento)}</td>
-          <td>${dash(p.empresa)}</td>
           <td>${dash(p.local)}</td>
           <td class="q-mono">${dash(p.regiao)}</td>
         </tr>`;

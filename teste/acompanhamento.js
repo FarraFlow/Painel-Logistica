@@ -640,8 +640,15 @@ const AC = (() => {
     try { const r = await enviarServidor({ acao: 'ac_acesso', dia: estado.dia, rota: n }); if (r.ok) { msgR = n; msgs = [{ t: `Acesso da Rota ${n}`, txt: `*Rota ${n}, ${DIAS_FULL[estado.dia].toLowerCase()} ${r.data.slice(0, 5)}*\nAbra o link para ver as paradas e dar baixa:\n${new URL('equipe/', location.href.split('#')[0])}#${r.codigo}\nO link vale só para esta rota.${r.abre ? ` Ele abre às ${r.abre}.` : ''}` }]; } else erro = r.mensagem; } catch (_) { erro = 'Não consegui gerar o acesso. Verifique a internet.'; }
     ocupado = false; render();
   }
+  // Tela Rotas: a mesma hora da coluna Agora do Acompanhamento. Parada ja informada mostra a hora em que foi feita.
+  function agoraDe(p, num) {
+    const r = D && D.dias[estado.dia] && D.dias[estado.dia].rotas.find((o) => String(o.rota) === String(num)), v = (s) => zero(s) ? '' : String(s), vago = { rotulo: 'Agora', hora: '-' }; if (!r) return vago;
+    const l = r.paradas.filter((o) => v(o.pedido) === v(p.pedido) && o.op === p.op && o.cliente === p.cliente), q = l.length > 1 ? l.find((o) => v(o.previo) === v(p.previo)) || l[0] : l[0]; if (!q) return vago;
+    return q.res ? { rotulo: q.res.r === 'ok' ? 'Conclusão' : 'Tentativa', hora: esc((q.res.quando || '').slice(11) || '-') } : { rotulo: 'Agora', hora: esc(q.prev || '-') };
+  }
+  const horasDoDia = () => D && D.dias[estado.dia] ? JSON.stringify(D.dias[estado.dia].rotas.map((r) => r.paradas.map((q) => [q.prev, q.res && q.res.quando]))) : '';
   async function atualizar(quieto) {
-    try { const t = await lerServidor(); const antes = JSON.stringify(STATUS_MAP) + ULTIMA_ATUALIZACAO; D = t.acomp || null; reconstruir(t.rotas, t.status, t); if (!ed && estado.view === 'acomp') render(); if (estado.view === 'rotas' && antes !== JSON.stringify(STATUS_MAP) + ULTIMA_ATUALIZACAO && !document.querySelector('.eqm-back.on')) redesenharRotas(); } catch (_) { if (!quieto) { erro = 'Sem internet. Mostrando os dados de antes.'; render(); } }
+    try { const t = await lerServidor(); const antes = JSON.stringify(STATUS_MAP) + ULTIMA_ATUALIZACAO + horasDoDia(); D = t.acomp || null; reconstruir(t.rotas, t.status, t); if (!ed && estado.view === 'acomp') render(); if (estado.view === 'rotas' && antes !== JSON.stringify(STATUS_MAP) + ULTIMA_ATUALIZACAO + horasDoDia() && !document.querySelector('.eqm-back.on')) redesenharRotas(); } catch (_) { if (!quieto) { erro = 'Sem internet. Mostrando os dados de antes.'; render(); } }
   }
 
   document.addEventListener('click', async (e) => {
@@ -718,5 +725,5 @@ const AC = (() => {
   }
 
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  return { trocasDe, comTrocas, trocasHtml, sessao(n) { quem = n; ed = sim = enc = encForm = hist = null; msgs = []; }, tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = null; abertas = {}; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); encForm = null; encErro = encEv = ''; if (v === 'enc' && quem) { enc = null; } if (v === 'hist') { hist = null; histErro = ''; } }, telaEnc, contato, mudouDia() { ed = sim = null; abertas = {}; encErro = ''; encEv = ''; if (encForm && encForm.modo === 'nao') encForm = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
+  return { agoraDe, trocasDe, comTrocas, trocasHtml, sessao(n) { quem = n; ed = sim = enc = encForm = hist = null; msgs = []; }, tela, telaHist, receber(a) { D = a || null; }, refletir, entrou(v) { ed = null; abertas = {}; msgs = []; erro = ''; if ((v === 'acomp' || v === 'rotas') && DADOS) atualizar(true); encForm = null; encErro = encEv = ''; if (v === 'enc' && quem) { enc = null; } if (v === 'hist') { hist = null; histErro = ''; } }, telaEnc, contato, mudouDia() { ed = sim = null; abertas = {}; encErro = ''; encEv = ''; if (encForm && encForm.modo === 'nao') encForm = null; msgs = []; erro = ''; }, ocupado: () => !!ed };
 })();
