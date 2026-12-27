@@ -74,6 +74,7 @@ function tratarEquipe(p) {
   EQ_FILA = [];
   if (acao === 'equipe_ler') return equipeLer(p);
   if (acao === 'equipe_baixa') return eqConcluir(comTrava(function () { return equipeBaixa(p); }));
+  if (acao === 'equipe_troca_desfaz') return eqConcluir(comTrava(function () { return equipeTrocaDesfaz(p); }));
   if (acao === 'equipe_troca') return eqConcluir(comTrava(function () { return equipeTroca(p); }));
 
   var quem = quemGrava(p);
@@ -452,7 +453,7 @@ function equipeLer(p, jaCtx) {
   var peds = {}, eq = eqEquips(ctx, x.d.data, x.r.paradas); x.r.paradas.forEach(function (q) { if (q.pedido) peds[q.pedido] = 1; });
   x.r.paradas.forEach(function (q) { if (q.encaixe) peds[q.id.split('|')[0]] = 1; });
   var ct = encContatos(ctx, peds);
-  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '', troca: true,
+  return { ok: true, dia: x.d.dia, data: x.d.data, rota: x.r.rota, motorista: x.r.motorista, ajudante: x.r.ajudante, quebrou: !!x.r.quebrou, fonte: x.r.fonte || '', troca: true, desfaz: true,
     paradas: x.r.paradas.map(function (q) {
       var c = ct[q.id.split('|')[0]] || {};
       return { tel: c.tel || '', obs: c.obs || '', itens: encTxtItens(q), ded: q.ded || '', id: q.id, num: q.num, pedido: q.pedido, op: q.op, cliente: q.cliente, empresa: q.empresa, vendedor: q.vendedor, local: q.local,
@@ -1058,12 +1059,22 @@ function acTroca(p) {
   return eqSalvarTrocas(ctx, d, a, p.itens, p.quemNome, ctx.agora, 'painel') || eqResposta();
 }
 /* { acao:"ac_troca_desfaz", troca } */
-function acTrocaDesfaz(p) {
-  var todas = lerAba('TROCAS').filter(function (t) { return !t.Desfeita; }), t = todas.filter(function (x) { return x.Id === String(p.troca); })[0];
-  if (!t) return erroObj('MUDOU', EQ_VELHO);
-  if (eqNum(t.Entra) && todas.slice(todas.indexOf(t) + 1).some(function (x) { return eqPedDe(x.Parada) === eqPedDe(t.Parada) && x.Tipo === t.Tipo && eqNum(x.Sai) === eqNum(t.Entra) && eqNum(x.Entra); }))
+function acTrocaDesfaz(p) { return eqDesfazTroca(p.troca, p.quemNome, null) || eqResposta(); }
+/* { acao:"equipe_troca_desfaz", codigo, troca, por }  -> o freteiro so desfaz o que foi registrado na propria rota, naquele dia */
+function equipeTrocaDesfaz(p) {
+  var a = eqAcesso(p); if (!a) return erroObj('LINK', 'Link inválido ou vencido.');
+  var ctx = eqContexto(), x = equipeRota(ctx, a); if (!x) return erroObj('LINK', 'Esta rota não está mais publicada.');
+  var cedo = eqCedo(ctx, x.d.data); if (cedo) return erroObj('CEDO', 'Esta rota abre às ' + cedo + '.');
+  if (x.r.termino || x.r.fechada) return erroObj('ENCERRADA', 'Rota encerrada');
+  return eqDesfazTroca(p.troca, eqLivre(p.por, 40) || 'equipe', x) || { ok: true, equipe: p };
+}
+function eqDesfazTroca(id, quem, x) {                                    // devolve o erro, ou null se desfez
+  var todas = lerAba('TROCAS').filter(function (t) { return !t.Desfeita; }), t = todas.filter(function (y) { return y.Id === String(id); })[0];
+  if (!t) return erroObj('MUDOU', 'Este registro já foi desfeito.');
+  if (x && (t.Data !== x.d.data || !x.r.paradas.some(function (q) { return q.id === t.Parada; }))) return erroObj('MUDOU', 'Este registro não é da sua rota de hoje. Fale com o plantonista.');
+  if (eqNum(t.Entra) && todas.slice(todas.indexOf(t) + 1).some(function (y) { return eqPedDe(y.Parada) === eqPedDe(t.Parada) && y.Tipo === t.Tipo && eqNum(y.Sai) === eqNum(t.Entra) && eqNum(y.Entra); }))
     return erroObj('DADOS', 'O número ' + t.Entra + ' já foi trocado de novo. Desfaça primeiro a troca mais recente.');
-  t.Desfeita = p.quemNome + ', ' + eqAgora(); eqGravar('TROCAS', 'Id', t.Id, t);
-  eqLog(t.Data, p.quemNome, (eqNum(t.Entra) ? 'desfez a troca de ' : 'retirou a avaria de ') + t.Cliente + ', Rota ' + t.Rota + ': ' + EQ_TROCA[t.Tipo] + ' ' + (t.Sai || 'sem número') + (eqNum(t.Entra) ? ' por ' + t.Entra : ''));
-  return eqResposta();
+  t.Desfeita = quem + ', ' + eqAgora(); eqGravar('TROCAS', 'Id', t.Id, t);
+  eqLog(t.Data, quem, (eqNum(t.Entra) ? 'desfez a troca de ' : 'retirou a avaria de ') + t.Cliente + ', Rota ' + t.Rota + ': ' + EQ_TROCA[t.Tipo] + ' ' + (t.Sai || 'sem número') + (eqNum(t.Entra) ? ' por ' + t.Entra : '') + (x ? ' (pelo app)' : ''));
+  return null;
 }

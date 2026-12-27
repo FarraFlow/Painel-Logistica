@@ -68,7 +68,7 @@
   .tc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px 11px;margin-bottom:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 9px;align-items:start;} .tc .tudo{grid-column:1/-1;} .tc label{font-size:12.5px;} .tc select,.tc input[type=text]{min-height:38px;margin-top:3px;padding:0 9px;border-radius:8px;font-weight:500;text-transform:uppercase;} .tc select,.tc input[type=text].livre{text-transform:none;} .tc input:disabled{background:var(--paper-2);border-color:var(--line);}
   .tc .lixo{position:absolute;top:-9px;right:-7px;width:32px;height:32px;min-height:0;border-radius:50%;background:var(--card);border:1px solid #A89A82;color:#8E2417;display:grid;place-items:center;padding:0;} .cab .pg.tr{background:#E3DDF5;color:#46308A;}
   .rp{background:#F9D79F;color:#5E3A06;border-radius:9px;padding:9px 11px;font-size:14px;font-weight:600;} .rp:empty{display:none;}
-  .ta{background:#E3DDF5;color:#33226F;border-radius:12px;padding:10px 12px;font-size:14px;} .ta b{display:block;} .ta div{margin-top:4px;}
+  .ta{background:#E3DDF5;color:#33226F;border-radius:12px;padding:10px 12px;font-size:14px;} .ta b{display:block;} .ta div{margin-top:4px;} .ta .mini{min-height:34px;font-size:13px;margin-top:2px;} .ta .cf{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-weight:600;}
   .cab .pg.us{background:#FBE3DF;color:#8E2417;}
 </style>
 </head>
@@ -85,7 +85,7 @@
 
   const codigo = location.hash.slice(1).replace(/[^A-Za-z0-9]/g, "");
   const app = document.getElementById("app");
-  let rota = null, erro = "", aberta = null, form = null, fotos = [], motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "", folha = null, encerrada = false, foi = true, lac = {};      // lac: { indice: numero digitado } ou { nenhum: 1 }
+  let rota = null, erro = "", aberta = null, form = null, fotos = [], motivo = "", texto = "", nome = "", trocando = false, aviso = "", fila = {}, enviando = false, falha = "", folha = null, encerrada = false, foi = true, desf = "", desfaz = false, lac = {};      // lac: { indice: numero digitado } ou { nenhum: 1 }
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const guardar = (k, v) => { try { localStorage.setItem("eq_" + k + "_" + codigo, v); } catch (_) {} };
@@ -301,6 +301,17 @@
     const p = rota.paradas.find((q) => q.id === folha.id), itens = TROCAS.envio(folha.l, listaTroca(p));
     folha = null; falha = ""; await porNaFila({ id: "troca:" + itens[0].id, troca: true, parada: p.id, por: nome, quando: agora(), itens }); desenhar(); enviarFila();
   }
+  // Desfazer: so o que foi registrado neste dia, nesta parada, e com sinal. Pede confirmacao para evitar toque sem querer.
+  const podeDesf = (p, t) => rota.desfaz && t.id && !t.espera && t.data === rota.data && t.op === p.op;
+  const botaoDesf = (p, t) => !podeDesf(p, t) ? "" : desf === t.id ? `<div class="cf"><span>${TROCAS.num(t.entra) ? "Desfazer esta troca?" : "Retirar esta avaria?"}</span><button class="mini" data-a="desfSim" data-i="${esc(t.id)}" ${desfaz ? "disabled" : ""}>${desfaz ? "Aguarde..." : "Sim"}</button><button class="mini" data-a="desfNao" ${desfaz ? "disabled" : ""}>Não</button></div>` : `<div><button class="mini" data-a="desf" data-i="${esc(t.id)}">Desfazer</button></div>`;
+  async function desfazer(id) {
+    if (desfaz) return; desfaz = true; falha = ""; desenhar(); let m = "";
+    try {
+      const r = await pedir({ acao: "equipe_troca_desfaz", codigo, troca: id, por: nome });
+      if (r.ok) receber(r); else if (r.codigo === "ENCERRADA") encerrar(r.gravou ? "" : "A troca não foi desfeita."); else m = r.mensagem || "Não consegui desfazer. Tente de novo.";
+    } catch (_) { m = "Sem sinal. A troca não foi desfeita. Tente de novo quando o sinal voltar."; }
+    desfaz = false; desf = ""; if (m) { await carregar(); falha = m; } if (!folha) desenhar(); if (m) scrollTo(0, 0);
+  }
   // Observacao igual a do painel, visivel com a parada recolhida: a comanda impressa traz o numero antigo.
   function tagTrocas(p) {
     const l = (p.trocas || []).concat(pendTrocas(p)), t = l.filter((x) => TROCAS.num(x.entra)).length, a = p.op === "RECOLHA" ? l.length - t : 0;
@@ -308,7 +319,7 @@
   }
   function trocasFeitas(p) {
     const l = (p.trocas || []).concat(pendTrocas(p)), f = TROCAS.faltando(p.usado, eqs(p));
-    return (f.length ? `<div class="erro">${f.map((u) => esc(TROCAS.usado(u)) + ".").join(" ")} Leve outro e registre a troca.</div>` : "") + [["Equipamento trocado", l.filter((t) => TROCAS.num(t.entra))], ["Avaria informada", l.filter((t) => !TROCAS.num(t.entra))]].map(([h, ts]) => ts.length ? `<div class="ta"><b>${h}</b>${ts.map((t) => `<div>${TROCAS.NOMES[t.tipo]} ${esc(t.sai || "sem número")}${TROCAS.num(t.entra) ? ` por <strong>${esc(t.entra)}</strong>` : ""}. ${esc(t.motivo)}.${t.quem ? ` Por ${esc(t.quem)}${t.origem === "painel" ? " no Painel" : ""}, às ${esc(String(t.quando).slice(11))}.` : ""}${t.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}</div>`).join("")}</div>` : "").join("");
+    return (f.length ? `<div class="erro">${f.map((u) => esc(TROCAS.usado(u)) + ".").join(" ")} Leve outro e registre a troca.</div>` : "") + [["Equipamento trocado", l.filter((t) => TROCAS.num(t.entra))], ["Avaria informada", l.filter((t) => !TROCAS.num(t.entra))]].map(([h, ts]) => ts.length ? `<div class="ta"><b>${h}</b>${ts.map((t) => `<div>${TROCAS.NOMES[t.tipo]} ${esc(t.sai || "sem número")}${TROCAS.num(t.entra) ? ` por <strong>${esc(t.entra)}</strong>` : ""}. ${esc(t.motivo)}.${t.quem ? ` Por ${esc(t.quem)}${t.origem === "painel" ? " no Painel" : ""}, às ${esc(String(t.quando).slice(11))}.` : ""}${t.espera ? (navigator.onLine ? " Enviando..." : " Será enviada quando o sinal voltar.") : ""}${botaoDesf(p, t)}</div>`).join("")}</div>` : "").join("");
   }
   function selo(r) { return r.espera ? `<span class="st esp">${navigator.onLine ? "Enviando..." : "Aguardando sinal"}</span>` : r.r === "ok" ? '<span class="st ok">Concluída</span>' : `<span class="st ${r.adiada ? 'adi">Adiada' : 'nao">Não realizada'}</span>`; }
 
@@ -365,6 +376,7 @@
     if (a === "fecha") { if (b.classList.contains("fundo") && e.target !== b) return; folha = null; }
     else if (a === "zap" || a === "obs") folha = { tipo: a, id: i, k: -1, min: 0 };
     else if (a === "troca") folha = { tipo: a, id: i, l: [TROCAS.nova()] };
+    else if (a === "desf") desf = i; else if (a === "desfNao") desf = ""; else if (a === "desfSim") { desfazer(i); return; }
     else if (a === "trMais") { folha.l.push(TROCAS.nova()); folhaNova(); document.querySelector(`[data-tr="${folha.l.length - 1}:cat"]`).focus(); return; }
     else if (a === "trTira") { folha.l.splice(+i, 1); return folhaNova(); }
     else if (a === "trSalvar") { b.disabled = true; salvarTroca(); return; }
