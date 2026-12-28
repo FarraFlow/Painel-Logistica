@@ -591,7 +591,7 @@ const AC = (() => {
   }
   function encSalvar() {
     const x = ed.enc, n = ed.dest[x.id], pos = ed.listas[n].indexOf(x.id);
-    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: `${encTexto(x, rota(n))}\n\n\n${recado(n).txt}\n\n@all` }]; voltaDia(); encCarregar(); });
+    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: [encTexto(x, rota(n)), recado(n).txt].map((t) => t.replace('\n', '\n\n')).join('\n\n') }]; voltaDia(); encCarregar(); });
   }
   document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.en; if (!k || !encForm) return; if (encForm.x) encForm.x[k] = e.target.value; else encForm[k] = e.target.value; });
   const encAlvoEq = () => ed && ed.q ? ed.q : encForm && encForm.x;      // encaixe ja feito (Alteracoes) ou em preenchimento
