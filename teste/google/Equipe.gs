@@ -89,7 +89,7 @@ function tratarEquipe(p) {
   var mapa = { ac_reservar: acReservar, ac_liberar: acLiberar, ac_ordem: acOrdem, ac_quebra: acQuebra,
                ac_adiar: acAdiar, ac_fechar: acFechar, ac_foto: acFoto, ac_quando: acQuando, ac_equipe: acEquipe, ac_reabrir: acReabrir, ac_hora: acHora,
                ac_ciente: acCiente, ac_acesso: acAcesso, ac_troca: acTroca, ac_troca_desfaz: acTrocaDesfaz, ac_endereco: acEndereco, ac_endereco_desfaz: acEnderecoDesfaz,
-               ac_encaixar: acEncaixar, ac_enc_nao: acEncNao, ac_enc_desfazer: acEncDesfazer };
+               ac_encaixar: acEncaixar, ac_enc_nao: acEncNao, ac_enc_desfazer: acEncDesfazer, ac_enc_equip: acEncEquip };
   if (!mapa[acao]) return erroObj('ACAO', 'acao desconhecida');
   return eqConcluir(comTrava(function () { return mapa[acao](p); }));
 }
@@ -278,7 +278,7 @@ function eqMontarDia(ctx, dia) {
     r.paradas = r.ids.map(function (id, i) {
       var p = {}, o = pool[id]; Object.keys(o).forEach(function (k) { p[k] = o[k]; });
       p.num = i + 1; p.res = eqResultado(ctx, data, dia, p);
-      eqAplicarEndereco(ctx, data, p);
+      eqAplicarEndereco(ctx, data, p); encAtual(ctx, p);   // Encaixes.gs
       p.trocas = eqTrocasDe(ctx, data, id); p.usado = eqUsadoAntes(ctx, data, p);
       var av = encAvisos(encObs(ctx)[id.split('|')[0]], p.op, data); p.pgto = av.pgto; p.consig = av.consig; p.ded = av.ded;   // Encaixes.gs
       return p;
@@ -331,7 +331,7 @@ function eqAcompanhamento(ctx) {
   var dias = {};
   EQ_DOW.forEach(function (d) { dias[d] = eqMontarDia(ctx, d); });
   var datas = {}; EQ_DOW.forEach(function (d) { datas[ctx.datas[d]] = 1; });
-  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, troca: true, endereco: true, fotosDias: EQ_DIAS_FOTOS,
+  return { dias: dias, hoje: ctx.agora.slice(0, 10), reservas: eqReservas(), sedeFica: true, troca: true, endereco: true, encEquip: true, fotosDias: EQ_DIAS_FOTOS,
     adiadas: ctx.adiadas.filter(function (a) { return datas[a.DeData]; }).map(function (a) {
       var p = JSON.parse(a.Parada);
       return { id: a.Id, cliente: p.cliente, op: p.op, pedido: p.pedido, deData: a.DeData, paraData: a.ParaData, paraDia: a.ParaDia, paraRota: a.ParaRota, pos: a.Pos, motivo: a.Motivo };

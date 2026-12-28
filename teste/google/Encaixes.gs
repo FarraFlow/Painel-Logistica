@@ -244,10 +244,36 @@ function acEncNao(p) {
   return eqResposta();
 }
 
+// Equipamentos informados depois do encaixe. { acao:"ac_enc_equip", id, eq:{chops:[{t,n}],extr,cil}, barris:[numeros de cada linha de barril] }
+// Vale para o pedido inteiro: a montagem e a recolha que espera a vez dela.
+function acEncEquip(p) {
+  var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), a = eqAcharParada(d, p.id); if (!a) return erroObj('MUDOU', EQ_VELHO);
+  var ped = eqPedDe(p.id), l = ctx.encaixes.filter(function (e) { return eqPedDe(e.Id) === ped && e.Estado !== 'nao'; }), meu = l.filter(function (e) { return e.Id === p.id; })[0];
+  if (!a.parada.encaixe || !meu) return erroObj('DADOS', 'Os equipamentos deste pedido vêm da planilha de rotas.');
+  var ns = Array.isArray(p.barris) ? p.barris : [], erro = '', com = function (x) {
+    var k = 0, bs = (x.barris || []).length ? x.barris : [10, 20, 30, 50].filter(function (t) { return Number(x['B' + t]) > 0; }).map(function (t) { return { q: x['B' + t], p: '', t: t, n: '' }; });
+    var e = p.eq || {}, y = encLimpa({ op: x.op, eq: { chops: e.chops, extr: e.extr, cil: e.cil, txt: (x.eq || {}).txt }, barris: bs.map(function (b) { return { q: b.q, p: b.p, t: b.t, n: b.t ? ns[k++] || '' : '' }; }) });
+    y.barris.forEach(function (b) { if (encNums(b.n).length > b.q) erro = 'Há mais números do que barris em ' + encDesc(b) + '.'; });
+    x.eq = y.eq; x.barris = y.barris; return x;
+  };
+  l.forEach(function (e) { e.novo = com(JSON.parse(e.Parada)); });
+  if (erro) return erroObj('DADOS', erro);
+  l.forEach(function (e) { e.Parada = JSON.stringify(e.novo); eqGravar('ENCAIXES', 'Id', e.Id, e); });
+  var txt = encEquip(meu.novo).filter(function (e) { return e.n; }).map(function (e) { return EQ_TROCA[e.cat] + ' ' + e.n; }).join(', ');
+  eqLog(d.data, p.quemNome, (txt ? 'informou os equipamentos do encaixe de ' : 'retirou os números dos equipamentos do encaixe de ') + a.parada.cliente + ', Rota ' + a.rota.rota + (txt ? ': ' + txt : ''));
+  return eqResposta();
+}
+// Parada adiada ou guardada no ajuste do dia e uma copia: os equipamentos sao sempre os da aba ENCAIXES.
+function encAtual(ctx, p) {
+  var e = p.encaixe && ctx.encaixes.filter(function (x) { return x.Id === p.id; })[0]; if (!e) return;
+  var x = JSON.parse(e.Parada); p.eq = x.eq; p.barris = x.barris;
+}
+
 function acEncDesfazer(p) {
   var ctx = eqContexto(), d = eqMontarDia(ctx, p.dia), e = ctx.encaixes.filter(function (y) { return y.Id === p.id; })[0];
   if (!e) return erroObj('MUDOU', EQ_VELHO);
   var x = JSON.parse(e.Parada), a = eqAcharParada(d, p.id), rid = p.id.split('|')[0] + '|RECOLHA';
+  if (a && a.parada.veioDe) return erroObj('DADOS', 'Este encaixe foi adiado de ' + a.parada.veioDe.slice(0, 5) + '. Não dá para desfazer por aqui.');
   if (a && a.parada.res) return erroObj('BAIXA', 'Este pedido já tem baixa. Reabra o pedido antes de desfazer.');
   if (a) {
     var oc = eqOcupada(d.data, [String(a.rota.rota)], p.quemNome); if (oc) return oc;
