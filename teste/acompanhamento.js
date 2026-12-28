@@ -303,8 +303,8 @@ const AC = (() => {
     return ed.av + (p.op !== 'RECOLHA' && !zero(p.evento) && p.data && ordD(alvo) > ordD(p.data) ? `<div class="al">O evento é em ${esc(p.data.slice(0, 5))}, às ${esc(p.evento)}. Passar para este dia significa não atender o evento.</div>` : '');
   }
   function adSalvar() {
-    const id = ed.adi.id, n = ed.dest[id], mesmo = ed.para === ed.orig, pos = n ? ed.listas[n].indexOf(id) : 0;
-    gravar({ acao: 'ac_adiar', dia: ed.orig, id, para: mesmo && !ed.fila ? 'HOJE' : ed.para, rota: n, pos }, () => { if (mesmo) { msgR = n; msgs = [recado(n)]; } });
+    const id = ed.adi.id, cli = titulo(ed.adi), de = ed.deRota && ed.deRota.rota, tentou = !!ed.deRota && ed.deRota.paradas.some((q) => q.id === id && q.res), n = ed.dest[id], mesmo = ed.para === ed.orig, pos = n ? ed.listas[n].indexOf(id) : 0;
+    gravar({ acao: 'ac_adiar', dia: ed.orig, id, para: mesmo && !ed.fila ? 'HOJE' : ed.para, rota: n, pos }, () => { if (mesmo) { msgR = n; msgs = [recado(n, !de ? `${cli} entrou na rota` : de === n ? (tentou ? `nova tentativa em ${cli}` : 'ordem das paradas alterada') : `${cli} passou da Rota ${de} para a Rota ${n}`)]; } });
   }
   // Quadro do carro quebrado: a rota de origem a esquerda e as outras ao lado.
   function mover(id, n, k) {                                // n: rota, '' = outro dia, null = devolver
@@ -376,8 +376,10 @@ const AC = (() => {
   function mensagens() {
     return `<div class="cx">${msgs.map((m, i) => `<div><b>${esc(m.t)}</b><div class="tx" style="margin:8px 0">${esc(m.txt)}</div><div class="fx"><a class="bt w g" href="https://wa.me/?text=${encodeURIComponent(m.txt)}" target="_blank" rel="noopener">${ic('zap')}Abrir WhatsApp</a>${btn('g', 'copiar', 'Copiar mensagem', `data-i="${i}"`)}</div></div>`).join('')}<div>${btn('', 'fechaMsg', 'Fechar')}</div></div>`;
   }
-  function recado(n) {
-    const r = rota(n); return { t: `Mensagem para a Rota ${n}`, txt: `*Rota ${n}. Nova ordem:*\n\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`).join('\n') };
+  // Mensagem de rota alterada: titulo, motivo e a nova ordem.
+  const recado = (n, motivo) => ({ t: `Mensagem para a Rota ${n}`, txt: `*Painel atualizado*\n\nMotivo: ${motivo}\n\n${ordemTxt(n)}` });
+  function ordemTxt(n) {
+    const r = rota(n); return `*Rota ${n}. Nova ordem:*\n\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`).join('\n');
   }
 
   // ---------- Telas ----------
@@ -507,7 +509,7 @@ const AC = (() => {
   }
   const encQtd = (p) => [10, 20, 30, 50].filter((t) => Number(p['B' + t]) > 0).map((t) => `${p['B' + t]}x ${t}L`).join(', ');
   function encTexto(p, r) {
-    return `*Encaixe ${r ? 'confirmado' : 'não confirmado'}*\n${p.cliente}${p.pedido ? ' #' + p.pedido : ''}\n${[p.local, zero(p.evento) ? '' : 'evento ' + evTxt(p)].filter(Boolean).join(', ')}\n${r ? `Rota ${r.rota}, ${diaTxt(dia().data)}, ${equipeTxt(r)}` : 'Motivo: ' + p.motivo}`;
+    return `*Encaixe ${r ? 'confirmado e Painel atualizado' : 'não confirmado'}*\n\n${p.cliente}${p.pedido ? ' #' + p.pedido : ''}\n${[p.local, zero(p.evento) ? '' : 'evento ' + evTxt(p)].filter(Boolean).join(', ')}\n${r ? `Rota ${r.rota}, ${diaTxt(dia().data)}, ${equipeTxt(r)}` : 'Motivo: ' + p.motivo}`;
   }
   const equipeTxt = (r) => [r.motorista, r.ajudante].filter((n) => !zero(n)).join(' / ') || 'sem equipe';
   function encItem(x, k) {
@@ -591,7 +593,7 @@ const AC = (() => {
   }
   function encSalvar() {
     const x = ed.enc, n = ed.dest[x.id], pos = ed.listas[n].indexOf(x.id);
-    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: `${encTexto(x, rota(n)).replace('\n', '\n\n')}\n\n${recado(n).txt}` }]; voltaDia(); encCarregar(); });
+    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: `${encTexto(x, rota(n))}\n\n${ordemTxt(n)}` }]; voltaDia(); encCarregar(); });
   }
   document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.en; if (!k || !encForm) return; if (encForm.x) encForm.x[k] = e.target.value; else encForm[k] = e.target.value; });
   const encAlvoEq = () => ed && ed.q ? ed.q : encForm && encForm.x;      // encaixe ja feito (Alteracoes) ou em preenchimento
@@ -661,7 +663,7 @@ const AC = (() => {
   function receberTudo(r) { if (r.acomp) D = r.acomp; if (r.rotas) reconstruir(r.rotas, r.status); }
   async function acesso(n) {
     ocupado = true; render();
-    try { const r = await enviarServidor({ acao: 'ac_acesso', dia: estado.dia, rota: n }); if (r.ok) { msgR = n; msgs = [{ t: `Acesso da Rota ${n}`, txt: `*Rota ${n}, ${DIAS_FULL[estado.dia].toLowerCase()} ${r.data.slice(0, 5)}*\nAbra o link para ver as paradas e dar baixa:\n${new URL('equipe/', location.href.split('#')[0])}#${r.codigo}\nO link vale só para esta rota.${r.abre ? ` Ele abre às ${r.abre}.` : ''}` }]; } else erro = r.mensagem; } catch (_) { erro = 'Não consegui gerar o acesso. Verifique a internet.'; }
+    try { const r = await enviarServidor({ acao: 'ac_acesso', dia: estado.dia, rota: n }); if (r.ok) { msgR = n; msgs = [{ t: `Acesso da Rota ${n}`, txt: `*Rota ${n}, ${DIAS_FULL[estado.dia].toLowerCase()} ${r.data.slice(0, 5)}*\n\nAbra o link para ver as paradas e dar baixa:\n${new URL('equipe/', location.href.split('#')[0])}#${r.codigo}\nO link vale só para esta rota.${r.abre ? ` Ele abre às ${r.abre}.` : ''}` }]; } else erro = r.mensagem; } catch (_) { erro = 'Não consegui gerar o acesso. Verifique a internet.'; }
     ocupado = false; render();
   }
   // Tela Rotas: a mesma hora da coluna Agora do Acompanhamento. Parada ja informada mostra a hora em que foi feita.
@@ -687,7 +689,7 @@ const AC = (() => {
     if (a === 'copiar') { try { await navigator.clipboard.writeText(msgs[i].txt); b.textContent = 'Copiada'; } catch (_) { b.textContent = 'Selecione o texto e copie'; } return; }
     if (a === 'sobe' || a === 'desce') { const l = ed.lista, k = l.indexOf(i), z = k + (a === 'sobe' ? -1 : 1); l.splice(k, 1); l.splice(z, 0, i); pedirSim({ [ed.rota]: l }); }
     if (a === 'volta') { ed.voltar.push(i); ed.lista.push(i); pedirSim({ [ed.rota]: ed.lista }); }
-    if (a === 'sOrdem') { const m = ed.rota; return gravar({ acao: 'ac_ordem', rota: m, ordem: ed.lista, voltar: ed.voltar }, () => { msgR = m; msgs = [recado(m)]; }); }
+    if (a === 'sOrdem') { const m = ed.rota, v = ed.voltar.map((id) => titulo(achar(id).p)); return gravar({ acao: 'ac_ordem', rota: m, ordem: ed.lista, voltar: ed.voltar }, () => { msgR = m; msgs = [recado(m, v.length ? `nova tentativa em ${v.join(' e ')}` : 'ordem das paradas alterada')]; }); }
     if (a[0] === 'q' && ed && ed.tipo === 'quebra') {
       if (a === 'qver') ed.oculta[n] = !ed.oculta[n]; if (a === 'qpara') { mover(i, n); delete ed.oculta[n]; pintar(); const c = n && document.querySelector(`.acq [data-drag="${CSS_ESC(i)}"]`); if (c) { const l = c.closest('.cl'); l.scrollTop += c.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom + 12; } return; } if (a === 'qvolta') mover(i, null);
       if (a === 'qsede') { ed.sede[n] = !ed.sede[n]; sim = null; simQuebra(); }
@@ -695,14 +697,14 @@ const AC = (() => {
     }
     if (a === 'encSalva') return encSalvar();
     if (a.startsWith('enc')) return encClique(a, i, n);
-    if (a === 'sQuebra') { const m = ed.rota; return gravar({ acao: 'ac_quebra', rota: m, listas: ed.listas, sede: passaSede(), adiar: Object.keys(ed.dest).filter((k) => !ed.dest[k]) }, (r) => { msgR = m; msgs = r.mudaram.map(recado); }); }
+    if (a === 'sQuebra') { const m = ed.rota; return gravar({ acao: 'ac_quebra', rota: m, listas: ed.listas, sede: passaSede(), adiar: Object.keys(ed.dest).filter((k) => !ed.dest[k]) }, (r) => { msgR = m; msgs = r.mudaram.map((o) => recado(o, `carro da Rota ${m} quebrou`)); }); }
     if (a === 'adSalva') return adSalvar(); if (a === 'adDia') { if (n !== ed.para) adDia(n); return; }
     if (a === 'hAba') { hAba = i; return render(); } if (a === 'hHoje') { hDia = D.hoje; return render(); } if (a === 'hSemDia') { hDia = ''; return render(); }
     if (a === 'sFechar') return gravar({ acao: 'ac_fechar', id: ed.id, r: ed.r, motivo: ed.r === 'nao' && ed.mot !== 'Outro motivo' ? ed.mot : ed.txt, lacrados: (ed.lac || '').trim(), foto: ed.fotos[0] || '', foto2: ed.fotos[1] || '', foi: !!ed.foi, hora: ed.hora === ed.hora0 ? '' : ed.hora });
     if (a === 'trocas') return janelaTrocas(i); if (a === 'trMais') { ed.l.push(TROCAS.nova()); return render(); } if (a === 'trTira') { ed.l.splice(+i, 1); return render(); }
     if (a === 'trAba') { ed.aba = i; erro = ''; return render(); } if (a === 'endDesfaz') { closeEqModal(); return gravar({ acao: 'ac_endereco_desfaz', id: i }); } if (a === 'sEnd') return gravar(Object.assign({ acao: 'ac_endereco', id: ed.id }, ed.e));
     if (a === 'trDesfaz') { closeEqModal(); return gravar({ acao: 'ac_troca_desfaz', troca: i }); } if (a === 'sTroca') { const p = achar(ed.id).p; return gravar({ acao: 'ac_troca', id: ed.id, itens: TROCAS.envio(ed.l, eqLista(p)) }); }
-    if (a === 'sEncEq') return salvaEncEq(); if (a === 'sDesfEnc') { const m = ed.rota; return gravar({ acao: 'ac_enc_desfazer', id: ed.id }, () => { enc = null; msgR = m; msgs = rota(m).paradas.some((q) => !q.res) ? [recado(m)] : []; }); }
+    if (a === 'sEncEq') return salvaEncEq(); if (a === 'sDesfEnc') { const m = ed.rota, cli = titulo(achar(ed.id).p); return gravar({ acao: 'ac_enc_desfazer', id: ed.id }, () => { enc = null; msgR = m; msgs = rota(m).paradas.some((q) => !q.res) ? [recado(m, `encaixe de ${cli} desfeito`)] : []; }); }
     if (a === 'sQuando') return gravar({ acao: 'ac_quando', id: ed.id, hora: ed.hora });
     if (a === 'sEquipe') return gravar({ acao: 'ac_equipe', rota: ed.rota, motorista: ed.mot, ajudante: ed.aju });
     if (a === 'reabrirRota') return gravar({ acao: 'ac_hora', rota: n, reabrir: 1 });
