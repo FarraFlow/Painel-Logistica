@@ -89,7 +89,7 @@ const MANUAL = (() => {
       ]],
       ['Parada não realizada: refazer ou adiar', [
         ['p', 'Quando a equipe marca **Não realizada**, a parada aparece em **Para decidir**, no topo do Acompanhamento.'],
-        ['n', ['Toque em **Resolver**.', 'No topo do quadro, escolha o **Dia da rota**. Aparecem o próprio dia e os próximos já publicados.', 'Toque no número da rota ou arraste a parada para a posição desejada.', 'Confira os horários e toque em **Salvar**.']],
+        ['n', ['Toque em **Resolver**.', 'No topo do quadro, escolha o **Dia da rota**. Aparecem o próprio dia e os próximos já publicados.', 'Toque no número da rota ou arraste a parada para a posição desejada.', 'Confira os horários e toque em **Salvar**.', 'Mande a mensagem que aparece no grupo do comercial. Ela diz o que mudou, com o dia ou a rota de antes e a de agora.']],
         ['p', 'Para adiar antes de a equipe tentar, toque em **Reordenar** e depois em **Adiar**, na parada.'],
         ['l', ['**Escolher depois:** a parada fica em **Para decidir** no dia escolhido.', '**Dia sem rota publicada:** a parada espera na fila daquele dia até as rotas saírem.']],
       ]],

@@ -304,7 +304,14 @@ const AC = (() => {
   }
   function adSalvar() {
     const id = ed.adi.id, cli = titulo(ed.adi), de = ed.deRota && ed.deRota.rota, tentou = !!ed.deRota && ed.deRota.paradas.some((q) => q.id === id && q.res), n = ed.dest[id], mesmo = ed.para === ed.orig, pos = n ? ed.listas[n].indexOf(id) : 0;
-    gravar({ acao: 'ac_adiar', dia: ed.orig, id, para: mesmo && !ed.fila ? 'HOJE' : ed.para, rota: n, pos }, () => { if (mesmo) { msgR = n; msgs = [recado(n, !de ? `${cli} entrou na rota` : de === n ? (tentou ? `nova tentativa em ${cli}` : 'ordem das paradas alterada') : `${cli} passou da Rota ${de} para a Rota ${n}`)]; } });
+    const dd = (k, d) => `${DIAS_FULL[k].toLowerCase()}, ${d.slice(0, 5)}`, orig = ed.orig, para = ed.para, p = ed.adi, naoFez = (((ed.deRota || {}).paradas || []).find((q) => q.id === id) || {}).res;
+    gravar({ acao: 'ac_adiar', dia: ed.orig, id, para: mesmo && !ed.fila ? 'HOJE' : ed.para, rota: n, pos }, () => {
+      setTimeout(() => { const t = document.querySelector('.ac .cx .tx'); if (t) t.scrollIntoView({ block: 'center' }); });
+      if (!mesmo) {                                         // foi para outro dia: o comercial precisa saber
+        const a = D.adiadas.filter((x) => x.id === id).pop(); if (!a) return; msgR = de || 'topo';
+        msgs = [{ t: 'Mensagem da parada adiada', txt: `*Painel atualizado*\n\nMotivo: ${cli} passou de ${dd(orig, D.dias[orig].data)} para ${dd(para, a.paraData)}${naoFez && naoFez.motivo ? ` (${naoFez.motivo.toLowerCase()})` : ''}\n\n${n ? ordemTxt(n, dd(para, a.paraData)) : `*Rota a definir:*\n\n${linhaMsg(zero(p.evento) || !p.data || p.data === a.paraData ? p : Object.assign({}, p, { evento: `${p.data.slice(0, 5)} ${p.evento}`, data: '' }))}`}` }]; return;
+      }
+      { msgR = n; msgs = [recado(n, !de ? `${cli} entrou na rota` : de === n ? (tentou ? `nova tentativa em ${cli}` : 'ordem das paradas alterada') : `${cli} passou da Rota ${de} para a Rota ${n}`)]; } });
   }
   // Quadro do carro quebrado: a rota de origem a esquerda e as outras ao lado.
   function mover(id, n, k) {                                // n: rota, '' = outro dia, null = devolver
@@ -378,8 +385,9 @@ const AC = (() => {
   }
   // Mensagem de rota alterada: titulo, motivo e a nova ordem.
   const recado = (n, motivo) => ({ t: `Mensagem para a Rota ${n}`, txt: `*Painel atualizado*\n\nMotivo: ${motivo}\n\n${ordemTxt(n)}` });
-  function ordemTxt(n) {
-    const r = rota(n); return `*Rota ${n}. Nova ordem:*\n\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`).join('\n');
+  const linhaMsg = (p) => `${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`;
+  function ordemTxt(n, quando) {                            // quando: dia da rota, se nao for o que esta aberto
+    const r = rota(n); return `*Rota ${n}${quando ? ', ' + quando : ''}. Nova ordem:*\n\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${linhaMsg(p)}`).join('\n');
   }
 
   // ---------- Telas ----------
@@ -393,7 +401,7 @@ const AC = (() => {
     const foram = D.adiadas.filter((a) => a.deData === d.data);
     if (ed && ed.tipo === 'quebra') return `<div class="ac">${quadro()}</div>`;
     return `<div class="ac"><div class="day-meta"><span class="title">${tituloDia(estado.dia)}</span><span class="count">${d.rotas.length} rotas</span></div>
-      ${ruins.length ? `<div class="al">Chega com menos de 1h antes do evento: ${esc(ruins.join('; '))}.</div>` : ''}${erro && !ed ? `<div class="al">${esc(erro)}</div>` : ''}
+      ${ruins.length ? `<div class="al">Chega com menos de 1h antes do evento: ${esc(ruins.join('; '))}.</div>` : ''}${erro && !ed ? `<div class="al">${esc(erro)}</div>` : ''}${msgs.length && msgR === 'topo' ? `<section class="ro"><div style="padding-top:14px">${mensagens()}</div></section>` : ''}
       <div class="fx" style="justify-content:space-between;margin-bottom:12px"><span></span>${btn('q', 'todas', todas ? 'Recolher todas' : 'Expandir todas')}</div>
       ${d.encFora ? `<div class="al">${d.encFora === 1 ? '1 encaixe ficou' : d.encFora + ' encaixes ficaram'} sem rota depois da última publicação. Decida na aba Encaixes.</div>` : ''}
       ${dec.length ? `<section class="ro" style="border:2px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:11px"><h2 style="margin:0">Para decidir</h2>${dec.map((x) => `<div class="fx"><div class="in"><b>${esc(x.n)}</b><span class="s">${esc(x.t)}</span></div>${btn('', 'adiar', 'Resolver', `data-i="${esc(x.id)}"`)}</div>`).join('')}</section>` : ''}
