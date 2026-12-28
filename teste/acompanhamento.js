@@ -377,7 +377,7 @@ const AC = (() => {
     return `<div class="cx">${msgs.map((m, i) => `<div><b>${esc(m.t)}</b><div class="tx" style="margin:8px 0">${esc(m.txt)}</div><div class="fx"><a class="bt w g" href="https://wa.me/?text=${encodeURIComponent(m.txt)}" target="_blank" rel="noopener">${ic('zap')}Abrir WhatsApp</a>${btn('g', 'copiar', 'Copiar mensagem', `data-i="${i}"`)}</div></div>`).join('')}<div>${btn('', 'fechaMsg', 'Fechar')}</div></div>`;
   }
   function recado(n) {
-    const r = rota(n); return { t: `Mensagem para a Rota ${n}`, txt: `*Rota ${n}. Nova ordem:*\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`).join('\n') };
+    const r = rota(n); return { t: `Mensagem para a Rota ${n}`, txt: `*Rota ${n}. Nova ordem:*\n\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`).join('\n') };
   }
 
   // ---------- Telas ----------
@@ -591,7 +591,7 @@ const AC = (() => {
   }
   function encSalvar() {
     const x = ed.enc, n = ed.dest[x.id], pos = ed.listas[n].indexOf(x.id);
-    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: [encTexto(x, rota(n)), recado(n).txt].map((t) => t.replace('\n', '\n\n')).join('\n\n') }]; voltaDia(); encCarregar(); });
+    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: `${encTexto(x, rota(n)).replace('\n', '\n\n')}\n\n${recado(n).txt}` }]; voltaDia(); encCarregar(); });
   }
   document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.en; if (!k || !encForm) return; if (encForm.x) encForm.x[k] = e.target.value; else encForm[k] = e.target.value; });
   const encAlvoEq = () => ed && ed.q ? ed.q : encForm && encForm.x;      // encaixe ja feito (Alteracoes) ou em preenchimento
