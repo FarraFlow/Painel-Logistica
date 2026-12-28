@@ -84,13 +84,13 @@ const MANUAL = (() => {
         ['l', ['**No app:** o botão aparece depois de tocar em **Concluir recolha**.', '**No painel:** na parada, toque em **Alterações**.']],
       ]],
       ['Carro quebrou', [
-        ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande as mensagens que aparecem no grupo do comercial, uma para cada rota que mudou. As equipes veem a mudança no app.']],
+        ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande as mensagens que aparecem no grupo do comercial, uma para cada rota que mudou. Os pedidos que vieram do carro parado saem marcados com **NOVO**. As equipes veem a mudança no app.']],
         ['p', 'Nada vem escolhido: a distribuição é sua. Quem assume entrega ou montagem passa antes no carro parado para pegar a carga, e o horário já conta isso.'],
       ]],
       ['Parada não realizada: refazer ou adiar', [
         ['p', 'Quando a equipe marca **Não realizada**, a parada aparece em **Para decidir**, no topo do Acompanhamento.'],
         ['n', ['Toque em **Resolver**.', 'No topo do quadro, escolha o **Dia da rota**. Aparecem o próprio dia e os próximos já publicados.', 'Toque no número da rota ou arraste a parada para a posição desejada.', 'Confira os horários e toque em **Salvar**.', 'Mande a mensagem que aparece no grupo do comercial. Ela diz o que mudou, com o dia ou a rota de antes e a de agora.']],
-        ['p', 'Para adiar antes de a equipe tentar, toque em **Reordenar** e depois em **Adiar**, na parada.'],
+        ['p', 'Para passar uma parada para outra rota ou outro dia antes de a equipe tentar, toque em **Reordenar** e depois em **Mudar rota ou dia**, na parada. No topo do quadro, escolha o mesmo dia para trocar só a rota.'],
         ['l', ['**Escolher depois:** a parada fica em **Para decidir** no dia escolhido.', '**Dia sem rota publicada:** a parada espera na fila daquele dia até as rotas saírem.']],
       ]],
       ['Encaixar um pedido novo', [
