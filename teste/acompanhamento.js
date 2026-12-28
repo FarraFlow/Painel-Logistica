@@ -309,7 +309,7 @@ const AC = (() => {
       setTimeout(() => { const t = document.querySelector('.ac .cx .tx'); if (t) t.scrollIntoView({ block: 'center' }); });
       if (!mesmo) {                                         // foi para outro dia: o comercial precisa saber
         const a = D.adiadas.filter((x) => x.id === id).pop(); if (!a) return; msgR = de || 'topo';
-        msgs = [{ t: 'Mensagem da parada adiada', txt: `*Painel atualizado*\n\nMotivo: ${cli} passou de ${dd(orig, D.dias[orig].data)} para ${dd(para, a.paraData)}${naoFez && naoFez.motivo ? ` (${naoFez.motivo.toLowerCase()})` : ''}\n\n${n ? ordemTxt(n, dd(para, a.paraData)) : `*Rota a definir:*\n\n${linhaMsg(zero(p.evento) || !p.data || p.data === a.paraData ? p : Object.assign({}, p, { evento: `${p.data.slice(0, 5)} ${p.evento}`, data: '' }))}`}` }]; return;
+        msgs = [{ t: 'Mensagem para o comercial', txt: `*Painel atualizado*\n\nMotivo: ${cli} passou de ${dd(orig, D.dias[orig].data)} para ${dd(para, a.paraData)}${naoFez && naoFez.motivo ? ` (${naoFez.motivo.toLowerCase()})` : ''}\n\n${n ? ordemTxt(n, dd(para, a.paraData)) : `*Rota a definir:*\n\n${linhaMsg(zero(p.evento) || !p.data || p.data === a.paraData ? p : Object.assign({}, p, { evento: `${p.data.slice(0, 5)} ${p.evento}`, data: '' }))}`}` }]; return;
       }
       { msgR = n; msgs = [recado(n, !de ? `${cli} entrou na rota` : de === n ? (tentou ? `nova tentativa em ${cli}` : 'ordem das paradas alterada') : `${cli} passou da Rota ${de} para a Rota ${n}`)]; } });
   }
@@ -384,7 +384,7 @@ const AC = (() => {
     return `<div class="cx">${msgs.map((m, i) => `<div><b>${esc(m.t)}</b><div class="tx" style="margin:8px 0">${esc(m.txt)}</div><div class="fx"><a class="bt w g" href="https://wa.me/?text=${encodeURIComponent(m.txt)}" target="_blank" rel="noopener">${ic('zap')}Abrir WhatsApp</a>${btn('g', 'copiar', 'Copiar mensagem', `data-i="${i}"`)}</div></div>`).join('')}<div>${btn('', 'fechaMsg', 'Fechar')}</div></div>`;
   }
   // Mensagem de rota alterada: titulo, motivo e a nova ordem.
-  const recado = (n, motivo) => ({ t: `Mensagem para a Rota ${n}`, txt: `*Painel atualizado*\n\nMotivo: ${motivo}\n\n${ordemTxt(n)}` });
+  const recado = (n, motivo) => ({ t: `Mensagem para o comercial, Rota ${n}`, txt: `*Painel atualizado*\n\nMotivo: ${motivo}\n\n${ordemTxt(n)}` });
   const linhaMsg = (p) => `${p.op}${p.pedido ? ' #' + p.pedido : ''}, ${titulo(p)} (${p.local})${zero(p.evento) ? '' : ', evento ' + evTxt(p)}${p.pedido ? `\n    ${[p.empresa, zero(p.vendedor) ? '' : 'vendedor ' + p.vendedor].filter((v) => !zero(v)).join(', ')}` : ''}`;
   function ordemTxt(n, quando) {                            // quando: dia da rota, se nao for o que esta aberto
     const r = rota(n); return `*Rota ${n}${quando ? ', ' + quando : ''}. Nova ordem:*\n\n` + r.paradas.filter((p) => !p.res).map((p) => p.sede ? `${p.num}. Parada na sede` : `${p.num}. ${linhaMsg(p)}`).join('\n');
@@ -596,12 +596,12 @@ const AC = (() => {
       if (encForm.erro) return render(); x.pedido = x.pedido.trim(); const y = Object.assign({}, x, { barris: bs, eq: Object.assign({}, x.eq, { chops: x.eq.chops.map((c) => ({ t: c.t, n: c.n.trim().toUpperCase() })).filter((c) => c.t || c.n), chop: x.eq.chops.map((c) => c.n.trim().toUpperCase()).filter(Boolean).join(', ') }), data: x.op === 'RECOLHA' ? '' : x.data.split('/').map((v, k) => k < 2 ? v.padStart(2, '0') : v.length === 2 ? '20' + v : v).join('/') }); [10, 20, 30, 50].forEach((t) => { y['B' + t] = bs.reduce((s, b) => s + (b.t === t ? b.q : 0), 0); }); return encAbre(y);
     }
     const depois = (txt) => () => { encForm = null; msgR = 'enc'; msgs = txt(); encCarregar(); };
-    if (a === 'encSNao') { const x = enc.itens[encForm.k], m = encForm.mot === 'Outro motivo' ? encForm.txt.trim() : encForm.mot; if (!m) { erro = 'Informe o motivo.'; return render(); } return gravar({ acao: 'ac_enc_nao', parada: x, motivo: m, data: encAlvo() }, depois(() => [{ t: 'Resposta para o comercial', txt: encTexto(Object.assign({}, x, { motivo: m })) }])); }
+    if (a === 'encSNao') { const x = enc.itens[encForm.k], m = encForm.mot === 'Outro motivo' ? encForm.txt.trim() : encForm.mot; if (!m) { erro = 'Informe o motivo.'; return render(); } return gravar({ acao: 'ac_enc_nao', parada: x, motivo: m, data: encAlvo() }, depois(() => [{ t: 'Mensagem para o comercial', txt: encTexto(Object.assign({}, x, { motivo: m })) }])); }
     if (a === 'encDesf') return gravar({ acao: 'ac_enc_desfazer', id: i, dia: n }, depois(() => []));
   }
   function encSalvar() {
     const x = ed.enc, n = ed.dest[x.id], pos = ed.listas[n].indexOf(x.id);
-    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem do encaixe', txt: `${encTexto(x, rota(n))}\n\n${ordemTxt(n)}` }]; voltaDia(); encCarregar(); });
+    gravar({ acao: 'ac_encaixar', rota: n, pos, parada: x }, () => { encForm = null; msgR = 'enc'; msgs = [{ t: 'Mensagem para o comercial', txt: `${encTexto(x, rota(n))}\n\n${ordemTxt(n)}` }]; voltaDia(); encCarregar(); });
   }
   document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.en; if (!k || !encForm) return; if (encForm.x) encForm.x[k] = e.target.value; else encForm[k] = e.target.value; });
   const encAlvoEq = () => ed && ed.q ? ed.q : encForm && encForm.x;      // encaixe ja feito (Alteracoes) ou em preenchimento

@@ -31,7 +31,7 @@ const MANUAL = (() => {
     ]],
     ['Acompanhar as rotas', [
       ['Enviar a rota para o freteiro', [
-        ['n', ['Em **Acompanhamento**, toque em **Enviar Rota**.', 'Toque em **Abrir WhatsApp** ou **Copiar mensagem** e mande para a equipe.']],
+        ['n', ['Em **Acompanhamento**, toque em **Enviar Rota**.', 'Toque em **Abrir WhatsApp** ou **Copiar mensagem** e mande para a equipe. É a única mensagem de WhatsApp para o freteiro: as outras do painel são para o comercial.']],
         ['l', ['O link vale só para aquela rota e aquele dia. Não precisa de senha.', 'Se a rota mudar, não precisa mandar outro link: o app atualiza sozinho em até 1 minuto.']],
       ]],
       ['Início, término e validade do link', [
@@ -61,7 +61,7 @@ const MANUAL = (() => {
     ]],
     ['Quando algo muda na rua', [
       ['Mudar a ordem das paradas', [
-        ['n', ['Toque em **Reordenar**.', 'Use as setas para subir ou descer as paradas pendentes.', 'Confira o efeito nos horários e toque em **Salvar**.', 'Avise a equipe com a mensagem que aparece.']],
+        ['n', ['Toque em **Reordenar**.', 'Use as setas para subir ou descer as paradas pendentes.', 'Confira o efeito nos horários e toque em **Salvar**.', 'Mande a mensagem que aparece no grupo do comercial. A equipe vê a nova ordem no app.']],
         ['p', 'Só uma pessoa por vez altera cada rota. Se outra estiver mexendo, o painel mostra o nome dela.'],
       ]],
       ['Freteiro ou ajudante não apareceu', [
@@ -84,7 +84,7 @@ const MANUAL = (() => {
         ['l', ['**No app:** o botão aparece depois de tocar em **Concluir recolha**.', '**No painel:** na parada, toque em **Alterações**.']],
       ]],
       ['Carro quebrou', [
-        ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande a mensagem para as equipes que mudaram.']],
+        ['n', ['Na rota do carro parado, toque em **Carro quebrou**.', 'As paradas pendentes ficam à esquerda e as outras rotas ao lado.', 'Em cada parada, toque no número da rota que vai assumir, ou arraste para a posição. **Outro dia** adia a parada.', 'Se precisar, marque **Passar na sede antes para descarregar**.', 'Confira os horários e toque em **Salvar**. Só salva com todas as paradas distribuídas.', 'Mande as mensagens que aparecem no grupo do comercial, uma para cada rota que mudou. As equipes veem a mudança no app.']],
         ['p', 'Nada vem escolhido: a distribuição é sua. Quem assume entrega ou montagem passa antes no carro parado para pegar a carga, e o horário já conta isso.'],
       ]],
       ['Parada não realizada: refazer ou adiar', [
@@ -94,7 +94,7 @@ const MANUAL = (() => {
         ['l', ['**Escolher depois:** a parada fica em **Para decidir** no dia escolhido.', '**Dia sem rota publicada:** a parada espera na fila daquele dia até as rotas saírem.']],
       ]],
       ['Encaixar um pedido novo', [
-        ['n', ['Em **Encaixes**, escolha a data em **Pedidos com evento em**. Aparecem os pedidos do site que não estão em nenhuma rota.', 'Se o pedido veio pelo grupo, use **Colar mensagem** com o texto completo do pedido.', 'Em **Completar dados**, confira os produtos e preencha os números da chopeira, extratora, cilindro e barris.', 'Toque em **Ver nas rotas**, escolha a rota e a posição e toque em **Salvar**.', 'Mande a mensagem no grupo: ela já traz a confirmação do encaixe e a nova ordem da rota.']],
+        ['n', ['Em **Encaixes**, escolha a data em **Pedidos com evento em**. Aparecem os pedidos do site que não estão em nenhuma rota.', 'Se o pedido veio pelo grupo, use **Colar mensagem** com o texto completo do pedido.', 'Em **Completar dados**, confira os produtos e preencha os números da chopeira, extratora, cilindro e barris.', 'Toque em **Ver nas rotas**, escolha a rota e a posição e toque em **Salvar**.', 'Mande a mensagem no grupo do comercial: ela já traz a confirmação do encaixe e a nova ordem da rota.']],
         ['l', ['Aparecem as rotas de hoje até a data do evento. O normal é montar no dia; para antecipar, troque o dia no topo do quadro.', 'Se não der para atender, toque em **Não dá** e informe o motivo.', '**Ainda não sabe os equipamentos?** Encaixe assim mesmo. Quando souber, abra a parada em **Acompanhamento**, toque em **Alterações** e em **Informar equipamentos**. Preencha chopeira, extratora, cilindro e barris e toque em **Salvar**. Dá para completar aos poucos. O app do freteiro e a recolha passam a mostrar os números.', '**Falta informar equipamentos:** aparece na parada do encaixe enquanto faltar o número de algum equipamento do pedido. Toque nele para preencher. Com a rota recolhida, o aviso é **encaixe sem equipamentos**.', '**Desfazer:** na parada, em Acompanhamento, toque em **Desfazer encaixe** e confirme. O pedido volta para a aba Encaixes, onde também dá para desfazer. Se a parada já tem baixa, reabra o pedido antes.', '**Etiqueta Encaixe:** marca, em Acompanhamento, os pedidos que entraram pelo painel.', 'A recolha do pedido encaixado aparece em Encaixes na data dela.']],
         ['a', 'O número de barril digitado no encaixe não vai para a aba Barris. Passe o encaixe para a planilha assim que puder.'],
       ]],
